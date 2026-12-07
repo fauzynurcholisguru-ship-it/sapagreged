@@ -1,0 +1,241 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>SAPA GREGED — Dashboard Kepala Sekolah</title>
+  <link rel="stylesheet" href="assets/style.css" />
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script src="config.js"></script>
+  <script src="assets/app-core.js"></script>
+</head>
+<body>
+  <header class="topbar no-print">
+    <div class="brand-wrap">
+      <img id="ksLogo" class="brand-logo hidden" alt="Logo" />
+      <div>
+        <div id="ksSekolah" style="font-weight:800;font-size:16px;">SAPA GREGED — Dashboard Kepala Sekolah</div>
+        <div id="ksUser" style="font-size:12px;color:#dbeafe;">Monitoring Kehadiran, Supervisi Jurnal &amp; Capaian Akademik</div>
+      </div>
+    </div>
+    <div class="flex" style="gap:8px;">
+      <a href="guru.html" class="btn btn-yellow btn-sm">Mode Mengajar</a>
+      <button class="btn btn-danger btn-sm" onclick="logout()">Keluar</button>
+    </div>
+  </header>
+
+  <div class="app-layout no-print">
+    <aside class="sidebar">
+      <button class="nav-item active" onclick="switchTab('ks-ringkasan', this)"><span class="nav-dot"></span>Ringkasan Sekolah</button>
+      <button class="nav-item" onclick="switchTab('ks-supervisi', this)"><span class="nav-dot"></span>Supervisi Jurnal Guru</button>
+      <button class="nav-item" onclick="switchTab('ks-akademik', this)"><span class="nav-dot"></span>Rekap Nilai &amp; EWS Kelas</button>
+      <button class="nav-item" onclick="switchTab('ks-ptk', this)"><span class="nav-dot"></span>Daftar Pendidik &amp; Tenaga</button>
+    </aside>
+
+    <main class="main-content">
+      <!-- 1. RINGKASAN SEKOLAH -->
+      <section id="ks-ringkasan" class="tab-panel">
+        <div class="grid-4" style="margin-bottom:18px;">
+          <div class="stat-card"><div class="stat-label">Total Peserta Didik</div><div class="stat-val" id="ksTotSiswa">0</div></div>
+          <div class="stat-card yellow"><div class="stat-label">Hadir Hari Ini</div><div class="stat-val" id="ksHadirToday">0</div></div>
+          <div class="stat-card"><div class="stat-label">Jumlah Pendidik</div><div class="stat-val" id="ksTotGuru">0</div></div>
+          <div class="stat-card yellow"><div class="stat-label">Jurnal Bulan Ini</div><div class="stat-val" id="ksJurnalBulan">0</div></div>
+        </div>
+
+        <div class="card">
+          <div class="card-header">
+            <div class="card-title">Rekapitulasi Kehadiran Per Rombel / Kelas (Hari Ini: <span id="ksTglLabel"></span>)</div>
+            <button class="btn btn-yellow btn-sm" onclick="cetakLaporanKepsek()">Cetak Laporan Harian Sekolah (F4)</button>
+          </div>
+          <div class="table-wrap">
+            <table>
+              <thead><tr><th>Kelas</th><th>Jumlah Siswa</th><th>Hadir (H)</th><th>Sakit (S)</th><th>Izin (I)</th><th>Alpa (A)</th><th>Persentase Hadir</th></tr></thead>
+              <tbody id="tbKsRombel"></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <!-- 2. SUPERVISI JURNAL MENGAJAR GURU -->
+      <section id="ks-supervisi" class="tab-panel hidden">
+        <div class="card">
+          <div class="card-header">
+            <div class="card-title">Monitoring &amp; Supervisi Jurnal Mengajar Guru</div>
+            <div class="flex" style="gap:8px;">
+              <input type="month" id="ksFilterBulan" class="input" style="width:auto;" onchange="loadSupervisiJurnal()" />
+              <button class="btn btn-yellow btn-sm" onclick="cetakSupervisiJurnal()">Cetak Supervisi Jurnal (F4)</button>
+            </div>
+          </div>
+          <div class="table-wrap">
+            <table>
+              <thead><tr><th>Tanggal</th><th>Kelas</th><th>Nama Pendidik</th><th>Mapel</th><th>TP / ATP</th><th>Status</th><th>Refleksi</th></tr></thead>
+              <tbody id="tbKsJurnal"></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <!-- 3. REKAP NILAI & EWS -->
+      <section id="ks-akademik" class="tab-panel hidden">
+        <div class="card">
+          <div class="card-header"><div class="card-title">Capaian Nilai Rata-Rata Raport Per Kelas &amp; Mata Pelajaran</div></div>
+          <div class="table-wrap">
+            <table>
+              <thead><tr><th>Kelas</th><th>Mata Pelajaran</th><th>Jumlah Dinilai</th><th>Rata-Rata Smt 1</th><th>Rata-Rata Smt 2</th></tr></thead>
+              <tbody id="tbKsNilai"></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <!-- 4. DAFTAR PENDIDIK -->
+      <section id="ks-ptk" class="tab-panel hidden">
+        <div class="card">
+          <div class="card-header"><div class="card-title">Daftar Pendidik &amp; Operator Sekolah</div></div>
+          <div class="table-wrap">
+            <table>
+              <thead><tr><th>Nama Lengkap</th><th>NIP</th><th>Peran</th><th>Kelas Ampu</th><th>Mapel Ampu</th><th>Status</th></tr></thead>
+              <tbody id="tbKsGuru"></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <div id="print-area"></div>
+
+  <script>
+    let KS = { profil: null, sekolah: null };
+
+    async function initKepsek() {
+      const auth = await window.requireAuthRole(["kepsek", "admin", "superadmin"]);
+      if (!auth) return;
+      KS.profil = auth.profil;
+      KS.sekolah = auth.sekolah || {};
+
+      document.getElementById("ksSekolah").textContent = "SAPA GREGED — " + (KS.sekolah.nama_sekolah || "Sekolah");
+      document.getElementById("ksUser").textContent = `${KS.profil.nama_lengkap} (Kepala Sekolah)`;
+      if (KS.sekolah.logo_url) { const img = document.getElementById("ksLogo"); img.src = KS.sekolah.logo_url; img.classList.remove("hidden"); }
+
+      const today = window.todayISO();
+      document.getElementById("ksTglLabel").textContent = window.formatTanggalID(today);
+      document.getElementById("ksFilterBulan").value = today.slice(0, 7);
+
+      await Promise.all([loadRingkasanKepsek(), loadSupervisiJurnal(), loadAkademikKepsek()]);
+    }
+
+    function switchTab(id, btn) {
+      document.querySelectorAll(".tab-panel").forEach(p => p.classList.add("hidden"));
+      document.querySelectorAll(".nav-item").forEach(b => b.classList.remove("active"));
+      document.getElementById(id).classList.remove("hidden");
+      if (btn) btn.classList.add("active");
+    }
+
+    async function loadRingkasanKepsek() {
+      const today = window.todayISO();
+      const [{ data: siswa }, { data: presToday }, { data: guru }] = await Promise.all([
+        window.sb.from("siswa").select("id, kelas, status").eq("sekolah_id", KS.sekolah.id).eq("status", "AKTIF"),
+        window.sb.from("presensi").select("*").eq("sekolah_id", KS.sekolah.id).eq("tanggal", today).eq("mapel", "Tematik"),
+        window.sb.from("profil_pengguna").select("*").eq("sekolah_id", KS.sekolah.id)
+      ]);
+
+      const sList = siswa || [];
+      const pList = presToday || [];
+      const gList = guru || [];
+
+      document.getElementById("ksTotSiswa").textContent = sList.length;
+      document.getElementById("ksHadirToday").textContent = pList.filter(p => p.status === "H").length;
+      document.getElementById("ksTotGuru").textContent = gList.filter(g => g.role === "pendidik").length;
+
+      document.getElementById("tbKsGuru").innerHTML = gList.map(g => `
+        <tr>
+          <td><strong>${g.nama_lengkap}</strong></td>
+          <td>${g.nip || "-"}</td>
+          <td><span class="badge badge-blue">${g.peran_guru}</span></td>
+          <td>${g.kelas_pengampu || "-"}</td>
+          <td>${g.mapel_pengampu || "Semua Mapel (Guru Kelas)"}</td>
+          <td><span class="badge ${g.status==='Aktif'?'badge-green':'badge-red'}">${g.status}</span></td>
+        </tr>
+      `).join("");
+
+      const kelasSet = [...new Set(sList.map(s => s.kelas))].sort();
+      document.getElementById("tbKsRombel").innerHTML = kelasSet.map(k => {
+        const tot = sList.filter(s => s.kelas === k).length;
+        const pk = pList.filter(p => p.kelas === k);
+        const h = pk.filter(p => p.status === "H").length;
+        const s = pk.filter(p => p.status === "S").length;
+        const i = pk.filter(p => p.status === "I").length;
+        const a = pk.filter(p => p.status === "A").length;
+        const pct = tot ? Math.round((h / tot) * 100) + "%" : "0%";
+        return `<tr><td><strong>Kelas ${k}</strong></td><td>${tot}</td><td>${h}</td><td>${s}</td><td>${i}</td><td>${a}</td><td><span class="badge badge-blue">${pct}</span></td></tr>`;
+      }).join("") || `<tr><td colspan="7" style="text-align:center;">Belum ada data rombel.</td></tr>`;
+    }
+
+    async function loadSupervisiJurnal() {
+      const bulan = document.getElementById("ksFilterBulan").value;
+      const { data } = await window.sb.from("jurnal_mengajar").select("*, profil_pengguna(nama_lengkap)")
+        .eq("sekolah_id", KS.sekolah.id).gte("tanggal", bulan + "-01").lte("tanggal", bulan + "-31")
+        .order("tanggal", { ascending: false });
+
+      const list = data || [];
+      document.getElementById("ksJurnalBulan").textContent = list.length;
+      document.getElementById("tbKsJurnal").innerHTML = list.map(j => `
+        <tr>
+          <td>${window.formatTanggalID(j.tanggal)}</td>
+          <td><strong>${j.kelas}</strong></td>
+          <td>${j.profil_pengguna?.nama_lengkap || "-"}</td>
+          <td>${j.mapel}</td>
+          <td>${j.tp_atp}</td>
+          <td><span class="badge ${j.status_tuntas==='Tuntas'?'badge-green':'badge-yellow'}">${j.status_tuntas}</span></td>
+          <td>${j.refleksi || "-"}</td>
+        </tr>
+      `).join("") || `<tr><td colspan="7" style="text-align:center;">Belum ada jurnal pada bulan terpilih.</td></tr>`;
+    }
+
+    async function loadAkademikKepsek() {
+      const { data } = await window.sb.from("nilai_rapor").select("kelas, mapel, nilai_raport_1, nilai_raport_2").eq("sekolah_id", KS.sekolah.id);
+      const groups = {};
+      (data || []).forEach(n => {
+        const key = n.kelas + "|" + n.mapel;
+        if (!groups[key]) groups[key] = { kelas: n.kelas, mapel: n.mapel, r1: [], r2: [] };
+        if (n.nilai_raport_1 != null) groups[key].r1.push(Number(n.nilai_raport_1));
+        if (n.nilai_raport_2 != null) groups[key].r2.push(Number(n.nilai_raport_2));
+      });
+      const arr = Object.values(groups).sort((a,b) => a.kelas.localeCompare(b.kelas));
+      document.getElementById("tbKsNilai").innerHTML = arr.map(g => {
+        const avg1 = g.r1.length ? (g.r1.reduce((a,b)=>a+b,0)/g.r1.length).toFixed(1) : "-";
+        const avg2 = g.r2.length ? (g.r2.reduce((a,b)=>a+b,0)/g.r2.length).toFixed(1) : "-";
+        return `<tr><td><strong>Kelas ${g.kelas}</strong></td><td>${g.mapel}</td><td>${Math.max(g.r1.length, g.r2.length)} Siswa</td><td>${avg1}</td><td>${avg2}</td></tr>`;
+      }).join("") || `<tr><td colspan="5" style="text-align:center;">Belum ada data nilai tersimpan.</td></tr>`;
+    }
+
+    function cetakLaporanKepsek() {
+      window.cetakDokumenResmi({
+        sekolah: KS.sekolah, profil: KS.profil,
+        jabatanKanan: "Kepala Sekolah",
+        judul: "LAPORAN MONITORING KEHADIRAN HARIAN SEKOLAH",
+        subJudul: `Tanggal: ${window.formatTanggalID(window.todayISO())}`,
+        kontenHTML: `<table><thead><tr><th>Kelas</th><th>Jumlah Siswa</th><th>Hadir</th><th>Sakit</th><th>Izin</th><th>Alpa</th><th>% Hadir</th></tr></thead><tbody>${document.getElementById("tbKsRombel").innerHTML}</tbody></table>`
+      });
+    }
+
+    function cetakSupervisiJurnal() {
+      window.cetakDokumenResmi({
+        sekolah: KS.sekolah, profil: KS.profil,
+        jabatanKanan: "Kepala Sekolah",
+        judul: "LAPORAN SUPERVISI JURNAL MENGAJAR PENDIDIK",
+        subJudul: `Periode: ${document.getElementById("ksFilterBulan").value}`,
+        kontenHTML: `<table><thead><tr><th>Tanggal</th><th>Kelas</th><th>Nama Pendidik</th><th>Mapel</th><th>TP / ATP</th><th>Status</th><th>Refleksi</th></tr></thead><tbody>${document.getElementById("tbKsJurnal").innerHTML}</tbody></table>`
+      });
+    }
+
+    async function logout() {
+      await window.sb.auth.signOut();
+      window.location.href = "index.html";
+    }
+
+    initKepsek();
+  </script>
+</body>
+</html>

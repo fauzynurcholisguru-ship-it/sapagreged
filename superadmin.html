@@ -1,0 +1,258 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>SAPA GREGED — Dashboard Super Admin Pusat</title>
+  <link rel="stylesheet" href="assets/style.css" />
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script src="config.js"></script>
+  <script src="assets/app-core.js"></script>
+</head>
+<body>
+  <header class="topbar no-print">
+    <div class="brand-wrap">
+      <div style="width:42px;height:42px;border-radius:10px;background:#facc15;color:#1e3a8a;display:flex;align-items:center;justify-content:center;font-weight:900;">SA</div>
+      <div>
+        <div style="font-weight:800;font-size:16px;">SAPA GREGED — SUPER ADMIN PUSAT</div>
+        <div id="saUser" style="font-size:12px;color:#dbeafe;">Monitoring Seluruh Sekolah, Akun Admin/Kepsek/Guru &amp; Kehadiran</div>
+      </div>
+    </div>
+    <div class="flex" style="gap:8px;">
+      <button class="btn btn-danger btn-sm" onclick="logout()">Keluar</button>
+    </div>
+  </header>
+
+  <div class="app-layout no-print">
+    <aside class="sidebar">
+      <button class="nav-item active" onclick="switchTab('sa-overview', this)"><span class="nav-dot"></span>Monitoring Semua Sekolah</button>
+      <button class="nav-item" onclick="switchTab('sa-sekolah', this)"><span class="nav-dot"></span>Kelola Daftar Sekolah</button>
+      <button class="nav-item" onclick="switchTab('sa-pengguna', this)"><span class="nav-dot"></span>Kelola Semua Akun Pengguna</button>
+    </aside>
+
+    <main class="main-content">
+      <!-- 1. OVERVIEW -->
+      <section id="sa-overview" class="tab-panel">
+        <div class="grid-4" style="margin-bottom:18px;">
+          <div class="stat-card"><div class="stat-label">Total Sekolah Terdaftar</div><div class="stat-val" id="saTotSekolah">0</div></div>
+          <div class="stat-card yellow"><div class="stat-label">Total Peserta Didik</div><div class="stat-val" id="saTotSiswa">0</div></div>
+          <div class="stat-card"><div class="stat-label">Hadir Hari Ini (Semua Sekolah)</div><div class="stat-val" id="saTotHadir">0</div></div>
+          <div class="stat-card yellow"><div class="stat-label">Total Akun Pendidik/Admin</div><div class="stat-val" id="saTotAkun">0</div></div>
+        </div>
+
+        <div class="card">
+          <div class="card-header"><div class="card-title">Statistik Kehadiran &amp; Data Per Sekolah (Hari Ini)</div></div>
+          <div class="table-wrap">
+            <table>
+              <thead><tr><th>NPSN</th><th>Nama Sekolah</th><th>Kecamatan</th><th>Siswa Aktif</th><th>Hadir Hari Ini</th><th>Persentase</th><th>Status</th></tr></thead>
+              <tbody id="tbSaMonitoring"></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <!-- 2. KELOLA DAFTAR SEKOLAH -->
+      <section id="sa-sekolah" class="tab-panel hidden">
+        <div class="card">
+          <div class="card-header"><div class="card-title">Tambah Sekolah Baru</div></div>
+          <form id="formTambahSekolah" class="grid-3">
+            <div class="form-group"><label>NPSN *</label><input id="newNpsn" class="input" required /></div>
+            <div class="form-group"><label>Nama Sekolah *</label><input id="newNamaSek" class="input" placeholder="SD Negeri ..." required /></div>
+            <div class="form-group"><label>Kecamatan</label><input id="newKec" class="input" value="Kecamatan Greged" /></div>
+            <div class="form-group"><label>Kabupaten</label><input id="newKab" class="input" value="Kabupaten Cirebon" /></div>
+            <div class="form-group"><label>Nama Kepala Sekolah</label><input id="newKs" class="input" /></div>
+            <div class="form-group"><label>NIP Kepala Sekolah</label><input id="newNipKs" class="input" /></div>
+            <div><button type="submit" class="btn btn-blue">Tambah Sekolah</button></div>
+          </form>
+        </div>
+
+        <div class="card">
+          <div class="card-header"><div class="card-title">Daftar Sekolah Terdaftar</div></div>
+          <div class="table-wrap">
+            <table>
+              <thead><tr><th>ID Sekolah (UUID)</th><th>NPSN</th><th>Nama Sekolah</th><th>Kepala Sekolah</th><th>Aksi</th></tr></thead>
+              <tbody id="tbSaSekolah"></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <!-- 3. KELOLA SEMUA AKUN PENGGUNA -->
+      <section id="sa-pengguna" class="tab-panel hidden">
+        <div class="card">
+          <div class="card-header"><div class="card-title">Daftarkan / Hubungkan Akun Pengguna Baru (Admin / Kepsek / Guru)</div></div>
+          <p style="font-size:13px;color:#64748b;margin-bottom:12px;">Buat user terlebih dahulu di <em>Supabase &rarr; Authentication &rarr; Users</em>, salin <strong>User UID</strong>-nya, lalu daftarkan perannya di form ini:</p>
+          <form id="formTambahProfil" class="grid-3">
+            <div class="form-group"><label>User UID (dari Supabase Auth) *</label><input id="pfUid" class="input" placeholder="xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx" required /></div>
+            <div class="form-group"><label>Sekolah *</label><select id="pfSekolah" class="input" required></select></div>
+            <div class="form-group"><label>Email *</label><input id="pfEmail" type="email" class="input" required /></div>
+            <div class="form-group"><label>Nama Lengkap *</label><input id="pfNama" class="input" required /></div>
+            <div class="form-group"><label>NIP</label><input id="pfNip" class="input" /></div>
+            <div class="form-group"><label>Role Sistem *</label>
+              <select id="pfRole" class="input">
+                <option value="admin">admin (Operator Sekolah)</option>
+                <option value="kepsek">kepsek (Kepala Sekolah)</option>
+                <option value="pendidik">pendidik (Guru Kelas / Mapel)</option>
+                <option value="superadmin">superadmin (Super Admin Pusat)</option>
+              </select>
+            </div>
+            <div class="form-group"><label>Peran Jabatan *</label>
+              <select id="pfPeran" class="input">
+                <option value="Operator Admin">Operator Admin</option>
+                <option value="Kepala Sekolah">Kepala Sekolah</option>
+                <option value="Guru Kelas">Guru Kelas</option>
+                <option value="Guru Mapel">Guru Mapel</option>
+                <option value="Super Admin">Super Admin</option>
+              </select>
+            </div>
+            <div class="form-group"><label>Kelas Ampu</label><input id="pfKelas" class="input" value="1,2,3,4,5,6" /></div>
+            <div class="form-group"><label>Mapel Ampu (jika Guru Mapel)</label><input id="pfMapel" class="input" placeholder="Opsional" /></div>
+            <div><button type="submit" class="btn btn-blue">Simpan Profil Pengguna</button></div>
+          </form>
+        </div>
+
+        <div class="card">
+          <div class="card-header"><div class="card-title">Seluruh Akun Pengguna SAPA GREGED</div></div>
+          <div class="table-wrap">
+            <table>
+              <thead><tr><th>Nama</th><th>Email</th><th>Sekolah</th><th>Role</th><th>Peran</th><th>Kelas</th><th>Status</th><th>Aksi</th></tr></thead>
+              <tbody id="tbSaProfil"></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <script>
+    let SA = { profil: null, sekolahList: [] };
+
+    async function initSuperAdmin() {
+      const auth = await window.requireAuthRole(["superadmin"]);
+      if (!auth) return;
+      SA.profil = auth.profil;
+      document.getElementById("saUser").textContent = `${SA.profil.nama_lengkap} — Super Admin Pusat SAPA GREGED`;
+      await loadSemuaDataSuperAdmin();
+    }
+
+    function switchTab(id, btn) {
+      document.querySelectorAll(".tab-panel").forEach(p => p.classList.add("hidden"));
+      document.querySelectorAll(".nav-item").forEach(b => b.classList.remove("active"));
+      document.getElementById(id).classList.remove("hidden");
+      if (btn) btn.classList.add("active");
+    }
+
+    async function loadSemuaDataSuperAdmin() {
+      const today = window.todayISO();
+      const [{ data: sekolahs }, { data: siswas }, { data: presToday }, { data: profils }] = await Promise.all([
+        window.sb.from("sekolah").select("*").order("nama_sekolah"),
+        window.sb.from("siswa").select("id, sekolah_id, status").eq("status", "AKTIF"),
+        window.sb.from("presensi").select("id, sekolah_id, status").eq("tanggal", today).eq("mapel", "Tematik").eq("status", "H"),
+        window.sb.from("profil_pengguna").select("*, sekolah(nama_sekolah)").order("created_at", { ascending: false })
+      ]);
+
+      SA.sekolahList = sekolahs || [];
+      const sList = siswas || [];
+      const pList = presToday || [];
+      const uList = profils || [];
+
+      document.getElementById("saTotSekolah").textContent = SA.sekolahList.length;
+      document.getElementById("saTotSiswa").textContent = sList.length;
+      document.getElementById("saTotHadir").textContent = pList.length;
+      document.getElementById("saTotAkun").textContent = uList.length;
+
+      document.getElementById("tbSaMonitoring").innerHTML = SA.sekolahList.map(sk => {
+        const tot = sList.filter(x => x.sekolah_id === sk.id).length;
+        const h = pList.filter(x => x.sekolah_id === sk.id).length;
+        const pct = tot ? Math.round((h / tot) * 100) + "%" : "0%";
+        return `<tr>
+          <td>${sk.npsn}</td>
+          <td><strong>${sk.nama_sekolah}</strong></td>
+          <td>${sk.kecamatan}</td>
+          <td>${tot}</td>
+          <td>${h}</td>
+          <td><span class="badge badge-blue">${pct}</span></td>
+          <td><span class="badge ${sk.status_aktif?'badge-green':'badge-red'}">${sk.status_aktif?'Aktif':'Nonaktif'}</span></td>
+        </tr>`;
+      }).join("");
+
+      document.getElementById("tbSaSekolah").innerHTML = SA.sekolahList.map(sk => `
+        <tr>
+          <td><code style="font-size:11px;">${sk.id}</code></td>
+          <td>${sk.npsn}</td>
+          <td><strong>${sk.nama_sekolah}</strong></td>
+          <td>${sk.nama_kepala_sekolah || "-"}</td>
+          <td><button class="btn btn-outline btn-sm" onclick="toggleSekolah('${sk.id}', ${sk.status_aktif})">${sk.status_aktif?'Nonaktifkan':'Aktifkan'}</button></td>
+        </tr>
+      `).join("");
+
+      document.getElementById("pfSekolah").innerHTML = SA.sekolahList.map(sk => `<option value="${sk.id}">${sk.nama_sekolah} (${sk.npsn})</option>`).join("");
+
+      document.getElementById("tbSaProfil").innerHTML = uList.map(u => `
+        <tr>
+          <td><strong>${u.nama_lengkap}</strong></td>
+          <td>${u.email}</td>
+          <td>${u.sekolah?.nama_sekolah || "Pusat"}</td>
+          <td><span class="badge badge-yellow">${u.role}</span></td>
+          <td>${u.peran_guru}</td>
+          <td>${u.kelas_pengampu || "-"}</td>
+          <td><span class="badge ${u.status==='Aktif'?'badge-green':'badge-red'}">${u.status}</span></td>
+          <td><button class="btn btn-outline btn-sm" onclick="toggleProfil('${u.id}','${u.status}')">${u.status==='Aktif'?'Nonaktifkan':'Aktifkan'}</button></td>
+        </tr>
+      `).join("");
+    }
+
+    document.getElementById("formTambahSekolah").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const { error } = await window.sb.from("sekolah").insert({
+        npsn: document.getElementById("newNpsn").value.trim(),
+        nama_sekolah: document.getElementById("newNamaSek").value.trim(),
+        kecamatan: document.getElementById("newKec").value.trim(),
+        kabupaten: document.getElementById("newKab").value.trim(),
+        nama_kepala_sekolah: document.getElementById("newKs").value.trim(),
+        nip_kepala_sekolah: document.getElementById("newNipKs").value.trim()
+      });
+      if (error) return alert(error.message);
+      e.target.reset();
+      await loadSemuaDataSuperAdmin();
+    });
+
+    document.getElementById("formTambahProfil").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const { error } = await window.sb.from("profil_pengguna").upsert({
+        id: document.getElementById("pfUid").value.trim(),
+        sekolah_id: document.getElementById("pfSekolah").value,
+        email: document.getElementById("pfEmail").value.trim(),
+        nama_lengkap: document.getElementById("pfNama").value.trim(),
+        nip: document.getElementById("pfNip").value.trim(),
+        role: document.getElementById("pfRole").value,
+        peran_guru: document.getElementById("pfPeran").value,
+        kelas_pengampu: document.getElementById("pfKelas").value.trim(),
+        mapel_pengampu: document.getElementById("pfMapel").value.trim(),
+        status: "Aktif"
+      });
+      if (error) return alert("Gagal menyimpan profil: " + error.message);
+      alert("Akun pengguna berhasil didaftarkan!");
+      e.target.reset();
+      await loadSemuaDataSuperAdmin();
+    });
+
+    async function toggleSekolah(id, cur) {
+      await window.sb.from("sekolah").update({ status_aktif: !cur }).eq("id", id);
+      await loadSemuaDataSuperAdmin();
+    }
+
+    async function toggleProfil(id, cur) {
+      await window.sb.from("profil_pengguna").update({ status: cur === "Aktif" ? "Nonaktif" : "Aktif" }).eq("id", id);
+      await loadSemuaDataSuperAdmin();
+    }
+
+    async function logout() {
+      await window.sb.auth.signOut();
+      window.location.href = "index.html";
+    }
+
+    initSuperAdmin();
+  </script>
+</body>
+</html>

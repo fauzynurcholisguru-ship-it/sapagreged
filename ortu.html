@@ -1,0 +1,183 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>SAPA GREGED — Portal Orang Tua</title>
+  <link rel="stylesheet" href="assets/style.css" />
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script src="config.js"></script>
+  <script src="assets/app-core.js"></script>
+</head>
+<body>
+  <header class="topbar no-print">
+    <div class="brand-wrap">
+      <img id="logoSekolah" class="brand-logo hidden" alt="Logo" />
+      <div>
+        <div id="namaSekolah" style="font-weight:800;font-size:16px;">SAPA GREGED — Portal Orang Tua</div>
+        <div id="infoSiswaTop" style="font-size:12px;color:#dbeafe;">Memuat data peserta didik...</div>
+      </div>
+    </div>
+    <div class="flex" style="gap:8px;">
+      <button class="btn btn-yellow btn-sm" onclick="refreshDataOrtu()">Refresh</button>
+      <button class="btn btn-outline btn-sm" onclick="cetakLaporanOrtu()">Cetak Ringkasan</button>
+      <button class="btn btn-danger btn-sm" onclick="logoutOrtu()">Keluar</button>
+    </div>
+  </header>
+
+  <main class="main-content no-print" style="max-width:1050px;margin:0 auto;">
+    <div class="grid-4" style="margin-bottom:18px;">
+      <div class="stat-card">
+        <div class="stat-label">Hadir (H)</div>
+        <div class="stat-val" id="statH">0</div>
+      </div>
+      <div class="stat-card yellow">
+        <div class="stat-label">Sakit / Izin</div>
+        <div class="stat-val" id="statSI">0</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-label">Alpa (A)</div>
+        <div class="stat-val" id="statA">0</div>
+      </div>
+      <div class="stat-card yellow">
+        <div class="stat-label">Perkembangan Calistung</div>
+        <div style="font-size:13px;font-weight:700;color:#1e3a8a;margin-top:6px;" id="statCalistung">-</div>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-header">
+        <div class="card-title">Riwayat Kehadiran Peserta Didik</div>
+        <span class="badge badge-blue" id="badgeRfid">Nomor Kartu: -</span>
+      </div>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr><th>Tanggal</th><th>Sesi / Mapel</th><th>Status</th><th>Jam Presensi</th><th>Keterangan</th></tr>
+          </thead>
+          <tbody id="tbPresensi"></tbody>
+        </table>
+      </div>
+    </div>
+
+    <div class="grid-2">
+      <div class="card">
+        <div class="card-header"><div class="card-title">Rekap Nilai Raport</div></div>
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th>Mata Pelajaran</th><th>UTS 1</th><th>UAS 1</th><th>Raport 1</th><th>Raport 2</th></tr></thead>
+            <tbody id="tbNilai"></tbody>
+          </table>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-header"><div class="card-title">Catatan Guru &amp; Layanan BK</div></div>
+        <div id="listCatatan"></div>
+      </div>
+    </div>
+  </main>
+
+  <div id="print-area"></div>
+
+  <script>
+    let ortuState = null;
+
+    function initOrtu() {
+      const raw = sessionStorage.getItem("ortu_session");
+      if (!raw) { window.location.href = "index.html"; return; }
+      ortuState = JSON.parse(raw);
+      renderOrtu(ortuState.data);
+    }
+
+    async function refreshDataOrtu() {
+      if (!ortuState) return;
+      const { data, error } = await window.sb.rpc("cek_data_anak", {
+        p_nisn: ortuState.nisn, p_pin: ortuState.pin
+      });
+      if (!error && data && data.sukses) {
+        ortuState.data = data;
+        sessionStorage.setItem("ortu_session", JSON.stringify(ortuState));
+        renderOrtu(data);
+      }
+    }
+
+    function renderOrtu(d) {
+      const s = d.siswa;
+      const sek = d.sekolah || {};
+      document.getElementById("namaSekolah").textContent = sek.nama_sekolah || "SAPA GREGED";
+      document.getElementById("infoSiswaTop").textContent = `${s.nama_siswa} • Kelas ${s.kelas} (NISN: ${s.nisn})`;
+      document.getElementById("badgeRfid").textContent = `Kartu Siswa: ${s.uid_rfid || "-"}`;
+      document.getElementById("statCalistung").textContent = `Baca: ${s.baca} | Tulis: ${s.tulis} | Hitung: ${s.hitung}`;
+
+      if (sek.logo_url) {
+        const img = document.getElementById("logoSekolah");
+        img.src = sek.logo_url;
+        img.classList.remove("hidden");
+      }
+
+      const pres = d.presensi || [];
+      let h = 0, si = 0, a = 0;
+      pres.forEach(p => {
+        if (p.status === "H") h++;
+        else if (p.status === "S" || p.status === "I") si++;
+        else if (p.status === "A") a++;
+      });
+      document.getElementById("statH").textContent = h;
+      document.getElementById("statSI").textContent = si;
+      document.getElementById("statA").textContent = a;
+
+      document.getElementById("tbPresensi").innerHTML = pres.length ? pres.map(p => `
+        <tr>
+          <td>${window.formatTanggalID(p.tanggal)}</td>
+          <td>${p.mapel}</td>
+          <td><span class="badge ${p.status==='H'?'badge-green':(p.status==='A'?'badge-red':'badge-yellow')}">${p.status === 'H' ? 'Hadir' : p.status}</span></td>
+          <td><strong>${p.waktu_masuk || "-"}</strong></td>
+          <td>${p.keterangan || p.sumber_input}</td>
+        </tr>
+      `).join("") : `<tr><td colspan="5" style="text-align:center;color:#64748b;">Belum ada data presensi.</td></tr>`;
+
+      const nilai = d.nilai || [];
+      document.getElementById("tbNilai").innerHTML = nilai.length ? nilai.map(n => `
+        <tr>
+          <td><strong>${n.mapel}</strong></td>
+          <td>${n.uts_1 ?? "-"}</td>
+          <td>${n.uas_1 ?? "-"}</td>
+          <td><span class="badge badge-blue">${n.nilai_raport_1 ?? "-"}</span></td>
+          <td><span class="badge badge-yellow">${n.nilai_raport_2 ?? "-"}</span></td>
+        </tr>
+      `).join("") : `<tr><td colspan="5" style="text-align:center;color:#64748b;">Belum ada data nilai.</td></tr>`;
+
+      const cat = d.catatan || [];
+      document.getElementById("listCatatan").innerHTML = cat.length ? cat.map(c => `
+        <div style="padding:10px 12px;border-left:4px solid #1d4ed8;background:#eff6ff;border-radius:8px;margin-bottom:10px;">
+          <div style="font-size:12px;font-weight:700;color:#1e3a8a;">${window.formatTanggalID(c.tanggal)} • ${c.bidang_bk}</div>
+          <div style="font-size:13.5px;margin-top:3px;">${c.catatan}</div>
+        </div>
+      `).join("") : `<p style="color:#64748b;font-size:13.5px;">Belum ada catatan khusus dari guru.</p>`;
+    }
+
+    function cetakLaporanOrtu() {
+      const d = ortuState.data;
+      const rows = (d.nilai || []).map(n => `<tr><td>${n.mapel}</td><td>${n.uts_1 ?? "-"}</td><td>${n.uas_1 ?? "-"}</td><td>${n.nilai_raport_1 ?? "-"}</td><td>${n.nilai_raport_2 ?? "-"}</td></tr>`).join("");
+      window.cetakDokumenResmi({
+        sekolah: d.sekolah,
+        profil: { nama_lengkap: "Wali Kelas " + d.siswa.kelas, nip: "-" },
+        judul: "LAPORAN PERKEMBANGAN & KEHADIRAN PESERTA DIDIK",
+        subJudul: `Nama: ${d.siswa.nama_siswa} | NISN: ${d.siswa.nisn} | Kelas: ${d.siswa.kelas}`,
+        kontenHTML: `
+          <p style="margin-bottom:10px;"><strong>Ringkasan Kehadiran:</strong> Hadir: ${document.getElementById("statH").textContent} | Sakit/Izin: ${document.getElementById("statSI").textContent} | Alpa: ${document.getElementById("statA").textContent}</p>
+          <table><thead><tr><th>Mata Pelajaran</th><th>UTS 1</th><th>UAS 1</th><th>Raport 1</th><th>Raport 2</th></tr></thead><tbody>${rows || '<tr><td colspan="5">Belum ada nilai</td></tr>'}</tbody></table>
+        `
+      });
+    }
+
+    function logoutOrtu() {
+      sessionStorage.removeItem("ortu_session");
+      window.location.href = "index.html";
+    }
+
+    initOrtu();
+  </script>
+</body>
+</html>
