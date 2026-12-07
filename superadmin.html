@@ -6,6 +6,8 @@
   <title>SAPA GREGED — Dashboard Super Admin Pusat</title>
   <link rel="stylesheet" href="assets/style.css" />
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.4/dist/chart.umd.min.js"></script>
+  <script src="https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js"></script>
   <script src="config.js"></script>
   <script src="assets/app-core.js"></script>
 </head>
@@ -15,54 +17,80 @@
       <div style="width:42px;height:42px;border-radius:10px;background:#facc15;color:#1e3a8a;display:flex;align-items:center;justify-content:center;font-weight:900;">SA</div>
       <div>
         <div style="font-weight:800;font-size:16px;">SAPA GREGED — SUPER ADMIN PUSAT</div>
-        <div id="saUser" style="font-size:12px;color:#dbeafe;">Monitoring Seluruh Sekolah, Akun Admin/Kepsek/Guru &amp; Kehadiran</div>
+        <div id="saUser" style="font-size:12px;color:#dbeafe;">Independen (Tidak Terikat Sekolah) — Monitoring &amp; Tata Kelola Kecamatan</div>
       </div>
     </div>
     <div class="flex" style="gap:8px;">
+      <button class="btn btn-yellow btn-sm" onclick="loadSemuaDataSuperAdmin()">Refresh Data</button>
       <button class="btn btn-danger btn-sm" onclick="logout()">Keluar</button>
     </div>
   </header>
 
   <div class="app-layout no-print">
     <aside class="sidebar">
-      <button class="nav-item active" onclick="switchTab('sa-overview', this)"><span class="nav-dot"></span>Monitoring Semua Sekolah</button>
-      <button class="nav-item" onclick="switchTab('sa-sekolah', this)"><span class="nav-dot"></span>Kelola Daftar Sekolah</button>
-      <button class="nav-item" onclick="switchTab('sa-pengguna', this)"><span class="nav-dot"></span>Kelola Semua Akun Pengguna</button>
+      <button class="nav-item active" onclick="switchTab('sa-overview', this)">Analitik &amp; Performa Sekolah</button>
+      <button class="nav-item" onclick="switchTab('sa-sekolah', this)">Kelola Sekolah (NPSN &amp; Nama)</button>
+      <button class="nav-item" onclick="switchTab('sa-admin', this)">Kelola Akun Admin Sekolah</button>
+      <button class="nav-item" onclick="switchTab('sa-atp', this)">Master Materi, TP &amp; ATP Global</button>
+      <button class="nav-item" onclick="switchTab('sa-arsip', this)">Arsip &amp; Reset Tahun Ajaran</button>
     </aside>
 
     <main class="main-content">
-      <!-- 1. OVERVIEW -->
+      <!-- 1. ANALITIK & CHART PERFORMA -->
       <section id="sa-overview" class="tab-panel">
         <div class="grid-4" style="margin-bottom:18px;">
-          <div class="stat-card"><div class="stat-label">Total Sekolah Terdaftar</div><div class="stat-val" id="saTotSekolah">0</div></div>
-          <div class="stat-card yellow"><div class="stat-label">Total Peserta Didik</div><div class="stat-val" id="saTotSiswa">0</div></div>
-          <div class="stat-card"><div class="stat-label">Hadir Hari Ini (Semua Sekolah)</div><div class="stat-val" id="saTotHadir">0</div></div>
-          <div class="stat-card yellow"><div class="stat-label">Total Akun Pendidik/Admin</div><div class="stat-val" id="saTotAkun">0</div></div>
+          <div class="stat-card"><div class="stat-label">Sekolah Aktif</div><div class="stat-val" id="saTotSekolah">0</div><div class="stat-sub">Terdaftar di SAPA GREGED</div></div>
+          <div class="stat-card yellow"><div class="stat-label">Total Siswa Aktif</div><div class="stat-val" id="saTotSiswa">0</div><div class="stat-sub">Seluruh sekolah</div></div>
+          <div class="stat-card"><div class="stat-label">Rata Kehadiran Hari Ini</div><div class="stat-val" id="saPctHadir">0%</div><div class="stat-sub" id="saTotHadirSub">0 siswa hadir</div></div>
+          <div class="stat-card red"><div class="stat-label">Sekolah Performa Kurang</div><div class="stat-val" id="saLowPerf">0</div><div class="stat-sub">Hadir &lt; 80% / 0 Jurnal</div></div>
+        </div>
+
+        <div class="grid-2">
+          <div class="card">
+            <div class="card-header"><div class="card-title">Grafik Persentase Kehadiran Hari Ini Per Sekolah (%)</div></div>
+            <div class="chart-box"><canvas id="chartSaHadir"></canvas></div>
+          </div>
+          <div class="card">
+            <div class="card-header"><div class="card-title">Distribusi Kehadiran Hari Ini (Seluruh Kecamatan)</div></div>
+            <div class="chart-box"><canvas id="chartSaDist"></canvas></div>
+          </div>
+        </div>
+
+        <div class="grid-2">
+          <div class="card">
+            <div class="card-header"><div class="card-title">Keaktifan Jurnal Mengajar Per Sekolah (Bulan Ini)</div></div>
+            <div class="chart-box"><canvas id="chartSaJurnal"></canvas></div>
+          </div>
+          <div class="card">
+            <div class="card-header"><div class="card-title">Deteksi Sekolah Performa Kurang / Perlu Pembinaan</div></div>
+            <div id="saAlertBox"></div>
+          </div>
         </div>
 
         <div class="card">
-          <div class="card-header"><div class="card-title">Statistik Kehadiran &amp; Data Per Sekolah (Hari Ini)</div></div>
+          <div class="card-header"><div class="card-title">Tabel Peringkat &amp; Performa Seluruh Sekolah</div></div>
           <div class="table-wrap">
             <table>
-              <thead><tr><th>NPSN</th><th>Nama Sekolah</th><th>Kecamatan</th><th>Siswa Aktif</th><th>Hadir Hari Ini</th><th>Persentase</th><th>Status</th></tr></thead>
+              <thead><tr><th>NPSN</th><th>Nama Sekolah</th><th>Siswa Aktif</th><th>Hadir Hari Ini</th><th>% Hadir</th><th>Jurnal Bulan Ini</th><th>Kategori Performa</th></tr></thead>
               <tbody id="tbSaMonitoring"></tbody>
             </table>
           </div>
         </div>
       </section>
 
-      <!-- 2. KELOLA DAFTAR SEKOLAH -->
+      <!-- 2. KELOLA SEKOLAH (HANYA NPSN & NAMA SEKOLAH + EDIT) -->
       <section id="sa-sekolah" class="tab-panel hidden">
         <div class="card">
-          <div class="card-header"><div class="card-title">Tambah Sekolah Baru</div></div>
-          <form id="formTambahSekolah" class="grid-3">
-            <div class="form-group"><label>NPSN *</label><input id="newNpsn" class="input" required /></div>
-            <div class="form-group"><label>Nama Sekolah *</label><input id="newNamaSek" class="input" placeholder="SD Negeri ..." required /></div>
-            <div class="form-group"><label>Kecamatan</label><input id="newKec" class="input" value="Kecamatan Greged" /></div>
-            <div class="form-group"><label>Kabupaten</label><input id="newKab" class="input" value="Kabupaten Cirebon" /></div>
-            <div class="form-group"><label>Nama Kepala Sekolah</label><input id="newKs" class="input" /></div>
-            <div class="form-group"><label>NIP Kepala Sekolah</label><input id="newNipKs" class="input" /></div>
-            <div><button type="submit" class="btn btn-blue">Tambah Sekolah</button></div>
+          <div class="card-header"><div class="card-title">Tambah / Edit Sekolah (Hanya NPSN &amp; Nama Sekolah)</div></div>
+          <p style="font-size:13px;color:#64748b;margin-bottom:12px;">Identitas lengkap (alamat, logo, kepala sekolah, jam masuk) akan dilengkapi masing-masing oleh Admin Sekolah.</p>
+          <form id="formSekolahSa" class="grid-3">
+            <input type="hidden" id="editSekId" />
+            <div class="form-group"><label>NPSN *</label><input id="newNpsn" class="input" placeholder="Contoh: 20214567" required /></div>
+            <div class="form-group"><label>Nama Sekolah *</label><input id="newNamaSek" class="input" placeholder="Contoh: SD Negeri 2 Greged" required /></div>
+            <div style="display:flex;align-items:flex-end;gap:8px;margin-bottom:14px;">
+              <button type="submit" id="btnSaveSek" class="btn btn-blue">Simpan Sekolah</button>
+              <button type="button" class="btn btn-outline" onclick="resetFormSekolah()">Batal</button>
+            </div>
           </form>
         </div>
 
@@ -70,53 +98,103 @@
           <div class="card-header"><div class="card-title">Daftar Sekolah Terdaftar</div></div>
           <div class="table-wrap">
             <table>
-              <thead><tr><th>ID Sekolah (UUID)</th><th>NPSN</th><th>Nama Sekolah</th><th>Kepala Sekolah</th><th>Aksi</th></tr></thead>
+              <thead><tr><th>NPSN</th><th>Nama Sekolah</th><th>Tahun Ajaran</th><th>Status</th><th>Aksi</th></tr></thead>
               <tbody id="tbSaSekolah"></tbody>
             </table>
           </div>
         </div>
       </section>
 
-      <!-- 3. KELOLA SEMUA AKUN PENGGUNA -->
-      <section id="sa-pengguna" class="tab-panel hidden">
+      <!-- 3. KELOLA AKUN ADMIN SEKOLAH (KHUSUS ROLE ADMIN SAJA) -->
+      <section id="sa-admin" class="tab-panel hidden">
         <div class="card">
-          <div class="card-header"><div class="card-title">Daftarkan / Hubungkan Akun Pengguna Baru (Admin / Kepsek / Guru)</div></div>
-          <p style="font-size:13px;color:#64748b;margin-bottom:12px;">Buat user terlebih dahulu di <em>Supabase &rarr; Authentication &rarr; Users</em>, salin <strong>User UID</strong>-nya, lalu daftarkan perannya di form ini:</p>
-          <form id="formTambahProfil" class="grid-3">
-            <div class="form-group"><label>User UID (dari Supabase Auth) *</label><input id="pfUid" class="input" placeholder="xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx" required /></div>
-            <div class="form-group"><label>Sekolah *</label><select id="pfSekolah" class="input" required></select></div>
-            <div class="form-group"><label>Email *</label><input id="pfEmail" type="email" class="input" required /></div>
-            <div class="form-group"><label>Nama Lengkap *</label><input id="pfNama" class="input" required /></div>
-            <div class="form-group"><label>NIP</label><input id="pfNip" class="input" /></div>
-            <div class="form-group"><label>Role Sistem *</label>
-              <select id="pfRole" class="input">
-                <option value="admin">admin (Operator Sekolah)</option>
-                <option value="kepsek">kepsek (Kepala Sekolah)</option>
-                <option value="pendidik">pendidik (Guru Kelas / Mapel)</option>
-                <option value="superadmin">superadmin (Super Admin Pusat)</option>
-              </select>
+          <div class="card-header"><div class="card-title">Buat Akun Admin Sekolah Baru</div></div>
+          <p style="font-size:13px;color:#64748b;margin-bottom:12px;">Super Admin hanya mengelola akun <strong>Admin Sekolah</strong>. Pengelolaan akun Guru &amp; Kepala Sekolah dilakukan oleh masing-masing Admin Sekolah.</p>
+          <form id="formAddAdmin" class="grid-3">
+            <div class="form-group"><label>Pilih Sekolah *</label><select id="adSekolah" class="input" required></select></div>
+            <div class="form-group"><label>Nama Admin / Operator *</label><input id="adNama" class="input" required /></div>
+            <div class="form-group"><label>Email Login Admin *</label><input id="adEmail" type="email" class="input" required /></div>
+            <div class="form-group"><label>Password Awal (min 6) *</label><input id="adPass" type="password" minlength="6" class="input" required /></div>
+            <div style="display:flex;align-items:flex-end;margin-bottom:14px;">
+              <button type="submit" id="btnAddAdmin" class="btn btn-blue">Buat Akun Admin Sekolah</button>
             </div>
-            <div class="form-group"><label>Peran Jabatan *</label>
-              <select id="pfPeran" class="input">
-                <option value="Operator Admin">Operator Admin</option>
-                <option value="Kepala Sekolah">Kepala Sekolah</option>
-                <option value="Guru Kelas">Guru Kelas</option>
-                <option value="Guru Mapel">Guru Mapel</option>
-                <option value="Super Admin">Super Admin</option>
-              </select>
-            </div>
-            <div class="form-group"><label>Kelas Ampu</label><input id="pfKelas" class="input" value="1,2,3,4,5,6" /></div>
-            <div class="form-group"><label>Mapel Ampu (jika Guru Mapel)</label><input id="pfMapel" class="input" placeholder="Opsional" /></div>
-            <div><button type="submit" class="btn btn-blue">Simpan Profil Pengguna</button></div>
           </form>
         </div>
 
         <div class="card">
-          <div class="card-header"><div class="card-title">Seluruh Akun Pengguna SAPA GREGED</div></div>
+          <div class="card-header"><div class="card-title">Daftar Semua Akun Admin Sekolah</div></div>
           <div class="table-wrap">
             <table>
-              <thead><tr><th>Nama</th><th>Email</th><th>Sekolah</th><th>Role</th><th>Peran</th><th>Kelas</th><th>Status</th><th>Aksi</th></tr></thead>
-              <tbody id="tbSaProfil"></tbody>
+              <thead><tr><th>Nama Admin</th><th>Email</th><th>Sekolah</th><th>Status</th><th>Aksi</th></tr></thead>
+              <tbody id="tbSaAdmin"></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <!-- 4. MASTER MATERI, TP & ATP GLOBAL (DEFAULT UNTUK SELURUH SEKOLAH) -->
+      <section id="sa-atp" class="tab-panel hidden">
+        <div class="card">
+          <div class="card-header">
+            <div class="card-title">Bank Global Default: Materi, TP &amp; ATP (Untuk Seluruh Sekolah)</div>
+            <div class="flex" style="gap:8px;flex-wrap:wrap;">
+              <button class="btn btn-outline btn-sm" onclick="downloadFormatAtpGlobal()">Download Format (.xlsx)</button>
+              <label class="btn btn-blue btn-sm" style="margin:0;">
+                Upload Excel (.xlsx)
+                <input type="file" accept=".xlsx,.xls" class="hidden" onchange="uploadAtpGlobalXlsx(this)" />
+              </label>
+              <button class="btn btn-danger btn-sm" onclick="hapusSemuaAtpGlobal()">Hapus Semua Global</button>
+            </div>
+          </div>
+          <form id="formAtpGlobal" class="grid-3">
+            <input type="hidden" id="gId" />
+            <div class="form-group"><label>Kelas (1-6)</label><input id="gKelas" class="input" placeholder="3" required /></div>
+            <div class="form-group"><label>Fase</label><select id="gFase" class="input"><option>A</option><option>B</option><option>C</option></select></div>
+            <div class="form-group"><label>Mata Pelajaran</label><input id="gMapel" class="input" required /></div>
+            <div class="form-group"><label>Materi *</label><input id="gMateri" class="input" required /></div>
+            <div class="form-group"><label>Kode ATP</label><input id="gKode" class="input" /></div>
+            <div class="form-group" style="grid-column:1/-1;"><label>Tujuan Pembelajaran (TP) *</label><input id="gTp" class="input" required /></div>
+            <div class="form-group" style="grid-column:1/-1;"><label>Alur Tujuan Pembelajaran (ATP) *</label><textarea id="gAtp" class="input" rows="2" required></textarea></div>
+            <div class="flex" style="gap:8px;">
+              <button type="submit" class="btn btn-blue">Simpan ke Bank Global</button>
+              <button type="button" class="btn btn-outline" onclick="document.getElementById('formAtpGlobal').reset();document.getElementById('gId').value='';">Reset</button>
+            </div>
+          </form>
+        </div>
+
+        <div class="card">
+          <div class="card-header"><div class="card-title">Daftar Bank Global Default (<span id="totGlobalAtp">0</span> Baris)</div></div>
+          <div class="table-wrap">
+            <table>
+              <thead><tr><th>Kls/Fase</th><th>Mapel</th><th>Materi</th><th>TP</th><th>ATP</th><th>Aksi</th></tr></thead>
+              <tbody id="tbGlobalAtp"></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <!-- 5. ARSIP TAHUNAN & RESET TAHUN AJARAN BARU -->
+      <section id="sa-arsip" class="tab-panel hidden">
+        <div class="card" style="border-left:5px solid #dc2626;">
+          <div class="card-header"><div class="card-title" style="color:#991b1b;">Arsipkan Tahun Ajaran Lama &amp; Reset Data (Mulai Tahun Ajaran Baru)</div></div>
+          <p style="font-size:13.5px;color:#334155;margin-bottom:14px;">
+            Proses ini akan otomatis: (1) Menyimpan arsip snapshot seluruh sekolah ke tabel <code>arsip_tahunan</code>, (2) Mengosongkan data transaksional tahun lalu (Presensi, Jurnal, Catatan BK, Nilai Raport), dan (3) Memperbarui Tahun Ajaran baru ke seluruh sekolah. <strong>Data Sekolah, Akun, Siswa, dan Master TP/ATP tetap aman tidak terhapus.</strong>
+          </p>
+          <div class="grid-3">
+            <div class="form-group"><label>Label Tahun Ajaran Lama (Arsip)</label><input id="rstTahunLama" class="input" value="2026/2027" /></div>
+            <div class="form-group"><label>Tahun Ajaran Baru</label><input id="rstTahunBaru" class="input" value="2027/2028" /></div>
+            <div style="display:flex;align-items:flex-end;margin-bottom:14px;">
+              <button class="btn btn-danger" style="width:100%;" onclick="jalankanResetTahunBaru()">Arsipkan &amp; Reset Tahun Baru</button>
+            </div>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-header"><div class="card-title">Riwayat Arsip Seluruh Sekolah</div></div>
+          <div class="table-wrap">
+            <table>
+              <thead><tr><th>Tanggal</th><th>Sekolah</th><th>Tahun Ajaran</th><th>Tipe Arsip</th><th>Ringkasan</th></tr></thead>
+              <tbody id="tbSaArsip"></tbody>
             </table>
           </div>
         </div>
@@ -125,13 +203,13 @@
   </div>
 
   <script>
-    let SA = { profil: null, sekolahList: [] };
+    let SA = { profil: null, sekolahList: [], charts: {} };
 
     async function initSuperAdmin() {
       const auth = await window.requireAuthRole(["superadmin"]);
       if (!auth) return;
       SA.profil = auth.profil;
-      document.getElementById("saUser").textContent = `${SA.profil.nama_lengkap} — Super Admin Pusat SAPA GREGED`;
+      document.getElementById("saUser").textContent = `${SA.profil.nama_lengkap} — Super Admin Independen SAPA GREGED`;
       await loadSemuaDataSuperAdmin();
     }
 
@@ -142,116 +220,228 @@
       if (btn) btn.classList.add("active");
     }
 
+    function renderChart(key, id, cfg) {
+      if (SA.charts[key]) SA.charts[key].destroy();
+      SA.charts[key] = new Chart(document.getElementById(id), cfg);
+    }
+
     async function loadSemuaDataSuperAdmin() {
-      const today = window.todayISO();
-      const [{ data: sekolahs }, { data: siswas }, { data: presToday }, { data: profils }] = await Promise.all([
+      const today = window.todayISO(), bulan = today.slice(0, 7);
+      const [{ data: sekolahs }, { data: siswas }, { data: presToday }, { data: jurBulan }, { data: admins }, { data: atps }, { data: arsips }] = await Promise.all([
         window.sb.from("sekolah").select("*").order("nama_sekolah"),
         window.sb.from("siswa").select("id, sekolah_id, status").eq("status", "AKTIF"),
-        window.sb.from("presensi").select("id, sekolah_id, status").eq("tanggal", today).eq("mapel", "Tematik").eq("status", "H"),
-        window.sb.from("profil_pengguna").select("*, sekolah(nama_sekolah)").order("created_at", { ascending: false })
+        window.sb.from("presensi").select("id, sekolah_id, status").eq("tanggal", today).eq("mapel", "Tematik"),
+        window.sb.from("jurnal_mengajar").select("id, sekolah_id").gte("tanggal", bulan+"-01"),
+        window.sb.from("profil_pengguna").select("*, sekolah(nama_sekolah)").eq("role", "admin").order("created_at", { ascending: false }),
+        window.sb.from("master_atp").select("*").is("sekolah_id", null).order("kelas").order("mata_pelajaran"),
+        window.sb.from("arsip_tahunan").select("id, created_at, tahun_ajaran, tipe_arsip, ringkasan, sekolah(nama_sekolah)").order("created_at", { ascending: false })
       ]);
 
       SA.sekolahList = sekolahs || [];
-      const sList = siswas || [];
-      const pList = presToday || [];
-      const uList = profils || [];
+      const sList = siswas || [], pList = presToday || [], jList = jurBulan || [];
+      const totHadirAll = pList.filter(p => p.status === "H").length;
+      const totSakitAll = pList.filter(p => p.status === "S").length;
+      const totIzinAll = pList.filter(p => p.status === "I").length;
+      const totAlpaAll = pList.filter(p => p.status === "A").length;
+      const belumAbsen = Math.max(0, sList.length - pList.length);
+      const avgPct = sList.length ? Math.round((totHadirAll / sList.length) * 100) : 0;
 
-      document.getElementById("saTotSekolah").textContent = SA.sekolahList.length;
+      document.getElementById("saTotSekolah").textContent = SA.sekolahList.filter(x => x.status_aktif).length;
       document.getElementById("saTotSiswa").textContent = sList.length;
-      document.getElementById("saTotHadir").textContent = pList.length;
-      document.getElementById("saTotAkun").textContent = uList.length;
+      document.getElementById("saPctHadir").textContent = avgPct + "%";
+      document.getElementById("saTotHadirSub").textContent = `${totHadirAll} dari ${sList.length} siswa hadir`;
 
-      document.getElementById("tbSaMonitoring").innerHTML = SA.sekolahList.map(sk => {
+      const labelsS = [], valsHadir = [], colsHadir = [], valsJur = [], alerts = [];
+      let lowPerfCount = 0;
+
+      const perfRows = SA.sekolahList.map(sk => {
         const tot = sList.filter(x => x.sekolah_id === sk.id).length;
-        const h = pList.filter(x => x.sekolah_id === sk.id).length;
-        const pct = tot ? Math.round((h / tot) * 100) + "%" : "0%";
-        return `<tr>
-          <td>${sk.npsn}</td>
-          <td><strong>${sk.nama_sekolah}</strong></td>
-          <td>${sk.kecamatan}</td>
-          <td>${tot}</td>
-          <td>${h}</td>
-          <td><span class="badge badge-blue">${pct}</span></td>
-          <td><span class="badge ${sk.status_aktif?'badge-green':'badge-red'}">${sk.status_aktif?'Aktif':'Nonaktif'}</span></td>
-        </tr>`;
+        const h = pList.filter(x => x.sekolah_id === sk.id && x.status === "H").length;
+        const j = jList.filter(x => x.sekolah_id === sk.id).length;
+        const pct = tot ? Math.round((h / tot) * 100) : 0;
+        const isLow = (tot === 0 || pct < 80 || j === 0);
+        if (isLow) {
+          lowPerfCount++;
+          const reasons = [];
+          if (tot === 0) reasons.push("Belum ada data siswa");
+          else if (pct < 80) reasons.push(`Kehadiran rendah (${pct}%)`);
+          if (j === 0) reasons.push("0 Jurnal bulan ini");
+          alerts.push(`<strong>${sk.nama_sekolah}</strong> (${sk.npsn}): ${reasons.join(" • ")}`);
+        }
+        labelsS.push(sk.nama_sekolah.replace(/^SD\s*Negeri\s*/i, "SDN ").slice(0, 18));
+        valsHadir.push(pct);
+        colsHadir.push(pct >= 85 ? "#1d4ed8" : (pct >= 70 ? "#facc15" : "#dc2626"));
+        valsJur.push(j);
+
+        return `<tr><td>${sk.npsn}</td><td><strong>${sk.nama_sekolah}</strong></td><td>${tot}</td><td>${h}</td>
+          <td><strong>${pct}%</strong></td><td>${j}</td>
+          <td><span class="badge ${!isLow ? 'badge-green' : (pct >= 70 ? 'badge-yellow' : 'badge-red')}">${!isLow ? 'Baik' : 'Performa Kurang'}</span></td></tr>`;
       }).join("");
 
+      document.getElementById("saLowPerf").textContent = lowPerfCount;
+      document.getElementById("tbSaMonitoring").innerHTML = perfRows || `<tr><td colspan="7" style="text-align:center;">Belum ada sekolah.</td></tr>`;
+      document.getElementById("saAlertBox").innerHTML = alerts.length
+        ? alerts.map(a => `<div class="alert-box alert-error" style="margin-bottom:8px;padding:10px 12px;">${a}</div>`).join("")
+        : `<div class="alert-box alert-success">Seluruh sekolah memiliki performa kehadiran &amp; jurnal yang optimal!</div>`;
+
+      // Charts
+      renderChart("hadir", "chartSaHadir", {
+        type: "bar",
+        data: { labels: labelsS, datasets: [{ label: "% Kehadiran", data: valsHadir, backgroundColor: colsHadir, borderRadius: 6 }] },
+        options: { responsive: true, maintainAspectRatio: false, scales: { y: { beginAtZero: true, max: 100 } }, plugins: { legend: { display: false } } }
+      });
+
+      renderChart("dist", "chartSaDist", {
+        type: "doughnut",
+        data: { labels: ["Hadir", "Sakit", "Izin", "Alpa", "Belum Presensi"], datasets: [{ data: [totHadirAll, totSakitAll, totIzinAll, totAlpaAll, belumAbsen], backgroundColor: ["#1d4ed8","#facc15","#38bdf8","#dc2626","#cbd5e1"] }] },
+        options: { responsive: true, maintainAspectRatio: false }
+      });
+
+      renderChart("jur", "chartSaJurnal", {
+        type: "bar",
+        data: { labels: labelsS, datasets: [{ label: "Total Jurnal Bulan Ini", data: valsJur, backgroundColor: "#2563eb", borderRadius: 6 }] },
+        options: { indexAxis: "y", responsive: true, maintainAspectRatio: false, plugins: { legend: { display: false } } }
+      });
+
+      // Tabel Sekolah (Hanya NPSN & Nama + Edit)
       document.getElementById("tbSaSekolah").innerHTML = SA.sekolahList.map(sk => `
-        <tr>
-          <td><code style="font-size:11px;">${sk.id}</code></td>
-          <td>${sk.npsn}</td>
-          <td><strong>${sk.nama_sekolah}</strong></td>
-          <td>${sk.nama_kepala_sekolah || "-"}</td>
-          <td><button class="btn btn-outline btn-sm" onclick="toggleSekolah('${sk.id}', ${sk.status_aktif})">${sk.status_aktif?'Nonaktifkan':'Aktifkan'}</button></td>
-        </tr>
-      `).join("");
+        <tr><td>${sk.npsn}</td><td><strong>${sk.nama_sekolah}</strong></td><td>${sk.tahun_ajaran}</td>
+        <td><span class="badge ${sk.status_aktif?'badge-green':'badge-red'}">${sk.status_aktif?'Aktif':'Nonaktif'}</span></td>
+        <td style="white-space:nowrap;">
+          <button class="btn btn-outline btn-sm" onclick="editSekolah('${sk.id}','${sk.npsn}','${sk.nama_sekolah.replace(/'/g,"")}')">Edit</button>
+          <button class="btn btn-yellow btn-sm" onclick="toggleSekolah('${sk.id}', ${sk.status_aktif})">${sk.status_aktif?'Nonaktifkan':'Aktifkan'}</button>
+        </td></tr>`).join("");
 
-      document.getElementById("pfSekolah").innerHTML = SA.sekolahList.map(sk => `<option value="${sk.id}">${sk.nama_sekolah} (${sk.npsn})</option>`).join("");
+      document.getElementById("adSekolah").innerHTML = SA.sekolahList.map(sk => `<option value="${sk.id}">${sk.nama_sekolah} (${sk.npsn})</option>`).join("");
 
-      document.getElementById("tbSaProfil").innerHTML = uList.map(u => `
-        <tr>
-          <td><strong>${u.nama_lengkap}</strong></td>
-          <td>${u.email}</td>
-          <td>${u.sekolah?.nama_sekolah || "Pusat"}</td>
-          <td><span class="badge badge-yellow">${u.role}</span></td>
-          <td>${u.peran_guru}</td>
-          <td>${u.kelas_pengampu || "-"}</td>
-          <td><span class="badge ${u.status==='Aktif'?'badge-green':'badge-red'}">${u.status}</span></td>
-          <td><button class="btn btn-outline btn-sm" onclick="toggleProfil('${u.id}','${u.status}')">${u.status==='Aktif'?'Nonaktifkan':'Aktifkan'}</button></td>
-        </tr>
-      `).join("");
+      // Tabel Admin Sekolah (Khusus role admin)
+      document.getElementById("tbSaAdmin").innerHTML = (admins || []).map(u => `
+        <tr><td><strong>${u.nama_lengkap}</strong></td><td>${u.email}</td><td>${u.sekolah?.nama_sekolah || "-"}</td>
+        <td><span class="badge ${u.status==='Aktif'?'badge-green':'badge-red'}">${u.status}</span></td>
+        <td style="white-space:nowrap;">
+          <button class="btn btn-yellow btn-sm" onclick="resetPassAdmin('${u.email}')">Reset Pass</button>
+          <button class="btn btn-outline btn-sm" onclick="toggleAdmin('${u.id}','${u.status}')">${u.status==='Aktif'?'Nonaktif':'Aktifkan'}</button>
+          <button class="btn btn-danger btn-sm" onclick="hapusAdmin('${u.id}','${u.nama_lengkap.replace(/'/g,"")}')">Hapus</button>
+        </td></tr>`).join("") || `<tr><td colspan="5" style="text-align:center;">Belum ada akun Admin Sekolah.</td></tr>`;
+
+      // Tabel Global ATP
+      document.getElementById("totGlobalAtp").textContent = (atps || []).length;
+      document.getElementById("tbGlobalAtp").innerHTML = (atps || []).map(a => `
+        <tr><td>Kls ${a.kelas} (${a.fase})</td><td><strong>${a.mata_pelajaran}</strong></td><td>${a.materi || "-"}</td><td>${a.tp}</td><td>${a.atp}</td>
+        <td style="white-space:nowrap;">
+          <button class="btn btn-outline btn-sm" onclick='editGlobalAtp(${JSON.stringify(a).replace(/'/g,"&#39;")})'>Edit</button>
+          <button class="btn btn-danger btn-sm" onclick="hapusGlobalAtp('${a.id}')">Hapus</button>
+        </td></tr>`).join("");
+
+      // Tabel Arsip
+      document.getElementById("tbSaArsip").innerHTML = (arsips || []).map(a => `
+        <tr><td>${window.formatTanggalID(a.created_at)}</td><td><strong>${a.sekolah?.nama_sekolah || "-"}</strong></td><td>${a.tahun_ajaran}</td>
+        <td><span class="badge badge-blue">${a.tipe_arsip}</span></td>
+        <td>Siswa: ${a.ringkasan?.siswa_aktif||0} | Presensi: ${a.ringkasan?.total_presensi||0} | Jurnal: ${a.ringkasan?.total_jurnal||0}</td></tr>`).join("") || `<tr><td colspan="5" style="text-align:center;">Belum ada arsip tahunan.</td></tr>`;
     }
 
-    document.getElementById("formTambahSekolah").addEventListener("submit", async (e) => {
+    // ==================== CRUD SEKOLAH (NPSN & NAMA SAJA) ====================
+    function editSekolah(id, npsn, nama) {
+      document.getElementById("editSekId").value = id;
+      document.getElementById("newNpsn").value = npsn;
+      document.getElementById("newNamaSek").value = nama;
+      document.getElementById("btnSaveSek").textContent = "Perbarui Sekolah";
+    }
+    function resetFormSekolah() {
+      document.getElementById("formSekolahSa").reset();
+      document.getElementById("editSekId").value = "";
+      document.getElementById("btnSaveSek").textContent = "Simpan Sekolah";
+    }
+    document.getElementById("formSekolahSa").addEventListener("submit", async (e) => {
       e.preventDefault();
-      const { error } = await window.sb.from("sekolah").insert({
-        npsn: document.getElementById("newNpsn").value.trim(),
-        nama_sekolah: document.getElementById("newNamaSek").value.trim(),
-        kecamatan: document.getElementById("newKec").value.trim(),
-        kabupaten: document.getElementById("newKab").value.trim(),
-        nama_kepala_sekolah: document.getElementById("newKs").value.trim(),
-        nip_kepala_sekolah: document.getElementById("newNipKs").value.trim()
-      });
+      const id = document.getElementById("editSekId").value;
+      const payload = { npsn: document.getElementById("newNpsn").value.trim(), nama_sekolah: document.getElementById("newNamaSek").value.trim() };
+      const res = id ? await window.sb.from("sekolah").update(payload).eq("id", id) : await window.sb.from("sekolah").insert(payload);
+      if (res.error) return alert(res.error.message);
+      resetFormSekolah(); await loadSemuaDataSuperAdmin();
+    });
+    async function toggleSekolah(id, cur) { await window.sb.from("sekolah").update({ status_aktif: !cur }).eq("id", id); await loadSemuaDataSuperAdmin(); }
+
+    // ==================== KELOLA ADMIN SEKOLAH ====================
+    document.getElementById("formAddAdmin").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const btn = document.getElementById("btnAddAdmin"); btn.disabled = true; btn.textContent = "Membuat akun...";
+      try {
+        const tempSb = window.createTempAuthClient();
+        const { error } = await tempSb.auth.signUp({
+          email: document.getElementById("adEmail").value.trim(),
+          password: document.getElementById("adPass").value,
+          options: { data: { sekolah_id: document.getElementById("adSekolah").value, nama_lengkap: document.getElementById("adNama").value.trim(), role: "admin", peran_guru: "Operator Admin", kelas_pengampu: "1,2,3,4,5,6" } }
+        });
+        if (error) throw error;
+        alert("Akun Admin Sekolah berhasil dibuat!"); e.target.reset(); setTimeout(loadSemuaDataSuperAdmin, 700);
+      } catch (err) { alert(err.message); }
+      finally { btn.disabled = false; btn.textContent = "Buat Akun Admin Sekolah"; }
+    });
+    async function toggleAdmin(id, cur) { await window.sb.from("profil_pengguna").update({ status: cur === "Aktif" ? "Nonaktif" : "Aktif" }).eq("id", id); await loadSemuaDataSuperAdmin(); }
+    async function hapusAdmin(id, nama) { if (!confirm(`Hapus akun admin "${nama}"?`)) return; await window.sb.from("profil_pengguna").delete().eq("id", id); await loadSemuaDataSuperAdmin(); }
+    async function resetPassAdmin(email) {
+      if (!confirm(`Kirim tautan reset password ke ${email}?`)) return;
+      const redirectTo = window.location.origin + window.location.pathname.replace(/[^/]+$/, "index.html");
+      const { error } = await window.sb.auth.resetPasswordForEmail(email, { redirectTo });
       if (error) return alert(error.message);
-      e.target.reset();
-      await loadSemuaDataSuperAdmin();
-    });
+      alert(`Tautan reset password dikirim ke ${email}!`);
+    }
 
-    document.getElementById("formTambahProfil").addEventListener("submit", async (e) => {
+    // ==================== MASTER ATP GLOBAL ====================
+    function editGlobalAtp(a) {
+      document.getElementById("gId").value = a.id; document.getElementById("gKelas").value = a.kelas; document.getElementById("gFase").value = a.fase;
+      document.getElementById("gMapel").value = a.mata_pelajaran; document.getElementById("gMateri").value = a.materi || "";
+      document.getElementById("gKode").value = a.kode_atp || ""; document.getElementById("gTp").value = a.tp; document.getElementById("gAtp").value = a.atp;
+    }
+    document.getElementById("formAtpGlobal").addEventListener("submit", async (e) => {
       e.preventDefault();
-      const { error } = await window.sb.from("profil_pengguna").upsert({
-        id: document.getElementById("pfUid").value.trim(),
-        sekolah_id: document.getElementById("pfSekolah").value,
-        email: document.getElementById("pfEmail").value.trim(),
-        nama_lengkap: document.getElementById("pfNama").value.trim(),
-        nip: document.getElementById("pfNip").value.trim(),
-        role: document.getElementById("pfRole").value,
-        peran_guru: document.getElementById("pfPeran").value,
-        kelas_pengampu: document.getElementById("pfKelas").value.trim(),
-        mapel_pengampu: document.getElementById("pfMapel").value.trim(),
-        status: "Aktif"
-      });
-      if (error) return alert("Gagal menyimpan profil: " + error.message);
-      alert("Akun pengguna berhasil didaftarkan!");
-      e.target.reset();
-      await loadSemuaDataSuperAdmin();
+      const id = document.getElementById("gId").value;
+      const payload = {
+        sekolah_id: null, kelas: document.getElementById("gKelas").value.trim(), fase: document.getElementById("gFase").value,
+        mata_pelajaran: document.getElementById("gMapel").value.trim(), materi: document.getElementById("gMateri").value.trim(),
+        kode_atp: document.getElementById("gKode").value.trim(), tp: document.getElementById("gTp").value.trim(), atp: document.getElementById("gAtp").value.trim()
+      };
+      const res = id ? await window.sb.from("master_atp").update(payload).eq("id", id) : await window.sb.from("master_atp").insert(payload);
+      if (res.error) return alert(res.error.message);
+      e.target.reset(); document.getElementById("gId").value = ""; await loadSemuaDataSuperAdmin();
     });
-
-    async function toggleSekolah(id, cur) {
-      await window.sb.from("sekolah").update({ status_aktif: !cur }).eq("id", id);
-      await loadSemuaDataSuperAdmin();
+    async function hapusGlobalAtp(id) { if (!confirm("Hapus baris global ini?")) return; await window.sb.from("master_atp").delete().eq("id", id); await loadSemuaDataSuperAdmin(); }
+    async function hapusSemuaAtpGlobal() { if (!confirm("Hapus SEMUA Bank Global Default?")) return; await window.sb.from("master_atp").delete().is("sekolah_id", null); await loadSemuaDataSuperAdmin(); }
+    function downloadFormatAtpGlobal() {
+      window.exportToXlsx("format_materi_tp_atp_global.xlsx", {
+        Master_TP_ATP: [{ kelas: "3", fase: "B", mata_pelajaran: "Matematika", materi: "Perkalian", kode_atp: "ATP.MAT.3.1", tp: "Menyelesaikan perkalian", atp: "Menghitung perkalian penjumlahan berulang" }]
+      });
+    }
+    async function uploadAtpGlobalXlsx(input) {
+      const file = input.files[0]; if (!file) return;
+      try {
+        const rows = await window.readXlsxFile(file);
+        const payload = rows.map(r => ({
+          sekolah_id: null, kelas: String(r.kelas || r.Kelas || "3").trim(), fase: String(r.fase || r.Fase || window.getFaseByKelas(r.kelas || "3")).trim(),
+          mata_pelajaran: String(r.mata_pelajaran || r.mapel || "").trim(), materi: String(r.materi || r.Materi || "").trim(),
+          kode_atp: String(r.kode_atp || "").trim(), tp: String(r.tp || r.TP || "").trim(), atp: String(r.atp || r.ATP || "").trim()
+        })).filter(x => x.mata_pelajaran && x.tp && x.atp);
+        if (!payload.length) return alert("Tidak ada baris valid.");
+        const { error } = await window.sb.from("master_atp").insert(payload);
+        if (error) throw error;
+        alert(`Berhasil mengunggah ${payload.length} data ke Bank Global!`); await loadSemuaDataSuperAdmin();
+      } catch (err) { alert(err.message); } finally { input.value = ""; }
     }
 
-    async function toggleProfil(id, cur) {
-      await window.sb.from("profil_pengguna").update({ status: cur === "Aktif" ? "Nonaktif" : "Aktif" }).eq("id", id);
-      await loadSemuaDataSuperAdmin();
+    // ==================== ARSIP & RESET TAHUN AJARAN BARU ====================
+    async function jalankanResetTahunBaru() {
+      const lama = document.getElementById("rstTahunLama").value.trim();
+      const baru = document.getElementById("rstTahunBaru").value.trim();
+      if (!lama || !baru) return alert("Isi Tahun Ajaran Lama dan Baru.");
+      const konfirm = prompt(`PERINGATAN KERAS!\nKetik kata "RESET" (huruf besar) untuk mengarsipkan TA ${lama} dan mereset data presensi/jurnal/nilai ke TA ${baru}:`);
+      if (konfirm !== "RESET") return alert("Proses dibatalkan.");
+      const { data, error } = await window.sb.rpc("superadmin_arsip_dan_reset_tahun", { p_tahun_lama: lama, p_tahun_baru: baru });
+      if (error) return alert(error.message);
+      alert(data?.pesan || "Reset selesai!"); await loadSemuaDataSuperAdmin();
     }
 
-    async function logout() {
-      await window.sb.auth.signOut();
-      window.location.href = "index.html";
-    }
-
+    async function logout() { await window.sb.auth.signOut(); window.location.href = "index.html"; }
     initSuperAdmin();
   </script>
 </body>
