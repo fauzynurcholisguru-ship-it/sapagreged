@@ -1,5 +1,5 @@
 // ============================================================================
-// SAPA GREGED — Core Engine (Supabase, Cetak F4, Routing 4 Role, Gemini AI)
+// SAPA GREGED v3 — Core Engine (Supabase, Excel XLSX Helper, Cetak F4, AI)
 // ============================================================================
 (function () {
   if (!window.APP_CONFIG || !window.supabase) {
@@ -11,6 +11,15 @@
     window.APP_CONFIG.SUPABASE_URL,
     window.APP_CONFIG.SUPABASE_PUBLISHABLE_KEY
   );
+
+  // Secondary client tanpa sesi agar Admin/SuperAdmin dapat mendaftarkan akun baru tanpa ter-logout
+  window.createTempAuthClient = function () {
+    return window.supabase.createClient(
+      window.APP_CONFIG.SUPABASE_URL,
+      window.APP_CONFIG.SUPABASE_PUBLISHABLE_KEY,
+      { auth: { persistSession: false, autoRefreshToken: false } }
+    );
+  };
 
   window.formatTanggalID = function (dateStr) {
     if (!dateStr) return "-";
@@ -39,6 +48,25 @@
     if (role === "admin") return "admin.html";
     if (role === "kepsek") return "kepsek.html";
     return "guru.html";
+  };
+
+  // Helper Export & Baca Excel (.xlsx) menggunakan SheetJS
+  window.exportToXlsx = function (filename, sheetsObj) {
+    if (!window.XLSX) return alert("Library Excel belum termuat.");
+    const wb = window.XLSX.utils.book_new();
+    Object.keys(sheetsObj).forEach(sheetName => {
+      const ws = window.XLSX.utils.json_to_sheet(sheetsObj[sheetName]);
+      window.XLSX.utils.book_append_sheet(wb, ws, sheetName.slice(0, 31));
+    });
+    window.XLSX.writeFile(wb, filename);
+  };
+
+  window.readXlsxFile = async function (file) {
+    if (!window.XLSX) throw new Error("Library Excel belum termuat.");
+    const buf = await file.arrayBuffer();
+    const wb = window.XLSX.read(buf, { type: "array" });
+    const firstSheet = wb.Sheets[wb.SheetNames[0]];
+    return window.XLSX.utils.sheet_to_json(firstSheet, { defval: "" });
   };
 
   window.cetakDokumenResmi = function ({ sekolah, profil, judul, subJudul, kontenHTML, jabatanKanan }) {
@@ -131,7 +159,7 @@
       .single();
 
     if (error || !profil) {
-      alert("Profil akun Anda belum terdaftar di sistem SAPA GREGED. Hubungi Admin.");
+      alert("Profil akun Anda belum terdaftar di SAPA GREGED. Hubungi Admin.");
       await window.sb.auth.signOut();
       window.location.href = "index.html";
       return null;
@@ -146,6 +174,6 @@
       window.location.href = window.getDefaultRouteByRole(profil.role);
       return null;
     }
-    return { session, profil, sekolah: profil.sekolah };
+    return { session, profil, sekolah: profil.sekolah || null };
   };
 })();
