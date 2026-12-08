@@ -3,9 +3,6 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
-  <meta name="theme-color" content="#1e3a8a" />
-  <link rel="manifest" href="manifest.json" />
-  <link rel="apple-touch-icon" href="assets/icon-192.png" />
   <title>SAPA GREGED — Portal Orang Tua</title>
   <link rel="stylesheet" href="assets/style.css" />
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
@@ -16,27 +13,26 @@
   <header class="topbar no-print">
     <div class="brand-wrap">
       <img id="logoSekolah" class="brand-logo hidden" alt="Logo" />
-      <div style="min-width:0;">
-        <div id="namaSekolah" style="font-weight:800;font-size:15px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">SAPA GREGED</div>
-        <div id="infoSiswaTop" style="font-size:11.5px;color:#dbeafe;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">Memuat data anak...</div>
+      <div>
+        <div id="namaSekolah" style="font-weight:800;font-size:15px;">SAPA GREGED</div>
+        <div id="infoSiswaTop" style="font-size:11.5px;color:#dbeafe;">Memuat data peserta didik...</div>
       </div>
     </div>
-    <div class="flex" style="gap:6px;flex-shrink:0;">
+    <div class="flex" style="gap:6px;">
       <button class="btn btn-yellow btn-sm" onclick="refreshDataOrtu()">Refresh</button>
       <button class="btn btn-outline btn-sm" onclick="cetakLaporanOrtu()">Cetak</button>
       <button class="btn btn-danger btn-sm" onclick="logoutOrtu()">Keluar</button>
     </div>
   </header>
 
-  <main class="main-content no-print" style="max-width:1050px;margin:0 auto;">
-    <!-- PENGUMUMAN DARI PUSAT & SEKOLAH -->
-    <div id="ortuPengumumanBox"></div>
+  <main class="main-content no-print" style="max-width:1020px;margin:0 auto;">
+    <!-- PENGUMUMAN RESMI (DARI SUPER ADMIN & ADMIN SEKOLAH) -->
+    <div id="ortuPengumuman"></div>
 
-    <div class="grid-4" style="margin-bottom:16px;">
+    <div class="grid-3" style="margin-bottom:16px;">
       <div class="stat-card"><div class="stat-label">Hadir (H)</div><div class="stat-val" id="statH">0</div></div>
       <div class="stat-card yellow"><div class="stat-label">Sakit / Izin</div><div class="stat-val" id="statSI">0</div></div>
-      <div class="stat-card"><div class="stat-label">Alpa (A)</div><div class="stat-val" id="statA">0</div></div>
-      <div class="stat-card yellow"><div class="stat-label">Persentase Hadir</div><div class="stat-val" id="statPct">0%</div></div>
+      <div class="stat-card red"><div class="stat-label">Alpa (A)</div><div class="stat-val" id="statA">0</div></div>
     </div>
 
     <div class="card">
@@ -92,46 +88,40 @@
     function renderOrtu(d) {
       const s = d.siswa, sek = d.sekolah || {};
       document.getElementById("namaSekolah").textContent = sek.nama_sekolah || "SAPA GREGED";
-      document.getElementById("infoSiswaTop").textContent = `${s.nama_siswa} • Kelas ${s.kelas} (${s.nisn})`;
-      document.getElementById("badgeRfid").textContent = `Kartu Siswa: ${s.uid_rfid || "-"}`;
+      document.getElementById("infoSiswaTop").textContent = `${s.nama_siswa} • Kls ${s.kelas} (${s.nisn})`;
+      document.getElementById("badgeRfid").textContent = `Kartu: ${s.uid_rfid || "-"}`;
       if (sek.logo_url) { const img = document.getElementById("logoSekolah"); img.src = sek.logo_url; img.classList.remove("hidden"); }
 
-      // Render Pengumuman
+      // Pengumuman
       const pgs = d.pengumuman || [];
-      document.getElementById("ortuPengumumanBox").innerHTML = pgs.map(p => `
-        <div class="pengumuman-card">
-          <div class="flex-between">
-            <div class="pengumuman-title">${p.judul}</div>
-            <span class="badge ${p.pengirim_role==='superadmin'?'badge-blue':'badge-yellow'}">${p.pengirim_role==='superadmin'?'Info Pusat':'Info Sekolah'}</span>
-          </div>
-          <div class="pengumuman-meta">${p.pengirim_nama || 'Sekolah'} • ${window.formatTanggalID(p.created_at)}</div>
-          <div style="font-size:13.5px;white-space:pre-wrap;">${p.isi}</div>
-        </div>
-      `).join("");
+      document.getElementById("ortuPengumuman").innerHTML = pgs.length
+        ? `<div class="announce-wrap">` + pgs.map(p => `
+            <div class="announce-card ${p.pembuat_role==='superadmin'?'pusat':''}">
+              <div class="flex-between" style="margin-bottom:4px;">
+                <strong style="color:#1e3a8a;font-size:14px;">${p.judul}</strong>
+                <span class="badge ${p.pembuat_role==='superadmin'?'badge-yellow':'badge-blue'}">${p.pembuat_role==='superadmin'?'Info Pusat':'Info Sekolah'} • ${window.formatTanggalID(p.created_at)}</span>
+              </div>
+              <div style="font-size:13.5px;color:#334155;white-space:pre-wrap;">${p.isi}</div>
+            </div>`).join("") + `</div>`
+        : "";
 
       const pres = d.presensi || [];
       let h = 0, si = 0, a = 0;
       pres.forEach(p => { if (p.status === "H") h++; else if (p.status === "S" || p.status === "I") si++; else if (p.status === "A") a++; });
-      const tot = h + si + a;
       document.getElementById("statH").textContent = h;
       document.getElementById("statSI").textContent = si;
       document.getElementById("statA").textContent = a;
-      document.getElementById("statPct").textContent = tot ? Math.round((h / tot) * 100) + "%" : "-";
 
       document.getElementById("tbPresensi").innerHTML = pres.length ? pres.map(p => `
-        <tr>
-          <td>${window.formatTanggalID(p.tanggal)}</td><td>${p.mapel}</td>
-          <td><span class="badge ${p.status==='H'?'badge-green':(p.status==='A'?'badge-red':'badge-yellow')}">${p.status === 'H' ? 'Hadir' : p.status}</span></td>
-          <td><strong>${p.waktu_masuk || "-"}</strong></td><td>${p.keterangan || p.sumber_input}</td>
-        </tr>`).join("") : `<tr><td colspan="5" style="text-align:center;color:#64748b;">Belum ada data presensi.</td></tr>`;
+        <tr><td>${window.formatTanggalID(p.tanggal)}</td><td>${p.mapel}</td>
+        <td><span class="badge ${p.status==='H'?'badge-green':(p.status==='A'?'badge-red':'badge-yellow')}">${p.status === 'H' ? 'Hadir' : p.status}</span></td>
+        <td><strong>${p.waktu_masuk || "-"}</strong></td><td>${p.keterangan || p.sumber_input}</td></tr>`).join("") : `<tr><td colspan="5" style="text-align:center;color:#64748b;">Belum ada data presensi.</td></tr>`;
 
       const nilai = d.nilai || [];
       document.getElementById("tbNilai").innerHTML = nilai.length ? nilai.map(n => `
-        <tr>
-          <td><strong>${n.mapel}</strong></td><td>${n.uts_1 ?? "-"}</td><td>${n.uas_1 ?? "-"}</td>
-          <td><span class="badge badge-blue">${n.nilai_raport_1 ?? "-"}</span></td>
-          <td><span class="badge badge-yellow">${n.nilai_raport_2 ?? "-"}</span></td>
-        </tr>`).join("") : `<tr><td colspan="5" style="text-align:center;color:#64748b;">Belum ada data nilai.</td></tr>`;
+        <tr><td><strong>${n.mapel}</strong></td><td>${n.uts_1 ?? "-"}</td><td>${n.uas_1 ?? "-"}</td>
+        <td><span class="badge badge-blue">${n.nilai_raport_1 ?? "-"}</span></td>
+        <td><span class="badge badge-yellow">${n.nilai_raport_2 ?? "-"}</span></td></tr>`).join("") : `<tr><td colspan="5" style="text-align:center;color:#64748b;">Belum ada data nilai.</td></tr>`;
 
       const cat = d.catatan || [];
       document.getElementById("listCatatan").innerHTML = cat.length ? cat.map(c => `
@@ -147,7 +137,7 @@
         sekolah: d.sekolah, profil: { nama_lengkap: "Wali Kelas " + d.siswa.kelas, nip: "-" },
         judul: "LAPORAN PERKEMBANGAN & KEHADIRAN PESERTA DIDIK",
         subJudul: `Nama: ${d.siswa.nama_siswa} | NISN: ${d.siswa.nisn} | Kelas: ${d.siswa.kelas}`,
-        kontenHTML: `<p style="margin-bottom:10px;"><strong>Kehadiran:</strong> Hadir ${document.getElementById("statH").textContent} | Sakit/Izin ${document.getElementById("statSI").textContent} | Alpa ${document.getElementById("statA").textContent} (${document.getElementById("statPct").textContent})</p>
+        kontenHTML: `<p style="margin-bottom:10px;"><strong>Kehadiran:</strong> Hadir ${document.getElementById("statH").textContent} | Sakit/Izin ${document.getElementById("statSI").textContent} | Alpa ${document.getElementById("statA").textContent}</p>
           <table><thead><tr><th>Mata Pelajaran</th><th>UTS 1</th><th>UAS 1</th><th>Raport 1</th><th>Raport 2</th></tr></thead><tbody>${rows || '<tr><td colspan="5">Belum ada nilai</td></tr>'}</tbody></table>`
       });
     }
