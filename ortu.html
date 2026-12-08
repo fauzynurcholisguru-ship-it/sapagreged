@@ -2,7 +2,10 @@
 <html lang="id">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="theme-color" content="#1e3a8a" />
+  <link rel="manifest" href="manifest.json" />
+  <link rel="apple-touch-icon" href="assets/icon-192.png" />
   <title>SAPA GREGED — Portal Orang Tua</title>
   <link rel="stylesheet" href="assets/style.css" />
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
@@ -13,24 +16,27 @@
   <header class="topbar no-print">
     <div class="brand-wrap">
       <img id="logoSekolah" class="brand-logo hidden" alt="Logo" />
-      <div>
-        <div id="namaSekolah" style="font-weight:800;font-size:16px;">SAPA GREGED — Portal Orang Tua</div>
-        <div id="infoSiswaTop" style="font-size:12px;color:#dbeafe;">Memuat data peserta didik...</div>
+      <div style="min-width:0;">
+        <div id="namaSekolah" style="font-weight:800;font-size:15px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">SAPA GREGED</div>
+        <div id="infoSiswaTop" style="font-size:11.5px;color:#dbeafe;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">Memuat data anak...</div>
       </div>
     </div>
-    <div class="flex" style="gap:8px;">
+    <div class="flex" style="gap:6px;flex-shrink:0;">
       <button class="btn btn-yellow btn-sm" onclick="refreshDataOrtu()">Refresh</button>
-      <button class="btn btn-outline btn-sm" onclick="cetakLaporanOrtu()">Cetak Ringkasan</button>
+      <button class="btn btn-outline btn-sm" onclick="cetakLaporanOrtu()">Cetak</button>
       <button class="btn btn-danger btn-sm" onclick="logoutOrtu()">Keluar</button>
     </div>
   </header>
 
   <main class="main-content no-print" style="max-width:1050px;margin:0 auto;">
-    <div class="grid-4" style="margin-bottom:18px;">
+    <!-- PENGUMUMAN DARI PUSAT & SEKOLAH -->
+    <div id="ortuPengumumanBox"></div>
+
+    <div class="grid-4" style="margin-bottom:16px;">
       <div class="stat-card"><div class="stat-label">Hadir (H)</div><div class="stat-val" id="statH">0</div></div>
       <div class="stat-card yellow"><div class="stat-label">Sakit / Izin</div><div class="stat-val" id="statSI">0</div></div>
       <div class="stat-card"><div class="stat-label">Alpa (A)</div><div class="stat-val" id="statA">0</div></div>
-      <div class="stat-card yellow"><div class="stat-label">Perkembangan Calistung</div><div style="font-size:13px;font-weight:700;color:#1e3a8a;margin-top:6px;" id="statCalistung">-</div></div>
+      <div class="stat-card yellow"><div class="stat-label">Persentase Hadir</div><div class="stat-val" id="statPct">0%</div></div>
     </div>
 
     <div class="card">
@@ -86,17 +92,31 @@
     function renderOrtu(d) {
       const s = d.siswa, sek = d.sekolah || {};
       document.getElementById("namaSekolah").textContent = sek.nama_sekolah || "SAPA GREGED";
-      document.getElementById("infoSiswaTop").textContent = `${s.nama_siswa} • Kelas ${s.kelas} (NISN: ${s.nisn})`;
+      document.getElementById("infoSiswaTop").textContent = `${s.nama_siswa} • Kelas ${s.kelas} (${s.nisn})`;
       document.getElementById("badgeRfid").textContent = `Kartu Siswa: ${s.uid_rfid || "-"}`;
-      document.getElementById("statCalistung").textContent = `Baca: ${s.baca} | Tulis: ${s.tulis} | Hitung: ${s.hitung}`;
       if (sek.logo_url) { const img = document.getElementById("logoSekolah"); img.src = sek.logo_url; img.classList.remove("hidden"); }
+
+      // Render Pengumuman
+      const pgs = d.pengumuman || [];
+      document.getElementById("ortuPengumumanBox").innerHTML = pgs.map(p => `
+        <div class="pengumuman-card">
+          <div class="flex-between">
+            <div class="pengumuman-title">${p.judul}</div>
+            <span class="badge ${p.pengirim_role==='superadmin'?'badge-blue':'badge-yellow'}">${p.pengirim_role==='superadmin'?'Info Pusat':'Info Sekolah'}</span>
+          </div>
+          <div class="pengumuman-meta">${p.pengirim_nama || 'Sekolah'} • ${window.formatTanggalID(p.created_at)}</div>
+          <div style="font-size:13.5px;white-space:pre-wrap;">${p.isi}</div>
+        </div>
+      `).join("");
 
       const pres = d.presensi || [];
       let h = 0, si = 0, a = 0;
       pres.forEach(p => { if (p.status === "H") h++; else if (p.status === "S" || p.status === "I") si++; else if (p.status === "A") a++; });
+      const tot = h + si + a;
       document.getElementById("statH").textContent = h;
       document.getElementById("statSI").textContent = si;
       document.getElementById("statA").textContent = a;
+      document.getElementById("statPct").textContent = tot ? Math.round((h / tot) * 100) + "%" : "-";
 
       document.getElementById("tbPresensi").innerHTML = pres.length ? pres.map(p => `
         <tr>
@@ -127,7 +147,7 @@
         sekolah: d.sekolah, profil: { nama_lengkap: "Wali Kelas " + d.siswa.kelas, nip: "-" },
         judul: "LAPORAN PERKEMBANGAN & KEHADIRAN PESERTA DIDIK",
         subJudul: `Nama: ${d.siswa.nama_siswa} | NISN: ${d.siswa.nisn} | Kelas: ${d.siswa.kelas}`,
-        kontenHTML: `<p style="margin-bottom:10px;"><strong>Kehadiran:</strong> Hadir ${document.getElementById("statH").textContent} | Sakit/Izin ${document.getElementById("statSI").textContent} | Alpa ${document.getElementById("statA").textContent}</p>
+        kontenHTML: `<p style="margin-bottom:10px;"><strong>Kehadiran:</strong> Hadir ${document.getElementById("statH").textContent} | Sakit/Izin ${document.getElementById("statSI").textContent} | Alpa ${document.getElementById("statA").textContent} (${document.getElementById("statPct").textContent})</p>
           <table><thead><tr><th>Mata Pelajaran</th><th>UTS 1</th><th>UAS 1</th><th>Raport 1</th><th>Raport 2</th></tr></thead><tbody>${rows || '<tr><td colspan="5">Belum ada nilai</td></tr>'}</tbody></table>`
       });
     }

@@ -2,7 +2,10 @@
 <html lang="id">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="theme-color" content="#1e3a8a" />
+  <link rel="manifest" href="manifest.json" />
+  <link rel="apple-touch-icon" href="assets/icon-192.png" />
   <title>SAPA GREGED — Panel Admin Sekolah</title>
   <link rel="stylesheet" href="assets/style.css" />
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
@@ -13,28 +16,34 @@
 <body>
   <header class="topbar no-print">
     <div class="brand-wrap">
+      <button class="menu-toggle" onclick="window.toggleMobileSidebar()" aria-label="Menu">&#9776;</button>
       <img id="admLogo" class="brand-logo hidden" alt="Logo" />
-      <div>
-        <div id="admSekolah" style="font-weight:800;font-size:16px;">SAPA GREGED — Panel Admin Sekolah</div>
-        <div id="admUser" style="font-size:12px;color:#dbeafe;">Kelola Identitas, Siswa, Akun Pendidik, Materi/TP/ATP &amp; Arsip</div>
+      <div style="min-width:0;">
+        <div id="admSekolah" style="font-weight:800;font-size:15px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">SAPA GREGED — Admin</div>
+        <div id="admUser" style="font-size:11.5px;color:#dbeafe;">Kelola Sekolah, Siswa, Guru, Pengumuman &amp; Arsip</div>
       </div>
     </div>
-    <div class="flex" style="gap:8px;">
-      <a href="guru.html" class="btn btn-yellow btn-sm">Mode Pendidik</a>
+    <div class="flex" style="gap:6px;flex-shrink:0;">
+      <a href="guru.html" class="btn btn-yellow btn-sm">Mode Guru</a>
       <button class="btn btn-danger btn-sm" onclick="logout()">Keluar</button>
     </div>
   </header>
+
+  <div class="sidebar-overlay no-print" onclick="window.toggleMobileSidebar(true)"></div>
 
   <div class="app-layout no-print">
     <aside class="sidebar">
       <button class="nav-item active" onclick="switchTab('adm-identitas', this)">Identitas &amp; Logo Sekolah</button>
       <button class="nav-item" onclick="switchTab('adm-siswa', this)">Data Siswa &amp; Roll Mutasi</button>
-      <button class="nav-item" onclick="switchTab('adm-atp', this)">Materi, TP &amp; ATP Sekolah</button>
       <button class="nav-item" onclick="switchTab('adm-guru', this)">Kelola Akun Guru &amp; Kepsek</button>
+      <button class="nav-item" onclick="switchTab('adm-pengumuman', this)">Pengumuman Sekolah</button>
       <button class="nav-item" onclick="switchTab('adm-arsip', this)">Arsip &amp; Backup Tahunan</button>
     </aside>
 
     <main class="main-content">
+      <!-- PENGUMUMAN DARI SUPER ADMIN -->
+      <div id="admPengumumanBanner"></div>
+
       <!-- 1. IDENTITAS & LOGO SEKOLAH -->
       <section id="adm-identitas" class="tab-panel">
         <div class="card">
@@ -52,7 +61,7 @@
             <div class="form-group"><label>Batas Jam Masuk</label><input id="skMasuk" type="time" class="input" /></div>
             <div class="form-group">
               <label>Logo Sekolah (File PNG/JPG &lt; 150KB atau URL)</label>
-              <div class="flex" style="gap:8px;align-items:center;">
+              <div class="flex" style="gap:8px;align-items:center;flex-wrap:wrap;">
                 <input id="skLogoFile" type="file" accept="image/*" onchange="konversiLogoBase64(this)" />
                 <input id="skLogoUrl" class="input" placeholder="https://... atau otomatis terisi" />
               </div>
@@ -62,69 +71,64 @@
         </div>
       </section>
 
-      <!-- 2. DATA SISWA & ROLL LENGKAP (XLSX TIMPA, NAIK KELAS, PINDAH KELAS, LULUS, PINDAH SEKOLAH) -->
+      <!-- 2. DATA SISWA & ROLL LENGKAP (TANPA CALISTUNG) -->
       <section id="adm-siswa" class="tab-panel hidden">
         <div class="card">
           <div class="card-header">
             <div class="card-title">Tambah Massal &amp; Update Menimpa Data Siswa (.xlsx)</div>
             <div class="flex" style="gap:8px;flex-wrap:wrap;">
-              <button class="btn btn-outline btn-sm" onclick="downloadTemplateSiswaXlsx()">Download Template Kosong (.xlsx)</button>
-              <button class="btn btn-yellow btn-sm" onclick="downloadDataSiswaXlsx()">Download Data Siswa Saat Ini (.xlsx)</button>
+              <button class="btn btn-outline btn-sm" onclick="downloadTemplateSiswaXlsx()">Template Kosong (.xlsx)</button>
+              <button class="btn btn-yellow btn-sm" onclick="downloadDataSiswaXlsx()">Download Data Saat Ini (.xlsx)</button>
               <label class="btn btn-blue btn-sm" style="margin:0;">
-                Upload &amp; Timpa Excel (.xlsx)
+                Upload &amp; Timpa (.xlsx)
                 <input type="file" id="xlsxSiswaFile" accept=".xlsx,.xls" class="hidden" onchange="uploadSiswaXlsx(this)" />
               </label>
               <button class="btn btn-success btn-sm" onclick="bukaModalSiswa()">+ Tambah 1 Siswa</button>
             </div>
           </div>
           <p style="font-size:13px;color:#64748b;">
-            <strong>Cara Update Menimpa:</strong> Klik <em>Download Data Siswa Saat Ini (.xlsx)</em>, edit datanya di Microsoft Excel (jangan ubah NISN), lalu unggah kembali lewat tombol <em>Upload &amp; Timpa Excel (.xlsx)</em>. Baris dengan NISN sama otomatis tertimpa, NISN baru otomatis ditambahkan.
+            <strong>Update Menimpa:</strong> Download data siswa saat ini, edit di Excel (jangan ubah NISN), lalu upload ulang untuk menimpa otomatis.
           </p>
         </div>
 
         <div class="grid-3">
-          <!-- A. NAIK KELAS MASSAL -->
           <div class="card">
             <div class="card-header"><div class="card-title">1. Roll Naik Kelas Massal</div></div>
             <div class="form-group"><label>Dari Kelas</label><input id="rollNaikAsal" class="input" placeholder="Contoh: 3A" /></div>
             <div class="form-group"><label>Ke Kelas Tujuan</label><input id="rollNaikTujuan" class="input" placeholder="Contoh: 4A" /></div>
             <button class="btn btn-blue btn-sm" style="width:100%;" onclick="prosesNaikKelasMassal()">Jalankan Naik Kelas</button>
           </div>
-
-          <!-- B. LULUS MASSAL -->
           <div class="card">
             <div class="card-header"><div class="card-title">2. Roll Kelulusan Massal</div></div>
             <div class="form-group"><label>Kelas yang Diluluskan</label><input id="rollLulusKelas" class="input" placeholder="Contoh: 6A" /></div>
             <div class="form-group"><label>Keterangan Lulus</label><input id="rollLulusKet" class="input" value="Lulus Tahun Ajaran Ini" /></div>
             <button class="btn btn-yellow btn-sm" style="width:100%;" onclick="prosesLulusMassal()">Luluskan Kelas Ini</button>
           </div>
-
-          <!-- C. PINDAH KELAS / PINDAH SEKOLAH INDIVIDU -->
           <div class="card">
-            <div class="card-header"><div class="card-title">3. Pindah Kelas / Pindah Sekolah</div></div>
+            <div class="card-header"><div class="card-title">3. Pindah Kelas / Sekolah</div></div>
             <div class="form-group"><label>Pilih Siswa</label><select id="mutSiswaId" class="input"></select></div>
             <div class="form-group"><label>Jenis Mutasi</label>
               <select id="mutJenis" class="input" onchange="toggleMutasiFields()">
                 <option value="pindah_kelas">Pindah Kelas (Dalam Sekolah)</option>
                 <option value="pindah_sekolah_keluar">Pindah Sekolah (Mutasi Keluar)</option>
-                <option value="pindah_sekolah_jaringan">Pindah ke Sekolah Lain (Jaringan SAPA GREGED)</option>
+                <option value="pindah_sekolah_jaringan">Pindah ke Sekolah Lain (SAPA GREGED)</option>
               </select>
             </div>
             <div id="wrapMutKelas" class="form-group"><label>Kelas Tujuan</label><input id="mutKelasTujuan" class="input" placeholder="Contoh: 3B" /></div>
-            <div id="wrapMutNpsn" class="form-group hidden"><label>NPSN Sekolah Tujuan</label><input id="mutNpsnTujuan" class="input" placeholder="NPSN Sekolah di SAPA GREGED" /></div>
-            <div class="form-group"><label>Keterangan Mutasi</label><input id="mutKet" class="input" placeholder="Opsional" /></div>
-            <button class="btn btn-outline btn-sm" style="width:100%;" onclick="prosesMutasiIndividu()">Proses Mutasi Siswa</button>
+            <div id="wrapMutNpsn" class="form-group hidden"><label>NPSN Sekolah Tujuan</label><input id="mutNpsnTujuan" class="input" placeholder="NPSN Tujuan" /></div>
+            <div class="form-group"><label>Keterangan</label><input id="mutKet" class="input" placeholder="Opsional" /></div>
+            <button class="btn btn-outline btn-sm" style="width:100%;" onclick="prosesMutasiIndividu()">Proses Mutasi</button>
           </div>
         </div>
 
         <div class="card">
           <div class="card-header">
-            <div class="card-title">Daftar Seluruh Siswa Sekolah (<span id="admTotalSiswa">0</span>)</div>
-            <div class="flex" style="gap:8px;">
+            <div class="card-title">Daftar Siswa Sekolah (<span id="admTotalSiswa">0</span>)</div>
+            <div class="flex" style="gap:8px;flex-wrap:wrap;">
               <select id="admFilterStatus" class="input" style="width:130px;" onchange="renderTabelAdminSiswa()">
                 <option value="SEMUA">Semua Status</option><option value="AKTIF" selected>AKTIF</option><option value="LULUS">LULUS</option><option value="PINDAH">PINDAH</option><option value="NONAKTIF">NONAKTIF</option>
               </select>
-              <input id="admCariSiswa" class="input" style="width:220px;" placeholder="Cari nama / NISN / kelas..." oninput="renderTabelAdminSiswa()" />
+              <input id="admCariSiswa" class="input" style="width:200px;" placeholder="Cari nama / NISN..." oninput="renderTabelAdminSiswa()" />
             </div>
           </div>
           <div class="table-wrap">
@@ -136,49 +140,7 @@
         </div>
       </section>
 
-      <!-- 3. MATERI, TP & ATP SEKOLAH (PILIHAN DEFAULT DARI SUPER ADMIN + XLSX) -->
-      <section id="adm-atp" class="tab-panel hidden">
-        <div class="card">
-          <div class="card-header">
-            <div class="card-title">Kelola Materi, TP &amp; ATP Sekolah</div>
-            <div class="flex" style="gap:8px;flex-wrap:wrap;">
-              <button class="btn btn-yellow btn-sm" onclick="muatDefaultSuperAdmin()">Muat Default dari Super Admin</button>
-              <button class="btn btn-outline btn-sm" onclick="downloadFormatAtpAdmin()">Download Format (.xlsx)</button>
-              <label class="btn btn-blue btn-sm" style="margin:0;">
-                Upload Excel (.xlsx)
-                <input type="file" accept=".xlsx,.xls" class="hidden" onchange="uploadAtpAdminXlsx(this)" />
-              </label>
-              <button class="btn btn-danger btn-sm" onclick="hapusSemuaAtpAdmin()">Hapus Semua</button>
-            </div>
-          </div>
-          <form id="formAtp" class="grid-3">
-            <input type="hidden" id="atpId" />
-            <div class="form-group"><label>Kelas (1-6)</label><input id="atpKelas" class="input" placeholder="3" required /></div>
-            <div class="form-group"><label>Fase</label><select id="atpFase" class="input"><option>A</option><option>B</option><option>C</option></select></div>
-            <div class="form-group"><label>Mata Pelajaran</label><input id="atpMapel" class="input" placeholder="Matematika" required /></div>
-            <div class="form-group"><label>Materi *</label><input id="atpMateri" class="input" placeholder="Perkalian Bilangan Cacah" required /></div>
-            <div class="form-group"><label>Kode ATP</label><input id="atpKode" class="input" placeholder="ATP.MAT.3.1" /></div>
-            <div class="form-group" style="grid-column:1/-1;"><label>Tujuan Pembelajaran (TP) *</label><input id="atpTp" class="input" required /></div>
-            <div class="form-group" style="grid-column:1/-1;"><label>Alur Tujuan Pembelajaran (ATP) *</label><textarea id="atpDesc" class="input" rows="2" required></textarea></div>
-            <div class="flex" style="gap:8px;">
-              <button type="submit" class="btn btn-blue">Simpan Materi / TP / ATP</button>
-              <button type="button" class="btn btn-outline" onclick="resetFormAtp()">Reset</button>
-            </div>
-          </form>
-        </div>
-
-        <div class="card">
-          <div class="card-header"><div class="card-title">Daftar Materi, TP &amp; ATP Sekolah</div></div>
-          <div class="table-wrap">
-            <table>
-              <thead><tr><th>Kls/Fase</th><th>Mapel</th><th>Materi</th><th>TP</th><th>ATP</th><th>Aksi</th></tr></thead>
-              <tbody id="tbAdmAtp"></tbody>
-            </table>
-          </div>
-        </div>
-      </section>
-
-      <!-- 4. KELOLA AKUN GURU & KEPSEK (TAMBAH, KURANGI/HAPUS, RESET PASSWORD) -->
+      <!-- 3. KELOLA AKUN GURU & KEPSEK -->
       <section id="adm-guru" class="tab-panel hidden">
         <div class="card">
           <div class="card-header"><div class="card-title">Tambah Akun Guru / Kepala Sekolah Baru</div></div>
@@ -187,24 +149,11 @@
             <div class="form-group"><label>Email Akun *</label><input id="ngEmail" type="email" class="input" required /></div>
             <div class="form-group"><label>Password Awal (min 6) *</label><input id="ngPass" type="password" minlength="6" class="input" required /></div>
             <div class="form-group"><label>NIP</label><input id="ngNip" class="input" /></div>
-            <div class="form-group"><label>Role *</label>
-              <select id="ngRole" class="input">
-                <option value="pendidik">Pendidik (Guru)</option>
-                <option value="kepsek">Kepala Sekolah</option>
-              </select>
-            </div>
-            <div class="form-group"><label>Peran Jabatan *</label>
-              <select id="ngPeran" class="input">
-                <option value="Guru Kelas">Guru Kelas</option>
-                <option value="Guru Mapel">Guru Mapel</option>
-                <option value="Kepala Sekolah">Kepala Sekolah</option>
-              </select>
-            </div>
+            <div class="form-group"><label>Role *</label><select id="ngRole" class="input"><option value="pendidik">Pendidik (Guru)</option><option value="kepsek">Kepala Sekolah</option></select></div>
+            <div class="form-group"><label>Peran Jabatan *</label><select id="ngPeran" class="input"><option value="Guru Kelas">Guru Kelas</option><option value="Guru Mapel">Guru Mapel</option><option value="Kepala Sekolah">Kepala Sekolah</option></select></div>
             <div class="form-group"><label>Kelas Ampu</label><input id="ngKelas" class="input" value="3A" /></div>
-            <div class="form-group"><label>Mapel Ampu (jika Guru Mapel)</label><input id="ngMapel" class="input" placeholder="Opsional" /></div>
-            <div style="display:flex;align-items:flex-end;margin-bottom:14px;">
-              <button type="submit" id="btnAddGuru" class="btn btn-blue" style="width:100%;">Buat Akun Guru / Kepsek</button>
-            </div>
+            <div class="form-group"><label>Mapel Ampu (Guru Mapel)</label><input id="ngMapel" class="input" placeholder="Opsional" /></div>
+            <div style="display:flex;align-items:flex-end;margin-bottom:14px;"><button type="submit" id="btnAddGuru" class="btn btn-blue" style="width:100%;">Buat Akun</button></div>
           </form>
         </div>
 
@@ -219,24 +168,49 @@
         </div>
       </section>
 
-      <!-- 5. ARSIP & BACKUP SEKOLAH (SEBELUM SUPER ADMIN RESET TAHUN) -->
+      <!-- 4. PENGUMUMAN SEKOLAH (PILIH GURU &/ATAU ORANG TUA) -->
+      <section id="adm-pengumuman" class="tab-panel hidden">
+        <div class="card">
+          <div class="card-header"><div class="card-title">Buat Pengumuman Sekolah</div></div>
+          <form id="formPengumumanAdm">
+            <div class="form-group"><label>Judul Pengumuman *</label><input id="pgAdmJudul" class="input" placeholder="Contoh: Jadwal Pembagian Raport Semester Ganjil" required /></div>
+            <div class="form-group"><label>Isi Pengumuman *</label><textarea id="pgAdmIsi" class="input" rows="3" required></textarea></div>
+            <div class="form-group">
+              <label>Sasaran Penerima (Pilih satu atau keduanya):</label>
+              <div class="flex" style="gap:18px;flex-wrap:wrap;margin-top:6px;">
+                <label style="display:flex;align-items:center;gap:6px;font-weight:600;cursor:pointer;"><input type="checkbox" id="chkAdmGuru" value="guru" checked /> Guru / Pendidik &amp; Kepsek</label>
+                <label style="display:flex;align-items:center;gap:6px;font-weight:600;cursor:pointer;"><input type="checkbox" id="chkAdmOrtu" value="ortu" checked /> Orang Tua / Wali Murid</label>
+              </div>
+            </div>
+            <button type="submit" class="btn btn-blue">Terbitkan Pengumuman Sekolah</button>
+          </form>
+        </div>
+
+        <div class="card">
+          <div class="card-header"><div class="card-title">Daftar Pengumuman Sekolah Ini</div></div>
+          <div class="table-wrap">
+            <table>
+              <thead><tr><th>Tanggal</th><th>Judul</th><th>Sasaran</th><th>Isi</th><th>Aksi</th></tr></thead>
+              <tbody id="tbAdmPengumuman"></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <!-- 5. ARSIP & BACKUP -->
       <section id="adm-arsip" class="tab-panel hidden">
         <div class="card">
           <div class="card-header"><div class="card-title">Arsipkan Data Sekolah Sebelum Reset Tahun Ajaran</div></div>
-          <p style="font-size:13.5px;color:#334155;margin-bottom:16px;">
-            Sebelum Super Admin memulai tahun ajaran baru dan mereset data presensi/jurnal/nilai, Admin Sekolah dapat menyimpan arsip resmi ke database sekaligus mengunduh salinan lengkap Excel (<code>.xlsx</code>) ke komputer sekolah.
-          </p>
-          <div class="flex" style="gap:12px;flex-wrap:wrap;">
+          <div class="flex" style="gap:10px;flex-wrap:wrap;">
             <button class="btn btn-blue" onclick="arsipkanSekolahSekarang()">Simpan Arsip Sekolah ke Server</button>
             <button class="btn btn-yellow" onclick="downloadBackupSekolahXlsx()">Download Backup Lengkap Excel (.xlsx)</button>
           </div>
         </div>
-
         <div class="card">
           <div class="card-header"><div class="card-title">Riwayat Arsip Tahunan Sekolah</div></div>
           <div class="table-wrap">
             <table>
-              <thead><tr><th>Tanggal Arsip</th><th>Tahun Ajaran</th><th>Tipe</th><th>Ringkasan Data</th></tr></thead>
+              <thead><tr><th>Tanggal</th><th>Tahun Ajaran</th><th>Tipe</th><th>Ringkasan</th></tr></thead>
               <tbody id="tbAdmArsip"></tbody>
             </table>
           </div>
@@ -245,21 +219,21 @@
     </main>
   </div>
 
-  <!-- MODAL TAMBAH / EDIT 1 SISWA (KHUSUS ADMIN) -->
+  <!-- MODAL TAMBAH / EDIT 1 SISWA -->
   <div id="modalSiswa" class="modal-backdrop hidden">
     <div class="modal-box">
       <div class="flex-between" style="margin-bottom:14px;">
-        <h3 style="color:#1e3a8a;">Biodata Siswa (Admin Sekolah)</h3>
+        <h3 style="color:#1e3a8a;">Biodata Siswa</h3>
         <button class="btn btn-outline btn-sm" onclick="document.getElementById('modalSiswa').classList.add('hidden')">Tutup</button>
       </div>
       <form id="formSiswa" class="grid-3">
         <input type="hidden" id="swId" />
         <div class="form-group"><label>NISN *</label><input id="swNisn" class="input" required /></div>
         <div class="form-group"><label>Nama Siswa *</label><input id="swNama" class="input" required /></div>
-        <div class="form-group"><label>Kelas / Rombel *</label><input id="swKelas" class="input" value="3A" required /></div>
+        <div class="form-group"><label>Kelas *</label><input id="swKelas" class="input" value="3A" required /></div>
         <div class="form-group"><label>NIPD</label><input id="swNipd" class="input" /></div>
         <div class="form-group"><label>JK</label><select id="swJk" class="input"><option value="L">L</option><option value="P">P</option></select></div>
-        <div class="form-group"><label>Nomor Kartu (UID)</label><input id="swRfid" class="input" placeholder="A1B2C3D4" /></div>
+        <div class="form-group"><label>Nomor Kartu (UID)</label><input id="swRfid" class="input" /></div>
         <div class="form-group"><label>PIN Portal Ortu</label><input id="swPin" class="input" value="123456" /></div>
         <div class="form-group"><label>Status</label><select id="swStatus" class="input"><option value="AKTIF">AKTIF</option><option value="LULUS">LULUS</option><option value="PINDAH">PINDAH</option><option value="NONAKTIF">NONAKTIF</option></select></div>
         <div style="grid-column:1/-1;"><button type="submit" class="btn btn-blue">Simpan Data Siswa</button></div>
@@ -273,10 +247,10 @@
     async function initAdmin() {
       const auth = await window.requireAuthRole(["admin"]);
       if (!auth) return;
-      ADM.profil = auth.profil;
-      ADM.sekolah = auth.sekolah || {};
+      ADM.profil = auth.profil; ADM.sekolah = auth.sekolah || {};
       isiFormSekolah();
-      await Promise.all([loadAdminSiswa(), loadAdminAtp(), loadAdminGuru(), loadAdminArsip()]);
+      await window.muatPengumumanBanner("admPengumumanBanner", "admin", ADM.sekolah.id);
+      await Promise.all([loadAdminSiswa(), loadAdminGuru(), loadAdminPengumuman(), loadAdminArsip()]);
     }
 
     function switchTab(id, btn) {
@@ -284,73 +258,59 @@
       document.querySelectorAll(".nav-item").forEach(b => b.classList.remove("active"));
       document.getElementById(id).classList.remove("hidden");
       if (btn) btn.classList.add("active");
+      window.toggleMobileSidebar(true);
     }
 
     function isiFormSekolah() {
       const s = ADM.sekolah;
       document.getElementById("admSekolah").textContent = "ADMIN — " + (s.nama_sekolah || "Sekolah");
       if (s.logo_url) { const img = document.getElementById("admLogo"); img.src = s.logo_url; img.classList.remove("hidden"); }
-      document.getElementById("skNama").value = s.nama_sekolah || "";
-      document.getElementById("skNpsn").value = s.npsn || "";
-      document.getElementById("skKec").value = s.kecamatan || "";
-      document.getElementById("skKab").value = s.kabupaten || "";
-      document.getElementById("skAlamat").value = s.alamat_sekolah || "";
-      document.getElementById("skKs").value = s.nama_kepala_sekolah || "";
-      document.getElementById("skNipKs").value = s.nip_kepala_sekolah || "";
-      document.getElementById("skTa").value = s.tahun_ajaran || "2026/2027";
-      document.getElementById("skSmt").value = s.semester || "Ganjil";
-      document.getElementById("skMasuk").value = (s.jam_masuk_batas || "07:15").slice(0, 5);
+      document.getElementById("skNama").value = s.nama_sekolah || ""; document.getElementById("skNpsn").value = s.npsn || "";
+      document.getElementById("skKec").value = s.kecamatan || ""; document.getElementById("skKab").value = s.kabupaten || "";
+      document.getElementById("skAlamat").value = s.alamat_sekolah || ""; document.getElementById("skKs").value = s.nama_kepala_sekolah || "";
+      document.getElementById("skNipKs").value = s.nip_kepala_sekolah || ""; document.getElementById("skTa").value = s.tahun_ajaran || "2026/2027";
+      document.getElementById("skSmt").value = s.semester || "Ganjil"; document.getElementById("skMasuk").value = (s.jam_masuk_batas || "07:15").slice(0, 5);
       document.getElementById("skLogoUrl").value = s.logo_url || "";
     }
-
     function konversiLogoBase64(input) {
       const file = input.files[0]; if (!file) return;
-      if (file.size > 150000) return alert("Ukuran logo > 150KB. Perkecil gambar terlebih dahulu.");
+      if (file.size > 150000) return alert("Ukuran logo > 150KB.");
       const r = new FileReader(); r.onload = () => { document.getElementById("skLogoUrl").value = r.result; }; r.readAsDataURL(file);
     }
-
     document.getElementById("formSekolah").addEventListener("submit", async (e) => {
       e.preventDefault();
       const payload = {
         kecamatan: document.getElementById("skKec").value.trim(), kabupaten: document.getElementById("skKab").value.trim(),
         alamat_sekolah: document.getElementById("skAlamat").value.trim(), nama_kepala_sekolah: document.getElementById("skKs").value.trim(),
         nip_kepala_sekolah: document.getElementById("skNipKs").value.trim(), tahun_ajaran: document.getElementById("skTa").value.trim(),
-        semester: document.getElementById("skSmt").value, jam_masuk_batas: document.getElementById("skMasuk").value,
-        logo_url: document.getElementById("skLogoUrl").value.trim()
+        semester: document.getElementById("skSmt").value, jam_masuk_batas: document.getElementById("skMasuk").value, logo_url: document.getElementById("skLogoUrl").value.trim()
       };
       const { error } = await window.sb.from("sekolah").update(payload).eq("id", ADM.sekolah.id);
       if (error) return alert(error.message);
-      Object.assign(ADM.sekolah, payload); isiFormSekolah(); alert("Identitas & Logo berhasil disimpan!");
+      Object.assign(ADM.sekolah, payload); isiFormSekolah(); alert("Identitas & Logo disimpan!");
     });
 
-    // ==================== SISWA, XLSX TIMPA & ROLL MUTASI ====================
+    // ==================== SISWA ====================
     async function loadAdminSiswa() {
       const { data } = await window.sb.from("siswa").select("*").eq("sekolah_id", ADM.sekolah.id).order("kelas").order("nama_siswa");
       ADM.siswaAll = data || [];
       document.getElementById("admTotalSiswa").textContent = ADM.siswaAll.length;
-      document.getElementById("mutSiswaId").innerHTML = ADM.siswaAll.filter(s => s.status === "AKTIF")
-        .map(s => `<option value="${s.id}">[${s.kelas}] ${s.nama_siswa} (${s.nisn})</option>`).join("");
+      document.getElementById("mutSiswaId").innerHTML = ADM.siswaAll.filter(s => s.status === "AKTIF").map(s => `<option value="${s.id}">[${s.kelas}] ${s.nama_siswa} (${s.nisn})</option>`).join("");
       renderTabelAdminSiswa();
     }
-
     function renderTabelAdminSiswa() {
-      const q = (document.getElementById("admCariSiswa").value || "").toLowerCase();
-      const st = document.getElementById("admFilterStatus").value;
-      const list = ADM.siswaAll.filter(s => (st === "SEMUA" || s.status === st) &&
-        (s.nama_siswa.toLowerCase().includes(q) || s.nisn.toLowerCase().includes(q) || s.kelas.toLowerCase().includes(q)));
+      const q = (document.getElementById("admCariSiswa").value || "").toLowerCase(), st = document.getElementById("admFilterStatus").value;
+      const list = ADM.siswaAll.filter(s => (st === "SEMUA" || s.status === st) && (s.nama_siswa.toLowerCase().includes(q) || s.nisn.toLowerCase().includes(q) || s.kelas.toLowerCase().includes(q)));
       document.getElementById("tbAdmSiswa").innerHTML = list.map(s => `
-        <tr>
-          <td><span class="badge badge-blue">${s.kelas}</span></td><td>${s.nisn}</td>
-          <td><strong>${s.nama_siswa}</strong>${s.keterangan_mutasi ? `<br><small style="color:#64748b;">${s.keterangan_mutasi}</small>` : ""}</td>
-          <td>${s.uid_rfid || "-"}</td><td>${s.pin_ortu || "-"}</td>
-          <td><span class="badge ${s.status==='AKTIF'?'badge-green':(s.status==='LULUS'?'badge-yellow':'badge-red')}">${s.status}</span></td>
-          <td style="white-space:nowrap;">
-            <button class="btn btn-outline btn-sm" onclick='editSiswaAdm(${JSON.stringify(s).replace(/'/g,"&#39;")})'>Edit</button>
-            <button class="btn btn-danger btn-sm" onclick="hapusSiswaAdm('${s.id}','${s.nama_siswa.replace(/'/g,"")}')">Hapus</button>
-          </td>
-        </tr>`).join("") || `<tr><td colspan="7" style="text-align:center;">Tidak ada data siswa.</td></tr>`;
+        <tr><td><span class="badge badge-blue">${s.kelas}</span></td><td>${s.nisn}</td>
+        <td><strong>${s.nama_siswa}</strong>${s.keterangan_mutasi ? `<br><small style="color:#64748b;">${s.keterangan_mutasi}</small>` : ""}</td>
+        <td>${s.uid_rfid || "-"}</td><td>${s.pin_ortu || "-"}</td>
+        <td><span class="badge ${s.status==='AKTIF'?'badge-green':(s.status==='LULUS'?'badge-yellow':'badge-red')}">${s.status}</span></td>
+        <td style="white-space:nowrap;">
+          <button class="btn btn-outline btn-sm" onclick='editSiswaAdm(${JSON.stringify(s).replace(/'/g,"&#39;")})'>Edit</button>
+          <button class="btn btn-danger btn-sm" onclick="hapusSiswaAdm('${s.id}','${s.nama_siswa.replace(/'/g,"")}')">Hapus</button>
+        </td></tr>`).join("") || `<tr><td colspan="7" style="text-align:center;">Tidak ada data siswa.</td></tr>`;
     }
-
     function bukaModalSiswa() { document.getElementById("formSiswa").reset(); document.getElementById("swId").value = ""; document.getElementById("modalSiswa").classList.remove("hidden"); }
     function editSiswaAdm(s) {
       bukaModalSiswa();
@@ -361,249 +321,147 @@
     document.getElementById("formSiswa").addEventListener("submit", async (e) => {
       e.preventDefault();
       const id = document.getElementById("swId").value, kls = document.getElementById("swKelas").value.trim().toUpperCase();
-      const payload = {
-        sekolah_id: ADM.sekolah.id, nisn: document.getElementById("swNisn").value.trim(), nama_siswa: document.getElementById("swNama").value.trim(),
-        kelas: kls, fase: window.getFaseByKelas(kls), nipd: document.getElementById("swNipd").value.trim(), jk: document.getElementById("swJk").value,
-        uid_rfid: document.getElementById("swRfid").value.trim().toUpperCase() || null, pin_ortu: document.getElementById("swPin").value.trim() || "123456",
-        status: document.getElementById("swStatus").value
-      };
+      const payload = { sekolah_id: ADM.sekolah.id, nisn: document.getElementById("swNisn").value.trim(), nama_siswa: document.getElementById("swNama").value.trim(), kelas: kls, fase: window.getFaseByKelas(kls), nipd: document.getElementById("swNipd").value.trim(), jk: document.getElementById("swJk").value, uid_rfid: document.getElementById("swRfid").value.trim().toUpperCase() || null, pin_ortu: document.getElementById("swPin").value.trim() || "123456", status: document.getElementById("swStatus").value };
       const res = id ? await window.sb.from("siswa").update(payload).eq("id", id) : await window.sb.from("siswa").insert(payload);
       if (res.error) return alert(res.error.message);
       document.getElementById("modalSiswa").classList.add("hidden"); await loadAdminSiswa();
     });
-    async function hapusSiswaAdm(id, nama) { if (!confirm(`Hapus permanen siswa "${nama}"?`)) return; await window.sb.from("siswa").delete().eq("id", id); await loadAdminSiswa(); }
+    async function hapusSiswaAdm(id, nama) { if (!confirm(`Hapus siswa "${nama}"?`)) return; await window.sb.from("siswa").delete().eq("id", id); await loadAdminSiswa(); }
 
     function downloadTemplateSiswaXlsx() {
       window.exportToXlsx("template_data_siswa.xlsx", {
-        Data_Siswa: [{ nisn: "0031234501", nama_siswa: "Contoh Siswa", nipd: "2026301", kelas: "3A", jk: "L", tempat_lahir: "Cirebon", tanggal_lahir: "2016-05-12", nik: "", agama: "Islam", alamat: "", rt: "", rw: "", dusun: "", kelurahan: "", kecamatan: "", kode_pos: "", jenis_tinggal: "Bersama Orang Tua", transportasi: "Jalan Kaki", tinggi_badan: "", berat_badan: "", fase: "B", baca: "Dasar", tulis: "Dasar", hitung: "Dasar", uid_rfid: "A1B2C3D4", pin_ortu: "123456", status: "AKTIF" }]
+        Data_Siswa: [{ nisn: "0031234501", nama_siswa: "Contoh Siswa", nipd: "2026301", kelas: "3A", jk: "L", tempat_lahir: "Cirebon", tanggal_lahir: "2016-05-12", nik: "", agama: "Islam", alamat: "", rt: "", rw: "", dusun: "", kelurahan: "", kecamatan: "", kode_pos: "", jenis_tinggal: "Bersama Orang Tua", transportasi: "Jalan Kaki", tinggi_badan: "", berat_badan: "", fase: "B", uid_rfid: "A1B2C3D4", pin_ortu: "123456", status: "AKTIF" }]
       });
     }
-
     function downloadDataSiswaXlsx() {
       const clean = ADM.siswaAll.map(({ id, sekolah_id, created_at, ...rest }) => rest);
       window.exportToXlsx(`data_siswa_${ADM.sekolah.npsn}.xlsx`, { Data_Siswa: clean.length ? clean : [{ nisn: "", nama_siswa: "" }] });
     }
-
     async function uploadSiswaXlsx(input) {
       const file = input.files[0]; if (!file) return;
       try {
         const rows = await window.readXlsxFile(file);
-        const allowed = ["nisn","nama_siswa","nipd","kelas","jk","tempat_lahir","tanggal_lahir","nik","agama","alamat","rt","rw","dusun","kelurahan","kecamatan","kode_pos","jenis_tinggal","transportasi","tinggi_badan","berat_badan","fase","baca","tulis","hitung","uid_rfid","pin_ortu","status"];
+        const allowed = ["nisn","nama_siswa","nipd","kelas","jk","tempat_lahir","tanggal_lahir","nik","agama","alamat","rt","rw","dusun","kelurahan","kecamatan","kode_pos","jenis_tinggal","transportasi","tinggi_badan","berat_badan","fase","uid_rfid","pin_ortu","status"];
         const payload = [];
         rows.forEach(r => {
           const obj = { sekolah_id: ADM.sekolah.id };
-          allowed.forEach(k => {
-            const val = r[k];
-            if (val !== undefined && val !== null && String(val).trim() !== "") obj[k] = String(val).trim();
-          });
+          allowed.forEach(k => { if (r[k] !== undefined && r[k] !== null && String(r[k]).trim() !== "") obj[k] = String(r[k]).trim(); });
           if (obj.nisn && obj.nama_siswa) {
-            obj.kelas = (obj.kelas || "3").toUpperCase();
-            obj.fase = obj.fase || window.getFaseByKelas(obj.kelas);
+            obj.kelas = (obj.kelas || "3").toUpperCase(); obj.fase = obj.fase || window.getFaseByKelas(obj.kelas);
             obj.status = obj.status ? obj.status.toUpperCase() : "AKTIF";
             if (obj.uid_rfid) obj.uid_rfid = obj.uid_rfid.toUpperCase();
             payload.push(obj);
           }
         });
-        if (!payload.length) return alert("Tidak ada baris valid (wajib kolom nisn & nama_siswa).");
+        if (!payload.length) return alert("Tidak ada baris valid.");
         const { error } = await window.sb.from("siswa").upsert(payload, { onConflict: "sekolah_id,nisn" });
         if (error) throw error;
-        alert(`Berhasil mengimpor / menimpa ${payload.length} data siswa!`);
-        await loadAdminSiswa();
-      } catch (err) { alert("Gagal upload Excel: " + err.message); }
-      finally { input.value = ""; }
+        alert(`Berhasil mengimpor / menimpa ${payload.length} siswa!`); await loadAdminSiswa();
+      } catch (err) { alert(err.message); } finally { input.value = ""; }
     }
 
     async function prosesNaikKelasMassal() {
-      const asal = document.getElementById("rollNaikAsal").value.trim().toUpperCase();
-      const tujuan = document.getElementById("rollNaikTujuan").value.trim().toUpperCase();
-      if (!asal || !tujuan) return alert("Isi kelas asal dan kelas tujuan.");
-      if (!confirm(`Naikkan semua siswa AKTIF dari kelas ${asal} ke kelas ${tujuan}?`)) return;
-      const { error } = await window.sb.from("siswa").update({ kelas: tujuan, fase: window.getFaseByKelas(tujuan) })
-        .eq("sekolah_id", ADM.sekolah.id).eq("kelas", asal).eq("status", "AKTIF");
+      const asal = document.getElementById("rollNaikAsal").value.trim().toUpperCase(), tujuan = document.getElementById("rollNaikTujuan").value.trim().toUpperCase();
+      if (!asal || !tujuan) return alert("Isi kelas asal & tujuan.");
+      if (!confirm(`Naikkan siswa AKTIF ${asal} -> ${tujuan}?`)) return;
+      const { error } = await window.sb.from("siswa").update({ kelas: tujuan, fase: window.getFaseByKelas(tujuan) }).eq("sekolah_id", ADM.sekolah.id).eq("kelas", asal).eq("status", "AKTIF");
       if (error) return alert(error.message);
-      alert(`Berhasil menaikkan kelas ${asal} -> ${tujuan}!`); await loadAdminSiswa();
+      alert("Berhasil!"); await loadAdminSiswa();
     }
-
     async function prosesLulusMassal() {
-      const kls = document.getElementById("rollLulusKelas").value.trim().toUpperCase();
-      const ket = document.getElementById("rollLulusKet").value.trim();
-      if (!kls) return alert("Isi kelas yang akan diluluskan.");
-      if (!confirm(`Luluskan semua siswa AKTIF kelas ${kls}?`)) return;
-      const { error } = await window.sb.from("siswa").update({ status: "LULUS", kelas: "LULUS", keterangan_mutasi: ket })
-        .eq("sekolah_id", ADM.sekolah.id).eq("kelas", kls).eq("status", "AKTIF");
+      const kls = document.getElementById("rollLulusKelas").value.trim().toUpperCase(), ket = document.getElementById("rollLulusKet").value.trim();
+      if (!kls || !confirm(`Luluskan kelas ${kls}?`)) return;
+      const { error } = await window.sb.from("siswa").update({ status: "LULUS", kelas: "LULUS", keterangan_mutasi: ket }).eq("sekolah_id", ADM.sekolah.id).eq("kelas", kls).eq("status", "AKTIF");
       if (error) return alert(error.message);
-      alert(`Kelas ${kls} berhasil diluluskan!`); await loadAdminSiswa();
+      alert("Berhasil diluluskan!"); await loadAdminSiswa();
     }
-
     function toggleMutasiFields() {
       const j = document.getElementById("mutJenis").value;
       document.getElementById("wrapMutKelas").classList.toggle("hidden", j === "pindah_sekolah_keluar");
       document.getElementById("wrapMutNpsn").classList.toggle("hidden", j !== "pindah_sekolah_jaringan");
     }
-
     async function prosesMutasiIndividu() {
-      const sid = document.getElementById("mutSiswaId").value;
-      const jenis = document.getElementById("mutJenis").value;
-      const klsTujuan = document.getElementById("mutKelasTujuan").value.trim().toUpperCase();
-      const npsnTujuan = document.getElementById("mutNpsnTujuan").value.trim();
-      const ket = document.getElementById("mutKet").value.trim();
-      if (!sid) return alert("Pilih siswa.");
-
+      const sid = document.getElementById("mutSiswaId").value, jenis = document.getElementById("mutJenis").value;
+      const klsTujuan = document.getElementById("mutKelasTujuan").value.trim().toUpperCase(), npsnTujuan = document.getElementById("mutNpsnTujuan").value.trim(), ket = document.getElementById("mutKet").value.trim();
+      if (!sid) return;
       if (jenis === "pindah_kelas") {
         if (!klsTujuan) return alert("Isi kelas tujuan.");
-        const { error } = await window.sb.from("siswa").update({ kelas: klsTujuan, fase: window.getFaseByKelas(klsTujuan), keterangan_mutasi: ket || `Pindah ke kelas ${klsTujuan}` }).eq("id", sid);
-        if (error) return alert(error.message);
-        alert("Siswa berhasil dipindah kelas!");
+        const { error } = await window.sb.from("siswa").update({ kelas: klsTujuan, fase: window.getFaseByKelas(klsTujuan), keterangan_mutasi: ket || `Pindah ke ${klsTujuan}` }).eq("id", sid);
+        if (error) return alert(error.message); alert("Berhasil pindah kelas!");
       } else {
-        const { data, error } = await window.sb.rpc("mutasi_siswa_pindah_sekolah", {
-          p_siswa_id: sid, p_npsn_tujuan: jenis === "pindah_sekolah_jaringan" ? npsnTujuan : "", p_kelas_tujuan: klsTujuan, p_keterangan: ket
-        });
-        if (error) return alert(error.message);
-        if (!data || !data.sukses) return alert(data?.pesan || "Gagal mutasi.");
-        alert(data.pesan);
+        const { data, error } = await window.sb.rpc("mutasi_siswa_pindah_sekolah", { p_siswa_id: sid, p_npsn_tujuan: jenis === "pindah_sekolah_jaringan" ? npsnTujuan : "", p_kelas_tujuan: klsTujuan, p_keterangan: ket });
+        if (error) return alert(error.message); alert(data?.pesan || "Selesai");
       }
       await loadAdminSiswa();
     }
 
-    // ==================== MASTER MATERI, TP & ATP ====================
-    async function loadAdminAtp() {
-      const { data } = await window.sb.from("master_atp").select("*").eq("sekolah_id", ADM.sekolah.id).order("kelas").order("mata_pelajaran");
-      document.getElementById("tbAdmAtp").innerHTML = (data || []).map(a => `
-        <tr><td>Kls ${a.kelas} (${a.fase})</td><td><strong>${a.mata_pelajaran}</strong></td><td>${a.materi || "-"}</td><td>${a.tp}</td><td>${a.atp}</td>
-        <td style="white-space:nowrap;">
-          <button class="btn btn-outline btn-sm" onclick='editAtp(${JSON.stringify(a).replace(/'/g,"&#39;")})'>Edit</button>
-          <button class="btn btn-danger btn-sm" onclick="hapusAtp('${a.id}')">Hapus</button>
-        </td></tr>`).join("") || `<tr><td colspan="6" style="text-align:center;">Belum ada data khusus sekolah. Klik <strong>Muat Default dari Super Admin</strong> atau Upload Excel (.xlsx).</td></tr>`;
-    }
-
-    async function muatDefaultSuperAdmin() {
-      if (!confirm("Salin seluruh bank default Materi, TP & ATP dari Super Admin ke sekolah ini?")) return;
-      const { data, error } = await window.sb.rpc("salin_atp_default_ke_sekolah");
-      if (error) return alert(error.message);
-      alert(data?.pesan || "Selesai!"); await loadAdminAtp();
-    }
-
-    function downloadFormatAtpAdmin() {
-      window.exportToXlsx("format_materi_tp_atp.xlsx", {
-        Master_TP_ATP: [{ kelas: "3", fase: "B", mata_pelajaran: "Matematika", materi: "Perkalian", kode_atp: "ATP.MAT.3.1", tp: "Menyelesaikan perkalian", atp: "Menghitung perkalian penjumlahan berulang" }]
-      });
-    }
-
-    async function uploadAtpAdminXlsx(input) {
-      const file = input.files[0]; if (!file) return;
-      try {
-        const rows = await window.readXlsxFile(file);
-        const payload = rows.map(r => ({
-          sekolah_id: ADM.sekolah.id, kelas: String(r.kelas || r.Kelas || "3").trim(),
-          fase: String(r.fase || r.Fase || window.getFaseByKelas(r.kelas || "3")).trim(),
-          mata_pelajaran: String(r.mata_pelajaran || r.mapel || "").trim(), materi: String(r.materi || r.Materi || "").trim(),
-          kode_atp: String(r.kode_atp || "").trim(), tp: String(r.tp || r.TP || "").trim(), atp: String(r.atp || r.ATP || "").trim()
-        })).filter(x => x.mata_pelajaran && x.tp && x.atp);
-        if (!payload.length) return alert("Tidak ada baris valid.");
-        const { error } = await window.sb.from("master_atp").insert(payload);
-        if (error) throw error;
-        alert(`Berhasil mengunggah ${payload.length} data Materi/TP/ATP!`); await loadAdminAtp();
-      } catch (err) { alert(err.message); } finally { input.value = ""; }
-    }
-
-    async function hapusSemuaAtpAdmin() {
-      if (!confirm("Hapus SEMUA Materi, TP & ATP milik sekolah ini?")) return;
-      await window.sb.from("master_atp").delete().eq("sekolah_id", ADM.sekolah.id);
-      await loadAdminAtp();
-    }
-
-    function editAtp(a) {
-      document.getElementById("atpId").value = a.id; document.getElementById("atpKelas").value = a.kelas; document.getElementById("atpFase").value = a.fase;
-      document.getElementById("atpMapel").value = a.mata_pelajaran; document.getElementById("atpMateri").value = a.materi || "";
-      document.getElementById("atpKode").value = a.kode_atp || ""; document.getElementById("atpTp").value = a.tp; document.getElementById("atpDesc").value = a.atp;
-    }
-    function resetFormAtp() { document.getElementById("formAtp").reset(); document.getElementById("atpId").value = ""; }
-    document.getElementById("formAtp").addEventListener("submit", async (e) => {
-      e.preventDefault();
-      const id = document.getElementById("atpId").value;
-      const payload = {
-        sekolah_id: ADM.sekolah.id, kelas: document.getElementById("atpKelas").value.trim(), fase: document.getElementById("atpFase").value,
-        mata_pelajaran: document.getElementById("atpMapel").value.trim(), materi: document.getElementById("atpMateri").value.trim(),
-        kode_atp: document.getElementById("atpKode").value.trim(), tp: document.getElementById("atpTp").value.trim(), atp: document.getElementById("atpDesc").value.trim()
-      };
-      const res = id ? await window.sb.from("master_atp").update(payload).eq("id", id) : await window.sb.from("master_atp").insert(payload);
-      if (res.error) return alert(res.error.message);
-      resetFormAtp(); await loadAdminAtp();
-    });
-    async function hapusAtp(id) { if (!confirm("Hapus baris ini?")) return; await window.sb.from("master_atp").delete().eq("id", id); await loadAdminAtp(); }
-
-    // ==================== KELOLA AKUN GURU & KEPSEK (TAMBAH, HAPUS, RESET PASS) ====================
+    // ==================== GURU ====================
     document.getElementById("formTambahGuru").addEventListener("submit", async (e) => {
       e.preventDefault();
-      const btn = document.getElementById("btnAddGuru");
-      btn.disabled = true; btn.textContent = "Membuat akun...";
+      const btn = document.getElementById("btnAddGuru"); btn.disabled = true; btn.textContent = "Membuat...";
       try {
         const tempSb = window.createTempAuthClient();
-        const email = document.getElementById("ngEmail").value.trim();
-        const password = document.getElementById("ngPass").value;
         const { error } = await tempSb.auth.signUp({
-          email, password,
-          options: {
-            data: {
-              sekolah_id: ADM.sekolah.id, nama_lengkap: document.getElementById("ngNama").value.trim(),
-              nip: document.getElementById("ngNip").value.trim(), role: document.getElementById("ngRole").value,
-              peran_guru: document.getElementById("ngPeran").value, kelas_pengampu: document.getElementById("ngKelas").value.trim(),
-              mapel_pengampu: document.getElementById("ngMapel").value.trim()
-            }
-          }
+          email: document.getElementById("ngEmail").value.trim(), password: document.getElementById("ngPass").value,
+          options: { data: { sekolah_id: ADM.sekolah.id, nama_lengkap: document.getElementById("ngNama").value.trim(), nip: document.getElementById("ngNip").value.trim(), role: document.getElementById("ngRole").value, peran_guru: document.getElementById("ngPeran").value, kelas_pengampu: document.getElementById("ngKelas").value.trim(), mapel_pengampu: document.getElementById("ngMapel").value.trim() } }
         });
-        if (error) throw error;
-        alert("Akun Guru / Kepsek berhasil dibuat!");
-        e.target.reset();
-        setTimeout(loadAdminGuru, 700);
-      } catch (err) { alert("Gagal buat akun: " + err.message); }
-      finally { btn.disabled = false; btn.textContent = "Buat Akun Guru / Kepsek"; }
+        if (error) throw error; alert("Akun berhasil dibuat!"); e.target.reset(); setTimeout(loadAdminGuru, 700);
+      } catch (err) { alert(err.message); } finally { btn.disabled = false; btn.textContent = "Buat Akun"; }
     });
-
     async function loadAdminGuru() {
       const { data } = await window.sb.from("profil_pengguna").select("*").eq("sekolah_id", ADM.sekolah.id).in("role", ["pendidik", "kepsek"]).order("nama_lengkap");
       document.getElementById("tbAdmGuru").innerHTML = (data || []).map(g => `
-        <tr>
-          <td><strong>${g.nama_lengkap}</strong></td><td>${g.email}</td>
-          <td><span class="badge badge-blue">${g.role}</span><br><small>${g.peran_guru}</small></td>
-          <td><input class="input" style="width:95px;padding:5px;" value="${g.kelas_pengampu || ''}" onchange="updateAkunGuru('${g.id}', {kelas_pengampu: this.value.trim()})" /></td>
-          <td><input class="input" style="width:130px;padding:5px;" placeholder="Semua Mapel" value="${g.mapel_pengampu || ''}" onchange="updateAkunGuru('${g.id}', {mapel_pengampu: this.value.trim()})" /></td>
-          <td><span class="badge ${g.status==='Aktif'?'badge-green':'badge-red'}">${g.status}</span></td>
-          <td style="white-space:nowrap;">
-            <button class="btn btn-yellow btn-sm" onclick="resetPassGuru('${g.email}')">Reset Pass</button>
-            <button class="btn btn-outline btn-sm" onclick="toggleStatusGuru('${g.id}','${g.status}')">${g.status==='Aktif'?'Nonaktif':'Aktifkan'}</button>
-            <button class="btn btn-danger btn-sm" onclick="hapusAkunGuru('${g.id}','${g.nama_lengkap.replace(/'/g,"")}')">Hapus</button>
-          </td>
-        </tr>`).join("") || `<tr><td colspan="7" style="text-align:center;">Belum ada akun pendidik.</td></tr>`;
+        <tr><td><strong>${g.nama_lengkap}</strong></td><td>${g.email}</td><td><span class="badge badge-blue">${g.role}</span><br><small>${g.peran_guru}</small></td>
+        <td><input class="input" style="width:90px;min-height:34px;padding:4px;" value="${g.kelas_pengampu||''}" onchange="updateAkunGuru('${g.id}',{kelas_pengampu:this.value.trim()})" /></td>
+        <td><input class="input" style="width:120px;min-height:34px;padding:4px;" value="${g.mapel_pengampu||''}" onchange="updateAkunGuru('${g.id}',{mapel_pengampu:this.value.trim()})" /></td>
+        <td><span class="badge ${g.status==='Aktif'?'badge-green':'badge-red'}">${g.status}</span></td>
+        <td style="white-space:nowrap;">
+          <button class="btn btn-yellow btn-sm" onclick="resetPassGuru('${g.email}')">Reset</button>
+          <button class="btn btn-outline btn-sm" onclick="toggleStatusGuru('${g.id}','${g.status}')">${g.status==='Aktif'?'Off':'On'}</button>
+          <button class="btn btn-danger btn-sm" onclick="hapusAkunGuru('${g.id}','${g.nama_lengkap.replace(/'/g,"")}')">Hapus</button>
+        </td></tr>`).join("") || `<tr><td colspan="7" style="text-align:center;">Belum ada akun guru.</td></tr>`;
     }
-
-    async function updateAkunGuru(id, fields) { await window.sb.from("profil_pengguna").update(fields).eq("id", id); }
-    async function toggleStatusGuru(id, cur) { await window.sb.from("profil_pengguna").update({ status: cur === "Aktif" ? "Nonaktif" : "Aktif" }).eq("id", id); await loadAdminGuru(); }
-    async function hapusAkunGuru(id, nama) {
-      if (!confirm(`Hapus akun "${nama}" dari sekolah ini? Akun tersebut tidak akan bisa login lagi.`)) return;
-      const { error } = await window.sb.from("profil_pengguna").delete().eq("id", id);
-      if (error) return alert(error.message);
-      await loadAdminGuru();
-    }
+    async function updateAkunGuru(id, f) { await window.sb.from("profil_pengguna").update(f).eq("id", id); }
+    async function toggleStatusGuru(id, cur) { await window.sb.from("profil_pengguna").update({ status: cur==="Aktif"?"Nonaktif":"Aktif" }).eq("id", id); await loadAdminGuru(); }
+    async function hapusAkunGuru(id, nama) { if (!confirm(`Hapus akun "${nama}"?`)) return; await window.sb.from("profil_pengguna").delete().eq("id", id); await loadAdminGuru(); }
     async function resetPassGuru(email) {
-      if (!confirm(`Kirim email tautan reset password ke ${email}?`)) return;
-      const redirectTo = window.location.origin + window.location.pathname.replace(/[^/]+$/, "index.html");
-      const { error } = await window.sb.auth.resetPasswordForEmail(email, { redirectTo });
-      if (error) return alert("Gagal mengirim reset password: " + error.message);
-      alert(`Tautan reset password berhasil dikirim ke ${email}!`);
+      if (!confirm(`Kirim tautan reset password ke ${email}?`)) return;
+      const { error } = await window.sb.auth.resetPasswordForEmail(email, { redirectTo: window.location.origin + window.location.pathname.replace(/[^/]+$/, "index.html") });
+      if (error) return alert(error.message); alert("Tautan reset dikirim!");
     }
 
-    // ==================== ARSIP & BACKUP SEKOLAH ====================
+    // ==================== PENGUMUMAN SEKOLAH ====================
+    document.getElementById("formPengumumanAdm").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const targets = [];
+      if (document.getElementById("chkAdmGuru").checked) targets.push("guru");
+      if (document.getElementById("chkAdmOrtu").checked) targets.push("ortu");
+      if (!targets.length) return alert("Pilih minimal 1 sasaran penerima (Guru atau Orang Tua).");
+      const { error } = await window.sb.from("pengumuman").insert({
+        pengirim_id: ADM.profil.id, pengirim_role: "admin", pengirim_nama: ADM.sekolah.nama_sekolah,
+        sekolah_id: ADM.sekolah.id, judul: document.getElementById("pgAdmJudul").value.trim(),
+        isi: document.getElementById("pgAdmIsi").value.trim(), target_roles: targets, aktif: true
+      });
+      if (error) return alert(error.message);
+      e.target.reset(); document.getElementById("chkAdmGuru").checked = true; document.getElementById("chkAdmOrtu").checked = true;
+      alert("Pengumuman diterbitkan!"); await loadAdminPengumuman();
+    });
+    async function loadAdminPengumuman() {
+      const { data } = await window.sb.from("pengumuman").select("*").eq("sekolah_id", ADM.sekolah.id).order("created_at", { ascending: false });
+      document.getElementById("tbAdmPengumuman").innerHTML = (data || []).map(p => `
+        <tr><td>${window.formatTanggalID(p.created_at)}</td><td><strong>${p.judul}</strong></td>
+        <td>${(p.target_roles||[]).map(t => `<span class="badge badge-blue" style="margin:2px;">${t}</span>`).join("")}</td>
+        <td>${p.isi}</td><td><button class="btn btn-danger btn-sm" onclick="hapusPengumumanAdm('${p.id}')">Hapus</button></td></tr>`).join("") || `<tr><td colspan="5" style="text-align:center;">Belum ada pengumuman.</td></tr>`;
+    }
+    async function hapusPengumumanAdm(id) { if (!confirm("Hapus pengumuman ini?")) return; await window.sb.from("pengumuman").delete().eq("id", id); await loadAdminPengumuman(); }
+
+    // ==================== ARSIP ====================
     async function arsipkanSekolahSekarang() {
       const ta = ADM.sekolah.tahun_ajaran || "2026/2027";
-      if (!confirm(`Simpan arsip seluruh data Presensi, Jurnal, Nilai & BK sekolah ini untuk Tahun Ajaran ${ta}?`)) return;
+      if (!confirm(`Simpan arsip TA ${ta} ke server?`)) return;
       const { data, error } = await window.sb.rpc("arsipkan_sekolah_saya", { p_tahun_ajaran: ta });
-      if (error) return alert(error.message);
-      if (!data || !data.sukses) return alert(data?.pesan || "Gagal mengarsipkan.");
-      alert(`Arsip Tahun Ajaran ${ta} berhasil disimpan ke server!`);
-      await loadAdminArsip();
+      if (error) return alert(error.message); alert("Arsip tersimpan!"); await loadAdminArsip();
     }
-
     async function downloadBackupSekolahXlsx() {
       const [{ data: siswa }, { data: pres }, { data: jur }, { data: nil }, { data: bk }] = await Promise.all([
         window.sb.from("siswa").select("*").eq("sekolah_id", ADM.sekolah.id),
@@ -612,18 +470,14 @@
         window.sb.from("nilai_rapor").select("*").eq("sekolah_id", ADM.sekolah.id),
         window.sb.from("catatan_siswa").select("*").eq("sekolah_id", ADM.sekolah.id)
       ]);
-      window.exportToXlsx(`BACKUP_${ADM.sekolah.npsn}_${(ADM.sekolah.tahun_ajaran||'TA').replace('/','-')}.xlsx`, {
-        Siswa: siswa || [], Presensi: pres || [], Jurnal: jur || [], Nilai: nil || [], Catatan_BK: bk || []
-      });
+      window.exportToXlsx(`BACKUP_${ADM.sekolah.npsn}.xlsx`, { Siswa: siswa||[], Presensi: pres||[], Jurnal: jur||[], Nilai: nil||[], BK: bk||[] });
     }
-
     async function loadAdminArsip() {
-      const { data } = await window.sb.from("arsip_tahunan").select("id, created_at, tahun_ajaran, tipe_arsip, ringkasan").eq("sekolah_id", ADM.sekolah.id).order("created_at", { ascending: false });
+      const { data } = await window.sb.from("arsip_tahunan").select("created_at, tahun_ajaran, tipe_arsip, ringkasan").eq("sekolah_id", ADM.sekolah.id).order("created_at", { ascending: false });
       document.getElementById("tbAdmArsip").innerHTML = (data || []).map(a => `
         <tr><td>${window.formatTanggalID(a.created_at)}</td><td><strong>${a.tahun_ajaran}</strong></td><td><span class="badge badge-blue">${a.tipe_arsip}</span></td>
-        <td>Siswa: ${a.ringkasan?.siswa_aktif || 0} | Presensi: ${a.ringkasan?.total_presensi || 0} | Jurnal: ${a.ringkasan?.total_jurnal || 0} | Nilai: ${a.ringkasan?.total_nilai || 0}</td></tr>`).join("") || `<tr><td colspan="4" style="text-align:center;">Belum ada arsip tersimpan.</td></tr>`;
+        <td>Siswa: ${a.ringkasan?.siswa_aktif||0} | Presensi: ${a.ringkasan?.total_presensi||0} | Jurnal: ${a.ringkasan?.total_jurnal||0}</td></tr>`).join("") || `<tr><td colspan="4" style="text-align:center;">Belum ada arsip.</td></tr>`;
     }
-
     async function logout() { await window.sb.auth.signOut(); window.location.href = "index.html"; }
     initAdmin();
   </script>

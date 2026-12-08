@@ -2,7 +2,10 @@
 <html lang="id">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="theme-color" content="#1e3a8a" />
+  <link rel="manifest" href="manifest.json" />
+  <link rel="apple-touch-icon" href="assets/icon-192.png" />
   <title>SAPA GREGED — Dashboard Pendidik</title>
   <link rel="stylesheet" href="assets/style.css" />
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
@@ -13,60 +16,67 @@
 <body>
   <header class="topbar no-print">
     <div class="brand-wrap">
+      <button class="menu-toggle" onclick="window.toggleMobileSidebar()" aria-label="Menu">&#9776;</button>
       <img id="topLogo" class="brand-logo hidden" alt="Logo" />
-      <div>
-        <div id="topSekolah" style="font-weight:800;font-size:16px;">SAPA GREGED</div>
-        <div id="topUser" style="font-size:12px;color:#dbeafe;">Memuat profil pendidik...</div>
+      <div style="min-width:0;">
+        <div id="topSekolah" style="font-weight:800;font-size:15px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">SAPA GREGED</div>
+        <div id="topUser" style="font-size:11.5px;color:#dbeafe;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">Memuat profil...</div>
       </div>
     </div>
-    <div class="flex" style="gap:8px;align-items:center;">
-      <select id="globalKelas" class="input" style="width:auto;padding:6px 10px;font-weight:700;" onchange="onKelasChange()"></select>
-      <a id="btnToKepsek" href="kepsek.html" class="btn btn-yellow btn-sm hidden">Dashboard Kepsek</a>
-      <a id="btnToAdmin" href="admin.html" class="btn btn-yellow btn-sm hidden">Panel Admin</a>
+    <div class="flex" style="gap:6px;align-items:center;flex-shrink:0;">
+      <select id="globalKelas" class="input" style="width:auto;min-height:34px;padding:4px 8px;font-size:13px;font-weight:700;" onchange="onKelasChange()"></select>
+      <a id="btnToKepsek" href="kepsek.html" class="btn btn-yellow btn-sm hidden">Kepsek</a>
+      <a id="btnToAdmin" href="admin.html" class="btn btn-yellow btn-sm hidden">Admin</a>
       <button class="btn btn-danger btn-sm" onclick="logout()">Keluar</button>
     </div>
   </header>
 
+  <div class="sidebar-overlay no-print" onclick="window.toggleMobileSidebar(true)"></div>
+
   <div class="app-layout no-print">
     <aside class="sidebar">
       <button class="nav-item active" onclick="switchTab('tab-dashboard', this)">Dashboard &amp; EWS</button>
-      <button class="nav-item" onclick="switchTab('tab-siswa', this)">Data Siswa (Lihat &amp; Calistung)</button>
+      <button class="nav-item" onclick="switchTab('tab-siswa', this)">Data Siswa</button>
       <button class="nav-item" onclick="switchTab('tab-presensi', this)">Presensi Harian &amp; Rekap</button>
       <button class="nav-item" onclick="switchTab('tab-jurnal', this)">Jurnal Mengajar</button>
       <button class="nav-item" onclick="switchTab('tab-atp', this)">Materi, TP &amp; ATP</button>
       <button class="nav-item" onclick="switchTab('tab-bk', this)">Catatan Siswa &amp; BK</button>
       <button class="nav-item" onclick="switchTab('tab-nilai', this)">Nilai Raport (UH 1-10)</button>
-      <button class="nav-item" onclick="switchTab('tab-ai', this)">Perangkat Ajar (AI)</button>
+      <button class="nav-item" onclick="switchTab('tab-ai', this)">Administrasi Guru (AI)</button>
+      <button class="nav-item" onclick="switchTab('tab-drive', this)">Arsip Administrasi (Drive)</button>
       <button class="nav-item" onclick="switchTab('tab-pengaturan', this)">Pengaturan &amp; API Key</button>
     </aside>
 
     <main class="main-content">
-      <!-- 1. DASHBOARD & EWS -->
+      <!-- BANNER PENGUMUMAN -->
+      <div id="guruPengumumanBox"></div>
+
+      <!-- 1. DASHBOARD & EWS (TANPA CALISTUNG) -->
       <section id="tab-dashboard" class="tab-panel">
-        <div class="grid-4" style="margin-bottom:18px;">
+        <div class="grid-4" style="margin-bottom:16px;">
           <div class="stat-card"><div class="stat-label">Siswa Aktif</div><div class="stat-val" id="dashTotalSiswa">0</div></div>
           <div class="stat-card yellow"><div class="stat-label">Hadir Hari Ini</div><div class="stat-val" id="dashHadirToday">0</div></div>
           <div class="stat-card"><div class="stat-label">Total Jurnal</div><div class="stat-val" id="dashTotalJurnal">0</div></div>
-          <div class="stat-card yellow"><div class="stat-label">Peringatan Dini (EWS)</div><div class="stat-val" id="dashEwsCount">0</div></div>
+          <div class="stat-card red"><div class="stat-label">Peringatan Dini (EWS)</div><div class="stat-val" id="dashEwsCount">0</div></div>
         </div>
         <div class="card">
           <div class="card-header">
             <div class="card-title">Early Warning System (EWS) — Kelas <span class="lbl-kelas"></span> <span id="badgePeranGuru" class="badge badge-blue"></span></div>
-            <button class="btn btn-outline btn-sm" onclick="cetakEws()">Cetak Laporan EWS</button>
+            <button class="btn btn-outline btn-sm" onclick="cetakEws()">Cetak EWS</button>
           </div>
           <div class="table-wrap">
             <table>
-              <thead><tr><th>Nama Siswa</th><th>Calistung (B/T/H)</th><th>Kehadiran</th><th>Rata Nilai</th><th>Indikator EWS</th></tr></thead>
+              <thead><tr><th>Nama Siswa</th><th>Kehadiran</th><th>Rata Nilai</th><th>Catatan Negatif</th><th>Indikator EWS</th></tr></thead>
               <tbody id="tbEws"></tbody>
             </table>
           </div>
         </div>
       </section>
 
-      <!-- 2. DATA SISWA (GURU HANYA LIHAT & EDIT CALISTUNG, TIDAK BISA TAMBAH/HAPUS) -->
+      <!-- 2. DATA SISWA (TANPA CALISTUNG, HANYA LIHAT — KELOLA OLEH ADMIN) -->
       <section id="tab-siswa" class="tab-panel hidden">
         <div class="alert-box">
-          <strong>Informasi Wewenang:</strong> Penambahan, penghapusan, kenaikan kelas, dan mutasi peserta didik dikelola oleh <strong>Admin Sekolah</strong>. Guru dapat memantau biodata dan memperbarui perkembangan <strong>Calistung (Baca, Tulis, Hitung)</strong>.
+          <strong>Info:</strong> Penambahan, penghapusan, kenaikan kelas, dan mutasi peserta didik dikelola oleh <strong>Admin Sekolah</strong>.
         </div>
         <div class="card">
           <div class="card-header">
@@ -75,69 +85,69 @@
           </div>
           <div class="table-wrap">
             <table>
-              <thead><tr><th>NISN</th><th>Nama Siswa</th><th>JK</th><th>Nomor Kartu</th><th>Baca</th><th>Tulis</th><th>Hitung</th><th>Status</th></tr></thead>
+              <thead><tr><th>No</th><th>NISN</th><th>Nama Siswa</th><th>JK</th><th>Nomor Kartu</th><th>Status</th></tr></thead>
               <tbody id="tbSiswa"></tbody>
             </table>
           </div>
         </div>
       </section>
 
-      <!-- 3. PRESENSI HARIAN & REKAP -->
+      <!-- 3. PRESENSI HARIAN & REKAP + SIMPAN KE DRIVE -->
       <section id="tab-presensi" class="tab-panel hidden">
         <div class="card">
           <div class="card-header">
             <div class="card-title">Presensi Harian Peserta Didik</div>
-            <div class="flex" style="gap:8px;align-items:center;">
+            <div class="flex" style="gap:8px;flex-wrap:wrap;align-items:center;">
               <input type="date" id="presTanggal" class="input" style="width:auto;" onchange="loadPresensiHarian()" />
-              <select id="presMapel" class="input" style="width:185px;" onchange="loadPresensiHarian()"></select>
+              <select id="presMapel" class="input" style="width:170px;" onchange="loadPresensiHarian()"></select>
               <button class="btn btn-blue btn-sm" onclick="simpanPresensiHarian()">Simpan Presensi</button>
             </div>
           </div>
           <div class="table-wrap">
             <table>
-              <thead><tr><th>NISN</th><th>Nama Siswa</th><th>Status Kehadiran</th><th>Jam Presensi</th><th>Keterangan</th><th>Metode</th></tr></thead>
+              <thead><tr><th>NISN</th><th>Nama Siswa</th><th>Status</th><th>Jam Presensi</th><th>Keterangan</th><th>Metode</th></tr></thead>
               <tbody id="tbPresensiHarian"></tbody>
             </table>
           </div>
         </div>
+
         <div class="card">
           <div class="card-header">
             <div class="card-title">Rekapitulasi Presensi Bulanan</div>
-            <div class="flex" style="gap:8px;">
+            <div class="flex" style="gap:8px;flex-wrap:wrap;">
               <input type="month" id="presBulan" class="input" style="width:auto;" onchange="loadRekapPresensiBulanan()" />
-              <button class="btn btn-yellow btn-sm" onclick="cetakRekapPresensi()">Cetak Rekap Bulanan (F4)</button>
+              <button class="btn btn-yellow btn-sm" onclick="cetakRekapPresensi()">Cetak (F4)</button>
+              <button class="btn btn-success btn-sm" onclick="simpanRekapPresensiDrive()">Simpan ke Drive</button>
             </div>
           </div>
           <div class="table-wrap">
             <table>
-              <thead><tr><th>No</th><th>NISN</th><th>Nama Siswa</th><th>Hadir (H)</th><th>Sakit (S)</th><th>Izin (I)</th><th>Alpa (A)</th><th>% Hadir</th></tr></thead>
+              <thead><tr><th>No</th><th>NISN</th><th>Nama Siswa</th><th>H</th><th>S</th><th>I</th><th>A</th><th>% Hadir</th></tr></thead>
               <tbody id="tbRekapBulan"></tbody>
             </table>
           </div>
         </div>
       </section>
 
-      <!-- 4. JURNAL MENGAJAR (MAPEL -> MATERI -> TP -> ATP) -->
+      <!-- 4. JURNAL MENGAJAR + SIMPAN KE DRIVE -->
       <section id="tab-jurnal" class="tab-panel hidden">
         <div class="card">
-          <div class="card-header"><div class="card-title">Input Jurnal Mengajar (Mata Pelajaran &rarr; Materi &rarr; TP &rarr; ATP)</div></div>
+          <div class="card-header"><div class="card-title">Input Jurnal Mengajar (Mapel &rarr; Materi &rarr; TP &rarr; ATP)</div></div>
           <form id="formJurnal" class="grid-3">
             <div class="form-group"><label>Tanggal</label><input type="date" id="jurTgl" class="input" required /></div>
             <div class="form-group"><label>Jam Ke-</label><input type="text" id="jurJam" class="input" value="1, 2" required /></div>
             <div class="form-group"><label>Kategori</label>
-              <select id="jurKategori" class="input">
-                <option>Pembelajaran Inti</option><option>Asesmen Formatif</option><option>Asesmen Sumatif</option><option>Projek Kokurikuler</option>
-              </select>
+              <select id="jurKategori" class="input"><option>Pembelajaran Inti</option><option>Asesmen Formatif</option><option>Asesmen Sumatif</option><option>Projek Kokurikuler</option></select>
             </div>
             <div class="form-group"><label>1. Mata Pelajaran *</label><select id="jurMapel" class="input" onchange="onJurMapelChange()"></select></div>
             <div class="form-group"><label>Pilih dari Bank Materi/TP/ATP</label><select id="jurBankSelect" class="input" onchange="applyBankToJurnal()"></select></div>
             <div class="form-group"><label>Status Ketuntasan</label>
               <select id="jurTuntas" class="input"><option value="Tuntas">Tuntas</option><option value="Belum Selesai">Belum Selesai</option></select>
             </div>
-            <div class="form-group" style="grid-column:1/-1;"><label>2. Materi Pembelajaran *</label><input type="text" id="jurMateri" class="input" placeholder="Isi atau pilih dari bank di atas" required /></div>
+            <div class="form-group" style="grid-column:1/-1;"><label>2. Materi Pembelajaran *</label><input type="text" id="jurMateri" class="input" required /></div>
             <div class="form-group" style="grid-column:1/-1;"><label>3. Tujuan Pembelajaran (TP) *</label><input type="text" id="jurTp" class="input" required /></div>
             <div class="form-group" style="grid-column:1/-1;"><label>4. Alur Tujuan Pembelajaran (ATP) *</label><input type="text" id="jurAtp" class="input" required /></div>
-            <div class="form-group" style="grid-column:1/-1;"><label>Refleksi &amp; Catatan Pembelajaran</label><textarea id="jurRefleksi" class="input" rows="2"></textarea></div>
+            <div class="form-group" style="grid-column:1/-1;"><label>Refleksi Pembelajaran</label><textarea id="jurRefleksi" class="input" rows="2"></textarea></div>
             <div><button type="submit" class="btn btn-blue">Simpan Jurnal</button></div>
           </form>
         </div>
@@ -145,7 +155,10 @@
         <div class="card">
           <div class="card-header">
             <div class="card-title">Riwayat Jurnal Mengajar</div>
-            <button class="btn btn-yellow btn-sm" onclick="cetakJurnal()">Cetak Jurnal Mengajar (F4)</button>
+            <div class="flex" style="gap:8px;flex-wrap:wrap;">
+              <button class="btn btn-yellow btn-sm" onclick="cetakJurnal()">Cetak Jurnal (F4)</button>
+              <button class="btn btn-success btn-sm" onclick="simpanJurnalDrive()">Simpan ke Drive</button>
+            </div>
           </div>
           <div class="table-wrap">
             <table>
@@ -156,39 +169,61 @@
         </div>
       </section>
 
-      <!-- 5. KELOLA MATERI, TP & ATP OLEH GURU (EDIT, HAPUS SEMUA, DOWNLOAD/UPLOAD XLSX) -->
+      <!-- 5. MATERI, TP & ATP — 3 MODE PER GURU (DEFAULT / HIBRID / SENDIRI) -->
       <section id="tab-atp" class="tab-panel hidden">
         <div class="card">
           <div class="card-header">
-            <div class="card-title">Kelola Materi, TP &amp; ATP Sekolah (Kelas <span class="lbl-kelas"></span>)</div>
-            <div class="flex" style="gap:8px;flex-wrap:wrap;">
-              <button class="btn btn-outline btn-sm" onclick="downloadFormatAtpXlsx()">Download Format (.xlsx)</button>
-              <label class="btn btn-blue btn-sm" style="margin:0;">
-                Upload Excel (.xlsx)
-                <input type="file" id="guruUploadAtp" accept=".xlsx,.xls" class="hidden" onchange="uploadAtpGuruXlsx(this)" />
-              </label>
-              <button class="btn btn-danger btn-sm" onclick="hapusSemuaAtpSekolah()">Hapus Semua TP/ATP Sekolah</button>
-            </div>
+            <div class="card-title">Pilih Mode Materi, TP &amp; ATP (Tersimpan Khusus Akun Anda)</div>
+            <span class="badge badge-blue" id="badgeModeAtp">Mode Aktif: Default</span>
           </div>
-          <form id="formGuruAtp" class="grid-3">
-            <input type="hidden" id="gAtpId" />
-            <div class="form-group"><label>Mata Pelajaran *</label><input id="gAtpMapel" class="input" placeholder="Matematika" required /></div>
-            <div class="form-group"><label>Materi *</label><input id="gAtpMateri" class="input" placeholder="Perkalian Bilangan Cacah" required /></div>
-            <div class="form-group"><label>Kode ATP</label><input id="gAtpKode" class="input" placeholder="ATP.MAT.3.1" /></div>
-            <div class="form-group" style="grid-column:1/-1;"><label>Tujuan Pembelajaran (TP) *</label><input id="gAtpTp" class="input" required /></div>
-            <div class="form-group" style="grid-column:1/-1;"><label>Alur Tujuan Pembelajaran (ATP) *</label><textarea id="gAtpAtp" class="input" rows="2" required></textarea></div>
-            <div class="flex" style="gap:8px;">
-              <button type="submit" class="btn btn-blue">Simpan Materi / TP / ATP</button>
-              <button type="button" class="btn btn-outline" onclick="resetGuruAtpForm()">Reset</button>
+          <div class="mode-grid">
+            <button type="button" id="cardModeDefault" class="mode-card" onclick="pilihModeAtp('default')">
+              <h4>1. Mode Default (Super Admin)</h4>
+              <p>Menggunakan bank kurikulum standar dari Super Admin. Bersifat baca saja (tidak dapat diubah).</p>
+            </button>
+            <button type="button" id="cardModeHibrid" class="mode-card" onclick="pilihModeAtp('hibrid')">
+              <h4>2. Mode Hibrid (Modifikasi)</h4>
+              <p>Menyalin data dari Super Admin ke akun Anda agar dapat dimodifikasi, ditambah, atau dikurangi sesuai kelas Anda.</p>
+            </button>
+            <button type="button" id="cardModeSendiri" class="mode-card" onclick="pilihModeAtp('sendiri')">
+              <h4>3. Mode Sendiri (Mandiri)</h4>
+              <p>Menyusun Materi, TP &amp; ATP sendiri dari awal melalui input form atau upload file Excel (.xlsx).</p>
+            </button>
+          </div>
+
+          <div id="panelEditAtpGuru" class="hidden">
+            <div class="flex-between" style="margin-bottom:14px;padding-top:10px;border-top:1px solid #e2e8f0;">
+              <div style="font-weight:700;color:#1e3a8a;" id="lblEditAtpMode">Kelola Materi, TP &amp; ATP Anda</div>
+              <div class="flex" style="gap:8px;flex-wrap:wrap;">
+                <button id="btnSyncHibrid" class="btn btn-yellow btn-sm hidden" onclick="salinUlangHibrid()">Salin Ulang dari Super Admin</button>
+                <button class="btn btn-outline btn-sm" onclick="downloadFormatAtpXlsx()">Download Format (.xlsx)</button>
+                <label class="btn btn-blue btn-sm" style="margin:0;">
+                  Upload Excel (.xlsx)
+                  <input type="file" accept=".xlsx,.xls" class="hidden" onchange="uploadAtpGuruXlsx(this)" />
+                </label>
+                <button class="btn btn-danger btn-sm" onclick="hapusSemuaAtpModeAktif()">Hapus Semua</button>
+              </div>
             </div>
-          </form>
+            <form id="formGuruAtp" class="grid-3">
+              <input type="hidden" id="gAtpId" />
+              <div class="form-group"><label>Mata Pelajaran *</label><input id="gAtpMapel" class="input" placeholder="Matematika" required /></div>
+              <div class="form-group"><label>Materi *</label><input id="gAtpMateri" class="input" placeholder="Perkalian Bilangan Cacah" required /></div>
+              <div class="form-group"><label>Kode ATP</label><input id="gAtpKode" class="input" placeholder="ATP.MAT.3.1" /></div>
+              <div class="form-group" style="grid-column:1/-1;"><label>Tujuan Pembelajaran (TP) *</label><input id="gAtpTp" class="input" required /></div>
+              <div class="form-group" style="grid-column:1/-1;"><label>Alur Tujuan Pembelajaran (ATP) *</label><textarea id="gAtpAtp" class="input" rows="2" required></textarea></div>
+              <div class="flex" style="gap:8px;">
+                <button type="submit" class="btn btn-blue">Simpan Materi / TP / ATP</button>
+                <button type="button" class="btn btn-outline" onclick="resetGuruAtpForm()">Reset</button>
+              </div>
+            </form>
+          </div>
         </div>
 
         <div class="card">
-          <div class="card-header"><div class="card-title">Daftar Materi, TP &amp; ATP Aktif (Kelas <span class="lbl-kelas"></span>)</div></div>
+          <div class="card-header"><div class="card-title">Daftar Materi, TP &amp; ATP Aktif — Kelas <span class="lbl-kelas"></span></div></div>
           <div class="table-wrap">
             <table>
-              <thead><tr><th>Mapel</th><th>Materi</th><th>Kode</th><th>TP</th><th>ATP</th><th>Sumber</th><th>Aksi</th></tr></thead>
+              <thead><tr><th>Mapel</th><th>Materi</th><th>Kode</th><th>TP</th><th>ATP</th><th>Aksi</th></tr></thead>
               <tbody id="tbGuruAtp"></tbody>
             </table>
           </div>
@@ -218,7 +253,10 @@
         <div class="card">
           <div class="card-header">
             <div class="card-title">Daftar Catatan Siswa &amp; Layanan BK</div>
-            <button class="btn btn-yellow btn-sm" onclick="cetakBk()">Cetak Laporan BK (F4)</button>
+            <div class="flex" style="gap:8px;flex-wrap:wrap;">
+              <button class="btn btn-yellow btn-sm" onclick="cetakBk()">Cetak BK (F4)</button>
+              <button class="btn btn-success btn-sm" onclick="simpanBkDrive()">Simpan ke Drive</button>
+            </div>
           </div>
           <div class="table-wrap">
             <table>
@@ -234,10 +272,11 @@
         <div class="card">
           <div class="card-header">
             <div class="card-title">Pengelolaan Nilai Raport (UH 1–10, UTS, UAS)</div>
-            <div class="flex" style="gap:8px;">
-              <select id="nilaiMapel" class="input" style="width:190px;" onchange="loadNilai()"></select>
-              <button class="btn btn-blue btn-sm" onclick="simpanNilaiBulk()">Simpan Semua Nilai</button>
-              <button class="btn btn-yellow btn-sm" onclick="cetakLegerNilai()">Cetak Leger Nilai (F4)</button>
+            <div class="flex" style="gap:8px;flex-wrap:wrap;">
+              <select id="nilaiMapel" class="input" style="width:170px;" onchange="loadNilai()"></select>
+              <button class="btn btn-blue btn-sm" onclick="simpanNilaiBulk()">Simpan Nilai</button>
+              <button class="btn btn-yellow btn-sm" onclick="cetakLegerNilai()">Cetak (F4)</button>
+              <button class="btn btn-success btn-sm" onclick="simpanNilaiDrive()">Simpan ke Drive</button>
             </div>
           </div>
           <div class="grid-4" style="margin-bottom:14px;background:#eff6ff;padding:12px;border-radius:10px;">
@@ -261,50 +300,63 @@
         </div>
       </section>
 
-      <!-- 8. GENERATOR PERANGKAT AJAR AI (MAPEL -> MATERI -> TP -> ATP) -->
+      <!-- 8. ADMINISTRASI GURU DINAMIS (AI + CUSTOM RPM + SIMPAN KE DRIVE) -->
       <section id="tab-ai" class="tab-panel hidden">
         <div id="aiLockedBanner" class="alert-box hidden">
-          <strong>Fitur Generator AI Terkunci:</strong> Gemini API Key belum ditempelkan. Semua menu administrasi lain tetap berjalan normal. Tempelkan <strong>Gemini API Key</strong> di menu <strong>Pengaturan &amp; API Key</strong> untuk mengaktifkan fitur ini.
+          <strong>Fitur Generator AI Terkunci:</strong> Gemini API Key belum ditempelkan. Semua menu lain tetap berjalan normal. Tempelkan <strong>Gemini API Key</strong> di menu <strong>Pengaturan &amp; API Key</strong>.
         </div>
+
         <div class="card">
-          <div class="card-header"><div class="card-title">Generator Perangkat Ajar (Mata Pelajaran &rarr; Materi &rarr; TP &rarr; ATP)</div></div>
+          <div class="card-header"><div class="card-title">Generator Administrasi Guru (Dinamis sesuai Jenis Dokumen)</div></div>
           <div class="grid-3">
-            <div class="form-group"><label>Jenis Dokumen</label>
-              <select id="aiJenis" class="input">
-                <option value="Modul Ajar / RPM">Modul Ajar / Rencana Pembelajaran Mendalam (RPM)</option>
-                <option value="Prota & Promes">Program Tahunan &amp; Program Semester</option>
-                <option value="LKPD & Rubrik Asesmen">LKPD, Kisi-Kisi &amp; Rubrik Asesmen</option>
-                <option value="Analisis Gambaran Kelas">Analisis Gambaran Kelas &amp; Diferensiasi</option>
+            <div class="form-group">
+              <label>Pilih Jenis Administrasi Guru *</label>
+              <select id="aiJenis" class="input" onchange="renderDynamicAdminFields()">
+                <option value="RPM / Modul Ajar">RPM / Modul Ajar (Pembelajaran Mendalam)</option>
+                <option value="Prota">Program Tahunan (Prota)</option>
+                <option value="Promes">Program Semester (Promes)</option>
+                <option value="LKPD">Lembar Kerja Peserta Didik (LKPD)</option>
+                <option value="Kisi-Kisi & Soal">Kisi-Kisi &amp; Soal Asesmen</option>
               </select>
             </div>
             <div class="form-group"><label>1. Mata Pelajaran</label><select id="aiMapel" class="input" onchange="onAiMapelChange()"></select></div>
-            <div class="form-group"><label>Alokasi Waktu / Pertemuan</label><input type="text" id="aiAlokasi" class="input" value="2 Pertemuan (4 x 35 Menit)" /></div>
-            <div class="form-group" style="grid-column:1/-1;"><label>Pilih Cepat dari Bank Materi / TP / ATP</label><select id="aiBankSelect" class="input" onchange="applyBankToAi()"></select></div>
-            <div class="form-group" style="grid-column:1/-1;"><label>2. Materi Pembelajaran</label><input type="text" id="aiMateri" class="input" placeholder="Materi pokok pembelajaran" /></div>
-            <div class="form-group" style="grid-column:1/-1;"><label>3. Tujuan Pembelajaran (TP)</label><input type="text" id="aiTp" class="input" placeholder="Tujuan pembelajaran" /></div>
+            <div class="form-group"><label>Pilih Cepat dari Bank Materi/TP/ATP</label><select id="aiBankSelect" class="input" onchange="applyBankToAi()"></select></div>
+            <div class="form-group" style="grid-column:1/-1;"><label>2. Materi Pembelajaran *</label><input type="text" id="aiMateri" class="input" placeholder="Materi pokok" /></div>
+            <div class="form-group" style="grid-column:1/-1;"><label>3. Tujuan Pembelajaran (TP) *</label><input type="text" id="aiTp" class="input" placeholder="Tujuan pembelajaran" /></div>
             <div class="form-group" style="grid-column:1/-1;"><label>4. Alur Tujuan Pembelajaran (ATP)</label><input type="text" id="aiAtp" class="input" placeholder="Alur tujuan pembelajaran" /></div>
           </div>
-          <div class="flex" style="gap:10px;">
-            <button id="btnGenerateAi" class="btn btn-blue" onclick="generatePerangkatAi()">Generate Perangkat Ajar (AI)</button>
-            <button id="btnCetakAi" class="btn btn-yellow" onclick="cetakPerangkatAi()" disabled>Cetak Dokumen Perangkat (F4)</button>
+
+          <!-- FIELD DINAMIS SESUAI JENIS ADMINISTRASI YANG DIPILIH -->
+          <div id="dynamicAdminFields" style="background:#eff6ff;padding:14px;border-radius:12px;margin-bottom:14px;border:1px solid #dbeafe;"></div>
+
+          <div class="flex" style="gap:8px;flex-wrap:wrap;">
+            <button id="btnGenerateAi" class="btn btn-blue" onclick="generatePerangkatAi()">Generate Dokumen (AI)</button>
+            <button id="btnCetakAi" class="btn btn-yellow" onclick="cetakPerangkatAi()" disabled>Cetak Dokumen (F4)</button>
+            <button id="btnDriveAi" class="btn btn-success" onclick="simpanAiKeDrive()" disabled>Simpan Fisik ke Google Drive</button>
           </div>
+
           <div class="form-group" style="margin-top:16px;">
-            <label>Hasil Dokumen (Bisa diedit sebelum dicetak):</label>
-            <textarea id="aiOutput" class="input" rows="12" placeholder="Hasil generator perangkat ajar akan tampil di sini..."></textarea>
-          </div>
-        </div>
-        <div class="card">
-          <div class="card-header"><div class="card-title">Arsip Perangkat Ajar Tersimpan</div></div>
-          <div class="table-wrap">
-            <table>
-              <thead><tr><th>Tanggal</th><th>Jenis</th><th>Mapel</th><th>Materi</th><th>Aksi</th></tr></thead>
-              <tbody id="tbArsipAi"></tbody>
-            </table>
+            <label>Pratinjau &amp; Editor Dokumen (Bisa diedit sebelum cetak atau simpan ke Drive):</label>
+            <textarea id="aiOutput" class="input" rows="12" placeholder="Hasil dokumen administrasi akan muncul di sini..."></textarea>
           </div>
         </div>
       </section>
 
-      <!-- 9. PENGATURAN -->
+      <!-- 9. ARSIP ADMINISTRASI GURU DI GOOGLE DRIVE (TERKELOMPOK & BISA DIHAPUS) -->
+      <section id="tab-drive" class="tab-panel hidden">
+        <div class="card">
+          <div class="card-header">
+            <div class="card-title">Arsip Administrasi Tersimpan (Google Drive)</div>
+            <button class="btn btn-outline btn-sm" onclick="loadArsipDriveGuru()">Refresh Daftar</button>
+          </div>
+          <p style="font-size:13px;color:#64748b;margin-bottom:16px;">
+            Seluruh hasil administrasi yang Anda simpan otomatis dikelompokkan berdasarkan jenis administrasinya. Klik judul dokumen untuk langsung membuka file PDF di Google Drive, atau klik <strong>Hapus</strong> untuk menghapusnya.
+          </p>
+          <div id="driveGroupedContainer"></div>
+        </div>
+      </section>
+
+      <!-- 10. PENGATURAN PROFIL & API KEY -->
       <section id="tab-pengaturan" class="tab-panel hidden">
         <div class="card" style="max-width:680px;">
           <div class="card-header"><div class="card-title">Pengaturan Profil Pendidik &amp; Gemini API Key</div></div>
@@ -319,7 +371,7 @@
             </div>
             <div class="form-group"><label>Mata Pelajaran Pengampu (khusus Guru Mapel)</label><input id="setMapelAmpu" class="input" placeholder="Contoh: PJOK, PAI" /></div>
             <div class="form-group">
-              <label>Gemini API Key (Opsional — untuk Generator Perangkat Ajar AI)</label>
+              <label>Gemini API Key (Opsional — untuk Generator Administrasi AI)</label>
               <input id="setApiKey" class="input" type="password" placeholder="Tempelkan API Key dari Google AI Studio (AIza...)" />
             </div>
             <button type="submit" class="btn btn-blue">Simpan Pengaturan</button>
@@ -332,13 +384,14 @@
   <div id="print-area"></div>
 
   <script>
-    let STATE = { profil: null, sekolah: null, kelasAktif: "3", siswa: [], masterAtp: [], mapelList: [] };
+    let STATE = { profil: null, sekolah: null, kelasAktif: "3", modeAtp: "default", siswa: [], masterAtp: [], mapelList: [] };
 
     async function init() {
       const auth = await window.requireAuthRole(["pendidik", "admin", "kepsek"]);
       if (!auth) return;
       STATE.profil = auth.profil;
       STATE.sekolah = auth.sekolah || {};
+      STATE.modeAtp = STATE.profil.mode_atp || "default";
 
       document.getElementById("topSekolah").textContent = "SAPA GREGED — " + (STATE.sekolah.nama_sekolah || "Sekolah");
       document.getElementById("topUser").textContent = `${STATE.profil.nama_lengkap} (${STATE.profil.peran_guru})`;
@@ -365,8 +418,11 @@
       document.getElementById("setApiKey").value = STATE.profil.gemini_api_key || localStorage.getItem("gemini_api_key") || "";
 
       cekStatusAi();
+      renderDynamicAdminFields();
+      await window.muatPengumumanBanner("guruPengumumanBox", "guru", STATE.sekolah.id);
       await loadMasterAtp();
       await onKelasChange();
+      await loadArsipDriveGuru();
     }
 
     function getActiveApiKey() { return String(STATE.profil?.gemini_api_key || localStorage.getItem("gemini_api_key") || "").trim(); }
@@ -381,14 +437,62 @@
       document.querySelectorAll(".nav-item").forEach(b => b.classList.remove("active"));
       document.getElementById(tabId).classList.remove("hidden");
       if (btnEl) btnEl.classList.add("active");
+      window.toggleMobileSidebar(true);
+    }
+
+    // ==================== 3 MODE MATERI, TP & ATP PER GURU ====================
+    function updateModeAtpUI() {
+      const m = STATE.modeAtp;
+      const labels = { default: "Default (Super Admin — Baca Saja)", hibrid: "Hibrid (Modifikasi dari Super Admin)", sendiri: "Sendiri (Mandiri Guru)" };
+      document.getElementById("badgeModeAtp").textContent = "Mode Aktif: " + labels[m];
+      ["default", "hibrid", "sendiri"].forEach(k => {
+        document.getElementById("cardMode" + k.charAt(0).toUpperCase() + k.slice(1)).classList.toggle("active", k === m);
+      });
+      const isEditable = (m === "hibrid" || m === "sendiri");
+      document.getElementById("panelEditAtpGuru").classList.toggle("hidden", !isEditable);
+      document.getElementById("btnSyncHibrid").classList.toggle("hidden", m !== "hibrid");
+      document.getElementById("lblEditAtpMode").textContent = m === "hibrid" ? "Mode Hibrid — Modifikasi Materi, TP & ATP Anda" : "Mode Sendiri — Kelola Materi, TP & ATP Mandiri";
+    }
+
+    async function pilihModeAtp(modeBaru) {
+      if (modeBaru === "hibrid") {
+        // Cek apakah guru sudah punya data hibrid; jika belum, tawarkan salin otomatis
+        const { count } = await window.sb.from("master_atp").select("id", { count: "exact", head: true })
+          .eq("guru_id", STATE.profil.id).eq("sumber_mode", "hibrid");
+        if (!count) {
+          const { data, error } = await window.sb.rpc("salin_atp_ke_hibrid_guru");
+          if (error) return alert(error.message);
+          alert(data?.pesan || "Mode Hibrid diaktifkan!");
+        } else {
+          await window.sb.from("profil_pengguna").update({ mode_atp: "hibrid" }).eq("id", STATE.profil.id);
+        }
+      } else {
+        const { error } = await window.sb.from("profil_pengguna").update({ mode_atp: modeBaru }).eq("id", STATE.profil.id);
+        if (error) return alert(error.message);
+      }
+      STATE.modeAtp = modeBaru;
+      await loadMasterAtp();
+      onJurMapelChange(); onAiMapelChange(); renderGuruAtpTable();
+    }
+
+    async function salinUlangHibrid() {
+      if (!confirm("Salin ulang seluruh bank default dari Super Admin? Data Hibrid Anda sebelumnya akan diganti.")) return;
+      const { data, error } = await window.sb.rpc("salin_atp_ke_hibrid_guru");
+      if (error) return alert(error.message);
+      alert(data?.pesan || "Berhasil menyalin ulang!");
+      await loadMasterAtp(); onJurMapelChange(); onAiMapelChange(); renderGuruAtpTable();
     }
 
     async function loadMasterAtp() {
-      const { data } = await window.sb.from("master_atp").select("*").order("kelas").order("mata_pelajaran");
-      const all = data || [];
-      // Prioritaskan data milik sekolah sendiri; jika kosong, tampilkan global default
-      const own = all.filter(x => x.sekolah_id === STATE.sekolah.id);
-      STATE.masterAtp = own.length ? own : all.filter(x => x.sekolah_id === null);
+      updateModeAtpUI();
+      let q = window.sb.from("master_atp").select("*").order("kelas").order("mata_pelajaran");
+      if (STATE.modeAtp === "default") {
+        q = q.is("guru_id", null).eq("sumber_mode", "default");
+      } else {
+        q = q.eq("guru_id", STATE.profil.id).eq("sumber_mode", STATE.modeAtp);
+      }
+      const { data } = await q;
+      STATE.masterAtp = data || [];
 
       const defaultMapel = ["Pendidikan Pancasila","Bahasa Indonesia","Matematika","IPAS","Seni Budaya","Bahasa Inggris","PJOK","Pendidikan Agama Islam","Koding dan KA"];
       let fromDb = [...new Set(STATE.masterAtp.map(x => x.mata_pelajaran))];
@@ -418,10 +522,8 @@
         list.map((x, i) => `<option value="${i}">[${x.materi || 'Materi'}] ${x.tp.slice(0,55)}...</option>`).join("");
     }
     function applyBankToJurnal() {
-      const idx = document.getElementById("jurBankSelect").value;
-      if (idx === "") return;
-      const item = getAtpByGradeAndMapel(document.getElementById("jurMapel").value)[Number(idx)];
-      if (!item) return;
+      const idx = document.getElementById("jurBankSelect").value; if (idx === "") return;
+      const item = getAtpByGradeAndMapel(document.getElementById("jurMapel").value)[Number(idx)]; if (!item) return;
       document.getElementById("jurMateri").value = item.materi || "";
       document.getElementById("jurTp").value = item.tp || "";
       document.getElementById("jurAtp").value = item.atp || "";
@@ -433,162 +535,117 @@
         list.map((x, i) => `<option value="${i}">[${x.materi || 'Materi'}] ${x.tp.slice(0,55)}...</option>`).join("");
     }
     function applyBankToAi() {
-      const idx = document.getElementById("aiBankSelect").value;
-      if (idx === "") return;
-      const item = getAtpByGradeAndMapel(document.getElementById("aiMapel").value)[Number(idx)];
-      if (!item) return;
+      const idx = document.getElementById("aiBankSelect").value; if (idx === "") return;
+      const item = getAtpByGradeAndMapel(document.getElementById("aiMapel").value)[Number(idx)]; if (!item) return;
       document.getElementById("aiMateri").value = item.materi || "";
       document.getElementById("aiTp").value = item.tp || "";
       document.getElementById("aiAtp").value = item.atp || "";
     }
 
-    async function onKelasChange() {
-      STATE.kelasAktif = document.getElementById("globalKelas").value;
-      document.querySelectorAll(".lbl-kelas").forEach(el => el.textContent = STATE.kelasAktif);
-      onJurMapelChange();
-      onAiMapelChange();
-      renderGuruAtpTable();
-      await loadSiswa();
-      await Promise.all([loadDashboardEws(), loadPresensiHarian(), loadRekapPresensiBulanan(), loadJurnal(), loadBk(), loadNilai(), loadArsipAi()]);
-    }
-
-    // ==================== DATA SISWA (READ + EDIT CALISTUNG ONLY) ====================
-    async function loadSiswa() {
-      const { data } = await window.sb.from("siswa").select("*")
-        .eq("sekolah_id", STATE.sekolah.id).eq("kelas", STATE.kelasAktif).order("nama_siswa");
-      STATE.siswa = data || [];
-      const aktif = STATE.siswa.filter(s => s.status === "AKTIF");
-
-      const calOpt = (cur) => ["Sangat Dasar","Dasar","Cakap","Mahir"].map(v => `<option ${cur===v?'selected':''}>${v}</option>`).join("");
-      document.getElementById("tbSiswa").innerHTML = STATE.siswa.length ? STATE.siswa.map(s => `
-        <tr>
-          <td>${s.nisn}</td>
-          <td><strong>${s.nama_siswa}</strong></td>
-          <td>${s.jk}</td>
-          <td><span class="badge badge-blue">${s.uid_rfid || "-"}</span></td>
-          <td><select class="input" style="padding:5px;width:115px;" onchange="updateCalistung('${s.id}', 'baca', this.value)">${calOpt(s.baca)}</select></td>
-          <td><select class="input" style="padding:5px;width:115px;" onchange="updateCalistung('${s.id}', 'tulis', this.value)">${calOpt(s.tulis)}</select></td>
-          <td><select class="input" style="padding:5px;width:115px;" onchange="updateCalistung('${s.id}', 'hitung', this.value)">${calOpt(s.hitung)}</select></td>
-          <td><span class="badge ${s.status==='AKTIF'?'badge-green':'badge-red'}">${s.status}</span></td>
-        </tr>`).join("") : `<tr><td colspan="8" style="text-align:center;">Belum ada siswa di kelas ${STATE.kelasAktif}. Hubungi Admin Sekolah.</td></tr>`;
-
-      document.getElementById("bkSiswa").innerHTML = aktif.map(s => `<option value="${s.id}">${s.nama_siswa} (${s.nisn})</option>`).join("");
-    }
-
-    async function updateCalistung(id, field, val) {
-      await window.sb.from("siswa").update({ [field]: val }).eq("id", id);
-      await loadDashboardEws();
-    }
-
-    function cetakDaftarSiswa() {
-      const rows = STATE.siswa.map((s, i) => `<tr><td>${i+1}</td><td>${s.nisn}</td><td>${s.nama_siswa}</td><td>${s.jk}</td><td>${s.uid_rfid || "-"}</td><td>${s.baca}/${s.tulis}/${s.hitung}</td><td>${s.status}</td></tr>`).join("");
-      window.cetakDokumenResmi({
-        sekolah: STATE.sekolah, profil: STATE.profil,
-        judul: `DAFTAR PESERTA DIDIK KELAS ${STATE.kelasAktif}`,
-        subJudul: `Tahun Ajaran ${STATE.sekolah.tahun_ajaran || "-"}`,
-        kontenHTML: `<table><thead><tr><th>No</th><th>NISN</th><th>Nama Siswa</th><th>JK</th><th>No. Kartu</th><th>Calistung</th><th>Status</th></tr></thead><tbody>${rows}</tbody></table>`
-      });
-    }
-
-    // ==================== KELOLA MATERI, TP & ATP OLEH GURU ====================
     function renderGuruAtpTable() {
       const grade = (STATE.kelasAktif.match(/\d+/) || ["3"])[0];
       const list = STATE.masterAtp.filter(x => String(x.kelas) === grade);
+      const canEdit = (STATE.modeAtp === "hibrid" || STATE.modeAtp === "sendiri");
       document.getElementById("tbGuruAtp").innerHTML = list.map(a => `
         <tr>
-          <td><strong>${a.mata_pelajaran}</strong></td>
-          <td>${a.materi || "-"}</td>
-          <td>${a.kode_atp || "-"}</td>
-          <td>${a.tp}</td>
-          <td>${a.atp}</td>
-          <td><span class="badge ${a.sekolah_id ? 'badge-blue' : 'badge-yellow'}">${a.sekolah_id ? 'Sekolah' : 'Default Pusat'}</span></td>
+          <td><strong>${a.mata_pelajaran}</strong></td><td>${a.materi || "-"}</td><td>${a.kode_atp || "-"}</td>
+          <td>${a.tp}</td><td>${a.atp}</td>
           <td style="white-space:nowrap;">
-            ${a.sekolah_id ? `<button class="btn btn-outline btn-sm" onclick='editGuruAtp(${JSON.stringify(a).replace(/'/g,"&#39;")})'>Edit</button>
-            <button class="btn btn-danger btn-sm" onclick="hapusGuruAtp('${a.id}')">Hapus</button>` : `<small style="color:#64748b;">Upload/Tambah untuk edit</small>`}
+            ${canEdit ? `<button class="btn btn-outline btn-sm" onclick='editGuruAtp(${JSON.stringify(a).replace(/'/g,"&#39;")})'>Edit</button>
+            <button class="btn btn-danger btn-sm" onclick="hapusGuruAtp('${a.id}')">Hapus</button>` : `<span class="badge badge-yellow">Terkunci (Default)</span>`}
           </td>
-        </tr>`).join("") || `<tr><td colspan="7" style="text-align:center;">Belum ada data Materi/TP/ATP untuk kelas ${grade}.</td></tr>`;
+        </tr>`).join("") || `<tr><td colspan="6" style="text-align:center;">Belum ada data Materi/TP/ATP untuk kelas ${grade} pada mode ${STATE.modeAtp}.</td></tr>`;
     }
 
     function editGuruAtp(a) {
-      document.getElementById("gAtpId").value = a.id;
-      document.getElementById("gAtpMapel").value = a.mata_pelajaran;
-      document.getElementById("gAtpMateri").value = a.materi || "";
-      document.getElementById("gAtpKode").value = a.kode_atp || "";
-      document.getElementById("gAtpTp").value = a.tp;
-      document.getElementById("gAtpAtp").value = a.atp;
+      document.getElementById("gAtpId").value = a.id; document.getElementById("gAtpMapel").value = a.mata_pelajaran;
+      document.getElementById("gAtpMateri").value = a.materi || ""; document.getElementById("gAtpKode").value = a.kode_atp || "";
+      document.getElementById("gAtpTp").value = a.tp; document.getElementById("gAtpAtp").value = a.atp;
     }
     function resetGuruAtpForm() { document.getElementById("formGuruAtp").reset(); document.getElementById("gAtpId").value = ""; }
 
     document.getElementById("formGuruAtp").addEventListener("submit", async (e) => {
       e.preventDefault();
+      if (STATE.modeAtp === "default") return alert("Mode Default tidak dapat diubah. Pindah ke Mode Hibrid atau Sendiri.");
       const id = document.getElementById("gAtpId").value;
       const grade = (STATE.kelasAktif.match(/\d+/) || ["3"])[0];
       const payload = {
-        sekolah_id: STATE.sekolah.id, kelas: grade, fase: window.getFaseByKelas(grade),
-        mata_pelajaran: document.getElementById("gAtpMapel").value.trim(),
-        materi: document.getElementById("gAtpMateri").value.trim(),
-        kode_atp: document.getElementById("gAtpKode").value.trim(),
-        tp: document.getElementById("gAtpTp").value.trim(),
-        atp: document.getElementById("gAtpAtp").value.trim()
+        sekolah_id: STATE.sekolah.id, guru_id: STATE.profil.id, sumber_mode: STATE.modeAtp,
+        kelas: grade, fase: window.getFaseByKelas(grade),
+        mata_pelajaran: document.getElementById("gAtpMapel").value.trim(), materi: document.getElementById("gAtpMateri").value.trim(),
+        kode_atp: document.getElementById("gAtpKode").value.trim(), tp: document.getElementById("gAtpTp").value.trim(), atp: document.getElementById("gAtpAtp").value.trim()
       };
       const res = id ? await window.sb.from("master_atp").update(payload).eq("id", id) : await window.sb.from("master_atp").insert(payload);
       if (res.error) return alert(res.error.message);
-      resetGuruAtpForm();
-      await loadMasterAtp();
-      onJurMapelChange(); onAiMapelChange(); renderGuruAtpTable();
+      resetGuruAtpForm(); await loadMasterAtp(); onJurMapelChange(); onAiMapelChange(); renderGuruAtpTable();
     });
 
     async function hapusGuruAtp(id) {
-      if (!confirm("Hapus baris Materi/TP/ATP ini?")) return;
+      if (!confirm("Hapus baris ini?")) return;
       await window.sb.from("master_atp").delete().eq("id", id);
-      await loadMasterAtp();
-      onJurMapelChange(); onAiMapelChange(); renderGuruAtpTable();
+      await loadMasterAtp(); onJurMapelChange(); onAiMapelChange(); renderGuruAtpTable();
     }
 
-    async function hapusSemuaAtpSekolah() {
-      if (!confirm("Yakin ingin MENGHAPUS SEMUA data Materi, TP & ATP milik sekolah ini agar bisa upload ulang dari Excel (.xlsx)?")) return;
-      const { error } = await window.sb.from("master_atp").delete().eq("sekolah_id", STATE.sekolah.id);
-      if (error) return alert(error.message);
-      alert("Semua Materi, TP & ATP sekolah berhasil dihapus. Silakan upload file Excel (.xlsx) baru.");
-      await loadMasterAtp();
-      onJurMapelChange(); onAiMapelChange(); renderGuruAtpTable();
+    async function hapusSemuaAtpModeAktif() {
+      if (STATE.modeAtp === "default") return;
+      if (!confirm(`Hapus SEMUA data Materi, TP & ATP Anda pada Mode ${STATE.modeAtp.toUpperCase()}?`)) return;
+      await window.sb.from("master_atp").delete().eq("guru_id", STATE.profil.id).eq("sumber_mode", STATE.modeAtp);
+      await loadMasterAtp(); onJurMapelChange(); onAiMapelChange(); renderGuruAtpTable();
     }
 
     function downloadFormatAtpXlsx() {
       window.exportToXlsx("format_materi_tp_atp.xlsx", {
-        Master_TP_ATP: [
-          { kelas: "3", fase: "B", mata_pelajaran: "Matematika", materi: "Perkalian Bilangan Cacah", kode_atp: "ATP.MAT.3.1", tp: "Menyelesaikan operasi hitung perkalian", atp: "Menghitung perkalian sebagai penjumlahan berulang" }
-        ]
+        Master_TP_ATP: [{ kelas: "3", fase: "B", mata_pelajaran: "Matematika", materi: "Perkalian", kode_atp: "ATP.MAT.3.1", tp: "Menyelesaikan perkalian", atp: "Menghitung perkalian penjumlahan berulang" }]
       });
     }
 
     async function uploadAtpGuruXlsx(input) {
-      const file = input.files[0];
-      if (!file) return;
+      const file = input.files[0]; if (!file) return;
+      if (STATE.modeAtp === "default") return alert("Pindah dulu ke Mode Hibrid atau Mode Sendiri.");
       try {
         const rows = await window.readXlsxFile(file);
         const payload = rows.map(r => ({
-          sekolah_id: STATE.sekolah.id,
+          sekolah_id: STATE.sekolah.id, guru_id: STATE.profil.id, sumber_mode: STATE.modeAtp,
           kelas: String(r.kelas || r.Kelas || (STATE.kelasAktif.match(/\d+/) || ["3"])[0]).trim(),
           fase: String(r.fase || r.Fase || window.getFaseByKelas(r.kelas || STATE.kelasAktif)).trim(),
           mata_pelajaran: String(r.mata_pelajaran || r.mapel || r.Mapel || "").trim(),
-          materi: String(r.materi || r.Materi || "").trim(),
-          kode_atp: String(r.kode_atp || r.Kode || "").trim(),
-          tp: String(r.tp || r.TP || "").trim(),
-          atp: String(r.atp || r.ATP || "").trim()
+          materi: String(r.materi || r.Materi || "").trim(), kode_atp: String(r.kode_atp || "").trim(),
+          tp: String(r.tp || r.TP || "").trim(), atp: String(r.atp || r.ATP || "").trim()
         })).filter(x => x.mata_pelajaran && x.tp && x.atp);
-        if (!payload.length) return alert("Tidak ada baris valid. Pastikan kolom: kelas, fase, mata_pelajaran, materi, kode_atp, tp, atp.");
+        if (!payload.length) return alert("Tidak ada baris valid.");
         const { error } = await window.sb.from("master_atp").insert(payload);
         if (error) throw error;
-        alert(`Berhasil mengunggah ${payload.length} data Materi, TP & ATP!`);
-        await loadMasterAtp();
-        onJurMapelChange(); onAiMapelChange(); renderGuruAtpTable();
-      } catch (err) {
-        alert("Gagal upload Excel: " + err.message);
-      } finally { input.value = ""; }
+        alert(`Berhasil mengunggah ${payload.length} data ke Mode ${STATE.modeAtp.toUpperCase()}!`);
+        await loadMasterAtp(); onJurMapelChange(); onAiMapelChange(); renderGuruAtpTable();
+      } catch (err) { alert("Gagal upload: " + err.message); } finally { input.value = ""; }
     }
 
-    // ==================== DASHBOARD & EWS ====================
+    async function onKelasChange() {
+      STATE.kelasAktif = document.getElementById("globalKelas").value;
+      document.querySelectorAll(".lbl-kelas").forEach(el => el.textContent = STATE.kelasAktif);
+      onJurMapelChange(); onAiMapelChange(); renderGuruAtpTable();
+      await loadSiswa();
+      await Promise.all([loadDashboardEws(), loadPresensiHarian(), loadRekapPresensiBulanan(), loadJurnal(), loadBk(), loadNilai()]);
+    }
+
+    // ==================== DATA SISWA (TANPA CALISTUNG) ====================
+    async function loadSiswa() {
+      const { data } = await window.sb.from("siswa").select("*").eq("sekolah_id", STATE.sekolah.id).eq("kelas", STATE.kelasAktif).order("nama_siswa");
+      STATE.siswa = data || [];
+      const aktif = STATE.siswa.filter(s => s.status === "AKTIF");
+      document.getElementById("tbSiswa").innerHTML = STATE.siswa.length ? STATE.siswa.map((s, i) => `
+        <tr><td>${i+1}</td><td>${s.nisn}</td><td><strong>${s.nama_siswa}</strong></td><td>${s.jk}</td>
+        <td><span class="badge badge-blue">${s.uid_rfid || "-"}</span></td>
+        <td><span class="badge ${s.status==='AKTIF'?'badge-green':'badge-red'}">${s.status}</span></td></tr>`).join("") : `<tr><td colspan="6" style="text-align:center;">Belum ada siswa di kelas ${STATE.kelasAktif}.</td></tr>`;
+      document.getElementById("bkSiswa").innerHTML = aktif.map(s => `<option value="${s.id}">${s.nama_siswa} (${s.nisn})</option>`).join("");
+    }
+
+    function cetakDaftarSiswa() {
+      const rows = STATE.siswa.map((s, i) => `<tr><td>${i+1}</td><td>${s.nisn}</td><td>${s.nama_siswa}</td><td>${s.jk}</td><td>${s.uid_rfid || "-"}</td><td>${s.status}</td></tr>`).join("");
+      window.cetakDokumenResmi({ sekolah: STATE.sekolah, profil: STATE.profil, judul: `DAFTAR PESERTA DIDIK KELAS ${STATE.kelasAktif}`, subJudul: `Tahun Ajaran ${STATE.sekolah.tahun_ajaran || "-"}`, kontenHTML: `<table><thead><tr><th>No</th><th>NISN</th><th>Nama Siswa</th><th>JK</th><th>No. Kartu</th><th>Status</th></tr></thead><tbody>${rows}</tbody></table>` });
+    }
+
+    // ==================== DASHBOARD & EWS (TANPA CALISTUNG) ====================
     async function loadDashboardEws() {
       const aktif = STATE.siswa.filter(s => s.status === "AKTIF");
       document.getElementById("dashTotalSiswa").textContent = aktif.length;
@@ -605,156 +662,133 @@
       let ewsCount = 0;
       const rows = aktif.map(s => {
         const ps = (presAll || []).filter(p => p.siswa_id === s.id);
-        const h = ps.filter(p => p.status === "H").length;
-        const pct = ps.length ? Math.round((h / ps.length) * 100) : 100;
+        const pct = ps.length ? Math.round((ps.filter(p => p.status === "H").length / ps.length) * 100) : 100;
         const ns = (nilaiAll || []).filter(n => n.siswa_id === s.id);
-        const vals = [];
-        ns.forEach(n => { if (n.nilai_raport_1 != null) vals.push(Number(n.nilai_raport_1)); if (n.nilai_raport_2 != null) vals.push(Number(n.nilai_raport_2)); });
+        const vals = []; ns.forEach(n => { if (n.nilai_raport_1 != null) vals.push(Number(n.nilai_raport_1)); if (n.nilai_raport_2 != null) vals.push(Number(n.nilai_raport_2)); });
         const avg = vals.length ? (vals.reduce((a,b)=>a+b,0)/vals.length).toFixed(1) : "-";
         const neg = (bkAll || []).filter(b => b.siswa_id === s.id && b.kategori === "NEGATIF").length;
         const ind = [];
         if (ps.length && pct < 90) ind.push(`Hadir ${pct}%`);
         if (avg !== "-" && Number(avg) < 75) ind.push(`Nilai ${avg}`);
-        if (neg > 0) ind.push(`${neg} Negatif`);
-        if (["Sangat Dasar","Dasar"].includes(s.baca) || ["Sangat Dasar","Dasar"].includes(s.hitung)) ind.push("Calistung Dasar");
+        if (neg > 0) ind.push(`${neg} Catatan Negatif`);
         if (ind.length) ewsCount++;
-        return `<tr><td><strong>${s.nama_siswa}</strong></td><td>${s.baca}/${s.tulis}/${s.hitung}</td><td>${ps.length ? pct+"%" : "-"}</td><td>${avg}</td><td>${ind.length ? ind.map(x=>`<span class="badge badge-red" style="margin:2px;">${x}</span>`).join("") : '<span class="badge badge-green">Aman</span>'}</td></tr>`;
+        return `<tr><td><strong>${s.nama_siswa}</strong></td><td>${ps.length ? pct+"%" : "-"}</td><td>${avg}</td><td>${neg}</td>
+          <td>${ind.length ? ind.map(x=>`<span class="badge badge-red" style="margin:2px;">${x}</span>`).join("") : '<span class="badge badge-green">Aman</span>'}</td></tr>`;
       }).join("");
       document.getElementById("dashEwsCount").textContent = ewsCount;
-      document.getElementById("tbEws").innerHTML = rows || `<tr><td colspan="5" style="text-align:center;">Belum ada data siswa aktif.</td></tr>`;
+      document.getElementById("tbEws").innerHTML = rows || `<tr><td colspan="5" style="text-align:center;">Belum ada siswa aktif.</td></tr>`;
     }
-
-    function cetakEws() {
-      window.cetakDokumenResmi({
-        sekolah: STATE.sekolah, profil: STATE.profil,
-        judul: `LAPORAN EARLY WARNING SYSTEM (EWS) KELAS ${STATE.kelasAktif}`,
-        subJudul: `Dicetak pada ${window.formatTanggalID(window.todayISO())}`,
-        kontenHTML: `<table><thead><tr><th>Nama Siswa</th><th>Calistung</th><th>Kehadiran</th><th>Rata Nilai</th><th>Indikator EWS</th></tr></thead><tbody>${document.getElementById("tbEws").innerHTML}</tbody></table>`
-      });
-    }
+    function cetakEws() { window.cetakDokumenResmi({ sekolah: STATE.sekolah, profil: STATE.profil, judul: `LAPORAN EWS KELAS ${STATE.kelasAktif}`, subJudul: window.formatTanggalID(window.todayISO()), kontenHTML: `<table><thead><tr><th>Nama Siswa</th><th>Kehadiran</th><th>Rata Nilai</th><th>Catatan Negatif</th><th>Indikator EWS</th></tr></thead><tbody>${document.getElementById("tbEws").innerHTML}</tbody></table>` }); }
 
     // ==================== PRESENSI ====================
     async function loadPresensiHarian() {
-      const tgl = document.getElementById("presTanggal").value;
-      const mapel = document.getElementById("presMapel").value || "Tematik";
+      const tgl = document.getElementById("presTanggal").value, mapel = document.getElementById("presMapel").value || "Tematik";
       const aktif = STATE.siswa.filter(s => s.status === "AKTIF");
-      const { data } = await window.sb.from("presensi").select("*")
-        .eq("sekolah_id", STATE.sekolah.id).eq("kelas", STATE.kelasAktif).eq("tanggal", tgl).eq("mapel", mapel);
+      const { data } = await window.sb.from("presensi").select("*").eq("sekolah_id", STATE.sekolah.id).eq("kelas", STATE.kelasAktif).eq("tanggal", tgl).eq("mapel", mapel);
       const map = {}; (data || []).forEach(r => map[r.siswa_id] = r);
       document.getElementById("tbPresensiHarian").innerHTML = aktif.map(s => {
         const rec = map[s.id], st = rec ? rec.status : "H";
         return `<tr><td>${s.nisn}</td><td><strong>${s.nama_siswa}</strong></td>
-          <td><select class="input pres-select" data-sid="${s.id}" style="width:125px;padding:6px;">
-            <option value="H" ${st==='H'?'selected':''}>Hadir (H)</option><option value="S" ${st==='S'?'selected':''}>Sakit (S)</option>
-            <option value="I" ${st==='I'?'selected':''}>Izin (I)</option><option value="A" ${st==='A'?'selected':''}>Alpa (A)</option>
-          </select></td>
-          <td><strong>${rec?.waktu_masuk || "-"}</strong></td><td>${rec?.keterangan || "-"}</td>
-          <td><span class="badge ${rec?.sumber_input==='Mesin Kartu'?'badge-yellow':'badge-blue'}">${rec?.sumber_input || "Belum disimpan"}</span></td></tr>`;
+          <td><select class="input pres-select" data-sid="${s.id}" style="width:115px;min-height:36px;padding:4px;">
+            <option value="H" ${st==='H'?'selected':''}>Hadir</option><option value="S" ${st==='S'?'selected':''}>Sakit</option>
+            <option value="I" ${st==='I'?'selected':''}>Izin</option><option value="A" ${st==='A'?'selected':''}>Alpa</option>
+          </select></td><td><strong>${rec?.waktu_masuk || "-"}</strong></td><td>${rec?.keterangan || "-"}</td>
+          <td><span class="badge ${rec?.sumber_input==='Mesin Kartu'?'badge-yellow':'badge-blue'}">${rec?.sumber_input || "-"}</span></td></tr>`;
       }).join("");
     }
-
     async function simpanPresensiHarian() {
       const tgl = document.getElementById("presTanggal").value, mapel = document.getElementById("presMapel").value || "Tematik";
-      const rows = [...document.querySelectorAll(".pres-select")].map(sel => ({
-        sekolah_id: STATE.sekolah.id, siswa_id: sel.dataset.sid, tanggal: tgl, kelas: STATE.kelasAktif, mapel, status: sel.value, sumber_input: "Manual"
-      }));
+      const rows = [...document.querySelectorAll(".pres-select")].map(sel => ({ sekolah_id: STATE.sekolah.id, siswa_id: sel.dataset.sid, tanggal: tgl, kelas: STATE.kelasAktif, mapel, status: sel.value, sumber_input: "Manual" }));
       if (!rows.length) return;
       const { error } = await window.sb.from("presensi").upsert(rows, { onConflict: "siswa_id,tanggal,mapel" });
       if (error) return alert(error.message);
-      alert("Presensi harian disimpan!");
-      await loadPresensiHarian(); await loadRekapPresensiBulanan(); await loadDashboardEws();
+      alert("Presensi disimpan!"); await loadPresensiHarian(); await loadRekapPresensiBulanan(); await loadDashboardEws();
     }
-
     async function loadRekapPresensiBulanan() {
-      const bulan = document.getElementById("presBulan").value;
-      if (!bulan) return;
+      const bulan = document.getElementById("presBulan").value; if (!bulan) return;
       const aktif = STATE.siswa.filter(s => s.status === "AKTIF");
-      const { data } = await window.sb.from("presensi").select("*")
-        .eq("sekolah_id", STATE.sekolah.id).eq("kelas", STATE.kelasAktif).gte("tanggal", bulan+"-01").lte("tanggal", bulan+"-31");
+      const { data } = await window.sb.from("presensi").select("*").eq("sekolah_id", STATE.sekolah.id).eq("kelas", STATE.kelasAktif).gte("tanggal", bulan+"-01").lte("tanggal", bulan+"-31");
       document.getElementById("tbRekapBulan").innerHTML = aktif.map((s, idx) => {
         const ps = (data || []).filter(p => p.siswa_id === s.id);
-        const H = ps.filter(p => p.status === "H").length, S = ps.filter(p => p.status === "S").length, I = ps.filter(p => p.status === "I").length, A = ps.filter(p => p.status === "A").length;
-        const tot = H + S + I + A;
+        const H = ps.filter(p => p.status === "H").length, S = ps.filter(p => p.status === "S").length, I = ps.filter(p => p.status === "I").length, A = ps.filter(p => p.status === "A").length, tot = H+S+I+A;
         return `<tr><td>${idx+1}</td><td>${s.nisn}</td><td>${s.nama_siswa}</td><td>${H}</td><td>${S}</td><td>${I}</td><td>${A}</td><td><strong>${tot ? Math.round((H/tot)*100)+'%' : '-'}</strong></td></tr>`;
       }).join("");
     }
-
-    function cetakRekapPresensi() {
-      window.cetakDokumenResmi({
-        sekolah: STATE.sekolah, profil: STATE.profil,
-        judul: `REKAPITULASI PRESENSI BULANAN KELAS ${STATE.kelasAktif}`,
-        subJudul: `Periode Bulan: ${document.getElementById("presBulan").value}`,
-        kontenHTML: `<table><thead><tr><th>No</th><th>NISN</th><th>Nama Siswa</th><th>H</th><th>S</th><th>I</th><th>A</th><th>% Hadir</th></tr></thead><tbody>${document.getElementById("tbRekapBulan").innerHTML}</tbody></table>`
-      });
+    function cetakRekapPresensi() { window.cetakDokumenResmi({ sekolah: STATE.sekolah, profil: STATE.profil, judul: `REKAP PRESENSI BULANAN KELAS ${STATE.kelasAktif}`, subJudul: `Periode: ${document.getElementById("presBulan").value}`, kontenHTML: `<table><thead><tr><th>No</th><th>NISN</th><th>Nama Siswa</th><th>H</th><th>S</th><th>I</th><th>A</th><th>% Hadir</th></tr></thead><tbody>${document.getElementById("tbRekapBulan").innerHTML}</tbody></table>` }); }
+    async function simpanRekapPresensiDrive() {
+      const bln = document.getElementById("presBulan").value;
+      try {
+        await window.simpanDokumenKeDrive({ sekolah: STATE.sekolah, profil: STATE.profil, kategori: "Presensi Bulanan", judul: `Rekap_Presensi_Kelas_${STATE.kelasAktif}_${bln}`, subJudul: `Periode ${bln}`, kontenHTML: `<table><thead><tr><th>No</th><th>NISN</th><th>Nama Siswa</th><th>H</th><th>S</th><th>I</th><th>A</th><th>% Hadir</th></tr></thead><tbody>${document.getElementById("tbRekapBulan").innerHTML}</tbody></table>` });
+        alert("Rekap Presensi berhasil disimpan ke Google Drive!"); await loadArsipDriveGuru();
+      } catch (err) { alert(err.message); }
     }
 
-    // ==================== JURNAL (MAPEL, MATERI, TP, ATP) ====================
+    // ==================== JURNAL ====================
     document.getElementById("formJurnal").addEventListener("submit", async (e) => {
       e.preventDefault();
       const { error } = await window.sb.from("jurnal_mengajar").insert({
-        sekolah_id: STATE.sekolah.id, guru_id: STATE.profil.id,
-        tanggal: document.getElementById("jurTgl").value, kelas: STATE.kelasAktif,
-        jam_ke: document.getElementById("jurJam").value.trim(), kategori: document.getElementById("jurKategori").value,
-        mapel: document.getElementById("jurMapel").value, materi: document.getElementById("jurMateri").value.trim(),
-        tp: document.getElementById("jurTp").value.trim(), atp: document.getElementById("jurAtp").value.trim(),
+        sekolah_id: STATE.sekolah.id, guru_id: STATE.profil.id, tanggal: document.getElementById("jurTgl").value, kelas: STATE.kelasAktif,
+        jam_ke: document.getElementById("jurJam").value.trim(), kategori: document.getElementById("jurKategori").value, mapel: document.getElementById("jurMapel").value,
+        materi: document.getElementById("jurMateri").value.trim(), tp: document.getElementById("jurTp").value.trim(), atp: document.getElementById("jurAtp").value.trim(),
         status_tuntas: document.getElementById("jurTuntas").value, refleksi: document.getElementById("jurRefleksi").value.trim()
       });
       if (error) return alert(error.message);
       ["jurMateri","jurTp","jurAtp","jurRefleksi"].forEach(id => document.getElementById(id).value = "");
       await loadJurnal(); await loadDashboardEws();
     });
-
     async function loadJurnal() {
       let q = window.sb.from("jurnal_mengajar").select("*").eq("sekolah_id", STATE.sekolah.id).eq("kelas", STATE.kelasAktif).order("tanggal", { ascending: false });
       if (STATE.profil.peran_guru === "Guru Mapel") q = q.eq("guru_id", STATE.profil.id);
       const { data } = await q;
       document.getElementById("tbJurnal").innerHTML = (data || []).map(j => `
-        <tr>
-          <td>${window.formatTanggalID(j.tanggal)}</td><td>${j.jam_ke}</td>
-          <td><strong>${j.mapel}</strong><br><small>${j.kategori}</small></td>
-          <td>${j.materi || "-"}</td><td>${j.tp || "-"}</td><td>${j.atp || "-"}</td>
-          <td><span class="badge ${j.status_tuntas==='Tuntas'?'badge-green':'badge-yellow'}">${j.status_tuntas}</span></td>
-          <td>${j.refleksi || "-"}</td>
-          <td><button class="btn btn-danger btn-sm" onclick="hapusJurnal('${j.id}')">Hapus</button></td>
-        </tr>`).join("") || `<tr><td colspan="9" style="text-align:center;">Belum ada jurnal mengajar.</td></tr>`;
+        <tr><td>${window.formatTanggalID(j.tanggal)}</td><td>${j.jam_ke}</td><td><strong>${j.mapel}</strong></td><td>${j.materi||"-"}</td><td>${j.tp||"-"}</td><td>${j.atp||"-"}</td>
+        <td><span class="badge ${j.status_tuntas==='Tuntas'?'badge-green':'badge-yellow'}">${j.status_tuntas}</span></td><td>${j.refleksi||"-"}</td>
+        <td><button class="btn btn-danger btn-sm" onclick="hapusJurnal('${j.id}')">Hapus</button></td></tr>`).join("") || `<tr><td colspan="9" style="text-align:center;">Belum ada jurnal.</td></tr>`;
     }
     async function hapusJurnal(id) { if (!confirm("Hapus jurnal?")) return; await window.sb.from("jurnal_mengajar").delete().eq("id", id); await loadJurnal(); }
-    function cetakJurnal() {
+    function getJurnalTableCleanHTML() {
       const clone = document.getElementById("tbJurnal").cloneNode(true);
       clone.querySelectorAll("tr").forEach(tr => { if (tr.children.length === 9) tr.lastElementChild.remove(); });
-      window.cetakDokumenResmi({
-        sekolah: STATE.sekolah, profil: STATE.profil,
-        judul: `JURNAL MENGAJAR HARIAN KELAS ${STATE.kelasAktif}`,
-        subJudul: `Tahun Ajaran ${STATE.sekolah.tahun_ajaran || "-"}`,
-        kontenHTML: `<table><thead><tr><th>Tanggal</th><th>Jam</th><th>Mapel</th><th>Materi</th><th>TP</th><th>ATP</th><th>Status</th><th>Refleksi</th></tr></thead><tbody>${clone.innerHTML}</tbody></table>`
-      });
+      return `<table><thead><tr><th>Tanggal</th><th>Jam</th><th>Mapel</th><th>Materi</th><th>TP</th><th>ATP</th><th>Status</th><th>Refleksi</th></tr></thead><tbody>${clone.innerHTML}</tbody></table>`;
+    }
+    function cetakJurnal() { window.cetakDokumenResmi({ sekolah: STATE.sekolah, profil: STATE.profil, judul: `JURNAL MENGAJAR KELAS ${STATE.kelasAktif}`, subJudul: `TA ${STATE.sekolah.tahun_ajaran||"-"}`, kontenHTML: getJurnalTableCleanHTML() }); }
+    async function simpanJurnalDrive() {
+      try {
+        await window.simpanDokumenKeDrive({ sekolah: STATE.sekolah, profil: STATE.profil, kategori: "Jurnal Mengajar", judul: `Jurnal_Mengajar_Kelas_${STATE.kelasAktif}_${window.todayISO()}`, subJudul: `TA ${STATE.sekolah.tahun_ajaran||"-"}`, kontenHTML: getJurnalTableCleanHTML() });
+        alert("Jurnal Mengajar berhasil disimpan ke Google Drive!"); await loadArsipDriveGuru();
+      } catch (err) { alert(err.message); }
     }
 
     // ==================== CATATAN BK ====================
     document.getElementById("formBk").addEventListener("submit", async (e) => {
       e.preventDefault();
       const { error } = await window.sb.from("catatan_siswa").insert({
-        sekolah_id: STATE.sekolah.id, siswa_id: document.getElementById("bkSiswa").value, kelas: STATE.kelasAktif,
-        tanggal: document.getElementById("bkTgl").value, kategori: document.getElementById("bkKategori").value,
-        bidang_bk: document.getElementById("bkBidang").value, catatan: document.getElementById("bkIsi").value.trim(),
+        sekolah_id: STATE.sekolah.id, siswa_id: document.getElementById("bkSiswa").value, kelas: STATE.kelasAktif, tanggal: document.getElementById("bkTgl").value,
+        kategori: document.getElementById("bkKategori").value, bidang_bk: document.getElementById("bkBidang").value, catatan: document.getElementById("bkIsi").value.trim(),
         tampil_ke_ortu: document.getElementById("bkTampilOrtu").value === "true"
       });
       if (error) return alert(error.message);
-      document.getElementById("bkIsi").value = "";
-      await loadBk(); await loadDashboardEws();
+      document.getElementById("bkIsi").value = ""; await loadBk(); await loadDashboardEws();
     });
     async function loadBk() {
       const { data } = await window.sb.from("catatan_siswa").select("*, siswa(nama_siswa)").eq("sekolah_id", STATE.sekolah.id).eq("kelas", STATE.kelasAktif).order("tanggal", { ascending: false });
       document.getElementById("tbBk").innerHTML = (data || []).map(c => `
-        <tr><td>${window.formatTanggalID(c.tanggal)}</td><td><strong>${c.siswa?.nama_siswa || "-"}</strong></td>
+        <tr><td>${window.formatTanggalID(c.tanggal)}</td><td><strong>${c.siswa?.nama_siswa||"-"}</strong></td>
         <td><span class="badge ${c.kategori==='POSITIF'?'badge-green':(c.kategori==='NEGATIF'?'badge-red':'badge-blue')}">${c.kategori}</span></td>
         <td>${c.bidang_bk}</td><td>${c.catatan}</td><td><button class="btn btn-danger btn-sm" onclick="hapusBk('${c.id}')">Hapus</button></td></tr>`).join("") || `<tr><td colspan="6" style="text-align:center;">Belum ada catatan BK.</td></tr>`;
     }
     async function hapusBk(id) { if (!confirm("Hapus catatan?")) return; await window.sb.from("catatan_siswa").delete().eq("id", id); await loadBk(); }
-    function cetakBk() {
+    function getBkCleanHTML() {
       const clone = document.getElementById("tbBk").cloneNode(true);
       clone.querySelectorAll("tr").forEach(tr => { if (tr.children.length === 6) tr.lastElementChild.remove(); });
-      window.cetakDokumenResmi({ sekolah: STATE.sekolah, profil: STATE.profil, judul: `LAPORAN CATATAN SISWA & BK KELAS ${STATE.kelasAktif}`, subJudul: `Tahun Ajaran ${STATE.sekolah.tahun_ajaran || "-"}`, kontenHTML: `<table><thead><tr><th>Tanggal</th><th>Nama Siswa</th><th>Kategori</th><th>Bidang</th><th>Catatan</th></tr></thead><tbody>${clone.innerHTML}</tbody></table>` });
+      return `<table><thead><tr><th>Tanggal</th><th>Siswa</th><th>Kategori</th><th>Bidang</th><th>Catatan</th></tr></thead><tbody>${clone.innerHTML}</tbody></table>`;
+    }
+    function cetakBk() { window.cetakDokumenResmi({ sekolah: STATE.sekolah, profil: STATE.profil, judul: `LAPORAN BK KELAS ${STATE.kelasAktif}`, subJudul: `TA ${STATE.sekolah.tahun_ajaran||"-"}`, kontenHTML: getBkCleanHTML() }); }
+    async function simpanBkDrive() {
+      try {
+        await window.simpanDokumenKeDrive({ sekolah: STATE.sekolah, profil: STATE.profil, kategori: "Catatan Siswa & BK", judul: `Laporan_BK_Kelas_${STATE.kelasAktif}_${window.todayISO()}`, subJudul: `TA ${STATE.sekolah.tahun_ajaran||"-"}`, kontenHTML: getBkCleanHTML() });
+        alert("Laporan BK berhasil disimpan ke Google Drive!"); await loadArsipDriveGuru();
+      } catch (err) { alert(err.message); }
     }
 
     // ==================== NILAI RAPORT ====================
@@ -775,7 +809,6 @@
           <td>${inp('uh_6')}</td><td>${inp('uh_7')}</td><td>${inp('uh_8')}</td><td>${inp('uh_9')}</td><td>${inp('uh_10')}</td><td>${inp('uts_2')}</td><td>${inp('uas_2')}</td><td><strong class="badge badge-yellow">${g.nilai_raport_2 ?? '-'}</strong></td></tr>`;
       }).join("");
     }
-
     async function simpanNilaiBulk() {
       const bUh = Number(document.getElementById("cfgUh").value), bUts = Number(document.getElementById("cfgUts").value), bUas = Number(document.getElementById("cfgUas").value), kkm = Number(document.getElementById("cfgKkm").value) || 75;
       if (Math.abs((bUh + bUts + bUas) - 100) > 0.01) return alert("Bobot UH + UTS + UAS harus tepat 100%!");
@@ -794,48 +827,174 @@
       await window.sb.from("konfigurasi_nilai").upsert({ sekolah_id: STATE.sekolah.id, kelas: STATE.kelasAktif, mapel, kkm, bobot_uh: bUh, bobot_uts: bUts, bobot_uas: bUas }, { onConflict: "sekolah_id,kelas,mapel" });
       const { error } = await window.sb.from("nilai_rapor").upsert(rows, { onConflict: "siswa_id,kelas,mapel" });
       if (error) return alert(error.message);
-      alert("Nilai Raport berhasil dihitung & disimpan!");
-      await loadNilai(); await loadDashboardEws();
+      alert("Nilai Raport disimpan!"); await loadNilai(); await loadDashboardEws();
     }
-
-    function cetakLegerNilai() {
-      const mapel = document.getElementById("nilaiMapel").value;
+    function getLegerHTML() {
       const rows = [...document.querySelectorAll("#tbNilai tr[data-sid]")].map((tr, i) => `<tr><td>${i+1}</td><td>${tr.children[0].textContent}</td><td>${tr.children[8].textContent}</td><td>${tr.children[16].textContent}</td></tr>`).join("");
-      window.cetakDokumenResmi({ sekolah: STATE.sekolah, profil: STATE.profil, judul: `LEGER NILAI RAPORT — ${mapel.toUpperCase()}`, subJudul: `Kelas ${STATE.kelasAktif} | KKM: ${document.getElementById("cfgKkm").value}`, kontenHTML: `<table><thead><tr><th>No</th><th>Nama Siswa</th><th>Raport Smt 1</th><th>Raport Smt 2</th></tr></thead><tbody>${rows}</tbody></table>` });
+      return `<table><thead><tr><th>No</th><th>Nama Siswa</th><th>Raport Smt 1</th><th>Raport Smt 2</th></tr></thead><tbody>${rows}</tbody></table>`;
+    }
+    function cetakLegerNilai() { window.cetakDokumenResmi({ sekolah: STATE.sekolah, profil: STATE.profil, judul: `LEGER NILAI — ${document.getElementById("nilaiMapel").value.toUpperCase()}`, subJudul: `Kelas ${STATE.kelasAktif}`, kontenHTML: getLegerHTML() }); }
+    async function simpanNilaiDrive() {
+      const m = document.getElementById("nilaiMapel").value;
+      try {
+        await window.simpanDokumenKeDrive({ sekolah: STATE.sekolah, profil: STATE.profil, kategori: "Nilai Raport", judul: `Leger_Nilai_${m}_Kelas_${STATE.kelasAktif}`, subJudul: `Kelas ${STATE.kelasAktif}`, kontenHTML: getLegerHTML() });
+        alert("Leger Nilai berhasil disimpan ke Google Drive!"); await loadArsipDriveGuru();
+      } catch (err) { alert(err.message); }
     }
 
-    // ==================== GENERATOR PERANGKAT AJAR AI (MAPEL, MATERI, TP, ATP) ====================
+    // ==================== MENU ADMINISTRASI GURU DINAMIS + RPM CUSTOM ====================
+    function renderDynamicAdminFields() {
+      const jenis = document.getElementById("aiJenis").value;
+      const box = document.getElementById("dynamicAdminFields");
+      if (jenis === "RPM / Modul Ajar") {
+        box.innerHTML = `
+          <div class="grid-3">
+            <div class="form-group"><label>Jumlah Pertemuan &amp; Alokasi JP</label><input id="dynAlokasi" class="input" value="2 Pertemuan (4 x 35 Menit)" /></div>
+            <div class="form-group"><label>Model Pembelajaran</label>
+              <select id="dynModel" class="input"><option value="Default (Sesuai Materi)">Default (Otomatis Sesuai Materi)</option><option>Problem Based Learning (PBL)</option><option>Project Based Learning (PjBL)</option><option>Discovery Learning</option><option>Inquiry Learning</option></select>
+            </div>
+            <div class="form-group"><label>Profil Lulusan / Fokus</label><input id="dynFokus" class="input" value="Bernalar Kritis, Kreatif, Kolaborasi" /></div>
+          </div>
+          <div class="form-group" style="margin-bottom:0;">
+            <label>Permintaan Custom Guru untuk RPM (Opsional — kosongkan untuk format Default RPM):</label>
+            <textarea id="dynCustomRpm" class="input" rows="2" placeholder="Contoh: Sertakan permainan kartu bergambar, ice breaking daerah, dan diferensiasi untuk 3 tingkat kesiapan belajar. Kosongkan jika ingin format standar default."></textarea>
+          </div>`;
+      } else if (jenis === "Prota") {
+        box.innerHTML = `
+          <div class="grid-3">
+            <div class="form-group"><label>Tahun Ajaran</label><input id="dynTa" class="input" value="${STATE.sekolah?.tahun_ajaran || '2026/2027'}" /></div>
+            <div class="form-group"><label>Total Minggu Efektif / Tahun</label><input id="dynMinggu" type="number" class="input" value="36" /></div>
+            <div class="form-group"><label>Total JP / Minggu</label><input id="dynJp" type="number" class="input" value="4" /></div>
+          </div>`;
+      } else if (jenis === "Promes") {
+        box.innerHTML = `
+          <div class="grid-3">
+            <div class="form-group"><label>Semester</label><select id="dynSmt" class="input"><option>Ganjil (Juli - Desember)</option><option>Genap (Januari - Juni)</option></select></div>
+            <div class="form-group"><label>Minggu Efektif Semester</label><input id="dynMinggu" type="number" class="input" value="18" /></div>
+            <div class="form-group"><label>JP per Minggu</label><input id="dynJp" type="number" class="input" value="4" /></div>
+          </div>`;
+      } else if (jenis === "LKPD") {
+        box.innerHTML = `
+          <div class="grid-3">
+            <div class="form-group"><label>Tipe Aktivitas</label><select id="dynTipe" class="input"><option>Kelompok (Kolaboratif)</option><option>Individu (Mandiri)</option><option>Eksperimen / Praktik</option></select></div>
+            <div class="form-group"><label>Jumlah Aktivitas / Tugas</label><input id="dynJml" type="number" class="input" value="5" /></div>
+            <div class="form-group"><label>Catatan Diferensiasi</label><input id="dynDif" class="input" placeholder="Opsional" /></div>
+          </div>`;
+      } else {
+        box.innerHTML = `
+          <div class="grid-3">
+            <div class="form-group"><label>Jenis Asesmen</label><select id="dynAsesmen" class="input"><option>Sumatif Lingkup Materi</option><option>Sumatif Tengah Semester (STS)</option><option>Sumatif Akhir Semester (SAS)</option><option>Formatif</option></select></div>
+            <div class="form-group"><label>Jumlah Pilihan Ganda</label><input id="dynPg" type="number" class="input" value="10" /></div>
+            <div class="form-group"><label>Jumlah Isian / Uraian</label><input id="dynUraian" type="number" class="input" value="5" /></div>
+          </div>`;
+      }
+    }
+
     async function generatePerangkatAi() {
       const apiKey = getActiveApiKey();
       if (!apiKey) return alert("Tempelkan Gemini API Key di menu Pengaturan terlebih dahulu.");
-      const jenis = document.getElementById("aiJenis").value, mapel = document.getElementById("aiMapel").value, alokasi = document.getElementById("aiAlokasi").value.trim();
+      const jenis = document.getElementById("aiJenis").value, mapel = document.getElementById("aiMapel").value;
       const materi = document.getElementById("aiMateri").value.trim(), tp = document.getElementById("aiTp").value.trim(), atp = document.getElementById("aiAtp").value.trim();
       if (!materi || !tp) return alert("Isi minimal Materi dan Tujuan Pembelajaran (TP).");
 
+      let detailKhusus = "";
+      if (jenis === "RPM / Modul Ajar") {
+        const custom = document.getElementById("dynCustomRpm")?.value.trim() || "";
+        detailKhusus = `Alokasi: ${document.getElementById("dynAlokasi")?.value}\nModel: ${document.getElementById("dynModel")?.value}\nFokus Profil: ${document.getElementById("dynFokus")?.value}\n` +
+          (custom ? `PERMINTAAN CUSTOM WAJIB DIIKUTI: ${custom}` : `Gunakan struktur DEFAULT RPM Kurikulum Merdeka (Identitas, Kesiapan Belajar, Tujuan Pembelajaran, Pemahaman Bermakna, Langkah Kegiatan Berkesadaran/Bermakna/Menggembirakan, Diferensiasi, Asesmen & Refleksi).`);
+      } else if (jenis === "Prota") {
+        detailKhusus = `Susun tabel Program Tahunan (Semester 1 & 2) untuk TA ${document.getElementById("dynTa")?.value}, Minggu Efektif: ${document.getElementById("dynMinggu")?.value}, JP/minggu: ${document.getElementById("dynJp")?.value}.`;
+      } else if (jenis === "Promes") {
+        detailKhusus = `Susun Program Semester ${document.getElementById("dynSmt")?.value}, Minggu Efektif: ${document.getElementById("dynMinggu")?.value}, JP/minggu: ${document.getElementById("dynJp")?.value}, lengkap dengan distribusi bulan & minggu.`;
+      } else if (jenis === "LKPD") {
+        detailKhusus = `Susun LKPD siap cetak tipe ${document.getElementById("dynTipe")?.value} dengan ${document.getElementById("dynJml")?.value} aktivitas/tugas. Catatan: ${document.getElementById("dynDif")?.value || "Standar"}.`;
+      } else {
+        detailKhusus = `Susun Kisi-Kisi, Soal (${document.getElementById("dynPg")?.value} PG dan ${document.getElementById("dynUraian")?.value} Uraian), serta Kunci Jawaban & Pedoman Penskoran untuk ${document.getElementById("dynAsesmen")?.value}.`;
+      }
+
       const btn = document.getElementById("btnGenerateAi");
-      btn.disabled = true; btn.textContent = "Sedang menyusun dokumen...";
+      btn.disabled = true; btn.textContent = "Menyusun dokumen...";
       try {
-        const sys = "Anda adalah konsultan Kurikulum Merdeka SD berpengalaman. Susun dokumen administrasi guru resmi, rinci, siap cetak F4, tanpa simbol markdown berlebihan.";
-        const prompt = `Buatkan ${jenis} lengkap:\nSekolah: ${STATE.sekolah.nama_sekolah}\nKelas/Fase: ${STATE.kelasAktif} / Fase ${window.getFaseByKelas(STATE.kelasAktif)}\nMata Pelajaran: ${mapel}\nMateri: ${materi}\nTujuan Pembelajaran (TP): ${tp}\nAlur Tujuan Pembelajaran (ATP): ${atp}\nAlokasi Waktu: ${alokasi}\nSertakan: Identitas, Pemahaman Bermakna, Langkah Kegiatan Berdiferensiasi (Pendahuluan, Inti, Penutup), LKPD, dan Rubrik Asesmen.`;
+        const sys = "Anda adalah konsultan Kurikulum Merdeka SD berpengalaman. Susun dokumen administrasi guru resmi, lengkap, rapi siap cetak F4, tanpa simbol markdown berlebihan.";
+        const prompt = `Buatkan dokumen ${jenis}:\nSekolah: ${STATE.sekolah.nama_sekolah}\nKelas/Fase: ${STATE.kelasAktif} / Fase ${window.getFaseByKelas(STATE.kelasAktif)}\nMata Pelajaran: ${mapel}\nMateri: ${materi}\nTujuan Pembelajaran (TP): ${tp}\nAlur Tujuan Pembelajaran (ATP): ${atp}\n\n${detailKhusus}`;
         const hasil = await window.callGeminiClient(apiKey, sys, prompt);
         document.getElementById("aiOutput").value = hasil;
         document.getElementById("btnCetakAi").disabled = false;
+        document.getElementById("btnDriveAi").disabled = false;
         await window.sb.from("perangkat_ajar").insert({ sekolah_id: STATE.sekolah.id, guru_id: STATE.profil.id, jenis_dokumen: jenis, kelas: STATE.kelasAktif, mapel, materi, tp, atp, konten_teks: hasil });
-        await loadArsipAi();
       } catch (err) { alert(err.message); }
-      finally { btn.disabled = false; btn.textContent = "Generate Perangkat Ajar (AI)"; }
+      finally { btn.disabled = false; btn.textContent = "Generate Dokumen (AI)"; }
     }
 
-    async function loadArsipAi() {
-      const { data } = await window.sb.from("perangkat_ajar").select("*").eq("sekolah_id", STATE.sekolah.id).eq("kelas", STATE.kelasAktif).order("created_at", { ascending: false });
-      document.getElementById("tbArsipAi").innerHTML = (data || []).map(a => `
-        <tr><td>${window.formatTanggalID(a.created_at)}</td><td>${a.jenis_dokumen}</td><td>${a.mapel}</td><td>${a.materi || "-"}</td>
-        <td><button class="btn btn-outline btn-sm" onclick='muatArsipAi(${JSON.stringify(a.konten_teks).replace(/'/g,"&#39;")})'>Buka &amp; Cetak</button></td></tr>`).join("") || `<tr><td colspan="5" style="text-align:center;">Belum ada arsip perangkat ajar.</td></tr>`;
-    }
-    function muatArsipAi(teks) { document.getElementById("aiOutput").value = teks; document.getElementById("btnCetakAi").disabled = false; }
     function cetakPerangkatAi() {
       const teks = document.getElementById("aiOutput").value; if (!teks) return;
-      window.cetakDokumenResmi({ sekolah: STATE.sekolah, profil: STATE.profil, judul: document.getElementById("aiJenis").value.toUpperCase(), subJudul: `Mapel: ${document.getElementById("aiMapel").value} | Materi: ${document.getElementById("aiMateri").value} | Kelas ${STATE.kelasAktif}`, kontenHTML: `<div style="white-space:pre-wrap;font-size:11pt;line-height:1.55;">${teks.replace(/</g,"&lt;")}</div>` });
+      window.cetakDokumenResmi({
+        sekolah: STATE.sekolah, profil: STATE.profil,
+        judul: document.getElementById("aiJenis").value.toUpperCase(),
+        subJudul: `Mapel: ${document.getElementById("aiMapel").value} | Materi: ${document.getElementById("aiMateri").value} | Kelas ${STATE.kelasAktif}`,
+        kontenHTML: `<div style="white-space:pre-wrap;font-size:11pt;line-height:1.55;">${teks.replace(/</g,"&lt;")}</div>`
+      });
+    }
+
+    async function simpanAiKeDrive() {
+      const teks = document.getElementById("aiOutput").value; if (!teks) return;
+      const jenis = document.getElementById("aiJenis").value, mapel = document.getElementById("aiMapel").value, materi = document.getElementById("aiMateri").value.trim() || "Dokumen";
+      const btn = document.getElementById("btnDriveAi");
+      btn.disabled = true; btn.textContent = "Menyimpan ke Drive...";
+      try {
+        await window.simpanDokumenKeDrive({
+          sekolah: STATE.sekolah, profil: STATE.profil,
+          kategori: jenis,
+          judul: `${jenis}_${mapel}_${materi.slice(0,30)}_Kls_${STATE.kelasAktif}`,
+          subJudul: `Mapel: ${mapel} | Materi: ${materi} | Kelas ${STATE.kelasAktif}`,
+          kontenHTML: `<div style="white-space:pre-wrap;font-size:11pt;line-height:1.55;">${teks.replace(/</g,"&lt;")}</div>`
+        });
+        alert("Dokumen berhasil disimpan fisik (PDF) ke folder Google Drive!");
+        await loadArsipDriveGuru();
+      } catch (err) { alert(err.message); }
+      finally { btn.disabled = false; btn.textContent = "Simpan Fisik ke Google Drive"; }
+    }
+
+    // ==================== ARSIP ADMINISTRASI GURU (TERKELOMPOK DI DRIVE) ====================
+    async function loadArsipDriveGuru() {
+      const { data } = await window.sb.from("arsip_drive_guru").select("*").eq("guru_id", STATE.profil.id).order("created_at", { ascending: false });
+      const list = data || [];
+      const box = document.getElementById("driveGroupedContainer");
+      if (!list.length) {
+        box.innerHTML = `<div class="alert-box">Belum ada dokumen administrasi yang tersimpan di Google Drive. Gunakan tombol <strong>Simpan ke Drive</strong> pada menu Administrasi Guru, Jurnal, Presensi, Nilai, atau BK.</div>`;
+        return;
+      }
+      const groups = {};
+      list.forEach(item => {
+        const kat = item.kategori || "Lainnya";
+        if (!groups[kat]) groups[kat] = [];
+        groups[kat].push(item);
+      });
+      box.innerHTML = Object.keys(groups).sort().map(kat => `
+        <div class="drive-group">
+          <div class="drive-group-title"><span>${kat}</span><span>${groups[kat].length} Dokumen</span></div>
+          ${groups[kat].map(d => `
+            <div class="drive-item">
+              <div>
+                <a class="drive-link" href="${d.drive_file_url}" target="_blank" rel="noopener">${d.judul}</a>
+                <div style="font-size:11.5px;color:#64748b;">Tersimpan: ${window.formatTanggalID(d.created_at)}</div>
+              </div>
+              <div class="flex" style="gap:6px;">
+                <a class="btn btn-outline btn-sm" href="${d.drive_file_url}" target="_blank" rel="noopener">Buka</a>
+                <button class="btn btn-danger btn-sm" onclick="hapusDriveItem('${d.id}','${d.drive_file_id}','${d.judul.replace(/'/g,"")}')">Hapus</button>
+              </div>
+            </div>
+          `).join("")}
+        </div>
+      `).join("");
+    }
+
+    async function hapusDriveItem(id, fileId, judul) {
+      if (!confirm(`Hapus dokumen "${judul}" dari arsip dan Google Drive?`)) return;
+      try {
+        await window.hapusDokumenDariDrive(id, fileId);
+        await loadArsipDriveGuru();
+      } catch (err) { alert("Gagal menghapus: " + err.message); }
     }
 
     // ==================== PENGATURAN ====================
