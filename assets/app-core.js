@@ -110,7 +110,7 @@
   // Bangun HTML Dokumen Resmi (dipakai untuk Cetak F4 maupun Simpan PDF ke Google Drive)
   window.buildDokumenResmiHTML = function ({ sekolah, profil, judul, subJudul, kontenHTML, jabatanKanan }) {
     const logoHtml = sekolah && sekolah.logo_url
-      ? `<img src="${sekolah.logo_url}" alt="Logo Sekolah" style="width:68px;height:68px;object-fit:cover;border-radius:50%;" />`
+      ? `<img src="${sekolah.logo_url}" alt="Logo Sekolah" style="width:68px;height:68px;object-fit:contain;" />`
       : `<div style="width:64px;height:64px;border:1px solid #000;display:flex;align-items:center;justify-content:center;font-size:10px;">LOGO</div>`;
     const namaSekolah = (sekolah && sekolah.nama_sekolah) || "SD NEGERI";
     const kec = (sekolah && sekolah.kecamatan) || "";
@@ -251,37 +251,52 @@
     return { session, profil, sekolah: profil.sekolah || null };
   };
 
-  // Proses Upload Logo hingga 5 MB -> Otomatis Crop & Kompres Bulat Ringan (Canvas 300x300)
+  // Proses Upload Logo hingga 5 MB:
+  // - Jika PNG: tidak dibulatkan (dipertahankan transparan & proporsional)
+  // - Jika JPG/JPEG/lainnya: otomatis dipotong bulat (lingkaran) agar rapi menyesuaikan background putih
   window.processLogoFileToCircle = function (file, maxMb = 5) {
     return new Promise((resolve, reject) => {
       if (!file) return reject(new Error("File tidak dipilih."));
       if (file.size > maxMb * 1024 * 1024) {
         return reject(new Error(`Ukuran file melebihi batas maksimal ${maxMb} MB.`));
       }
+      const isPng = file.type === "image/png" || /\.png$/i.test(file.name || "");
       const reader = new FileReader();
       reader.onload = (ev) => {
         const img = new Image();
         img.onload = () => {
-          const size = 280;
+          const maxSize = 280;
           const canvas = document.createElement("canvas");
-          canvas.width = size;
-          canvas.height = size;
           const ctx = canvas.getContext("2d");
 
-          // Clip berbentuk lingkaran sempurna
-          ctx.beginPath();
-          ctx.arc(size / 2, size / 2, size / 2, 0, Math.PI * 2);
-          ctx.closePath();
-          ctx.clip();
+          if (isPng) {
+            // PNG: tanpa bulatan, pertahankan rasio asli & transparansi
+            let w = img.width, h = img.height;
+            if (w > maxSize || h > maxSize) {
+              const ratio = Math.min(maxSize / w, maxSize / h);
+              w = Math.round(w * ratio);
+              h = Math.round(h * ratio);
+            }
+            canvas.width = w;
+            canvas.height = h;
+            ctx.clearRect(0, 0, w, h);
+            ctx.drawImage(img, 0, 0, w, h);
+            resolve(canvas.toDataURL("image/png"));
+          } else {
+            // JPG/JPEG: potong bulat sempurna (lingkaran)
+            canvas.width = maxSize;
+            canvas.height = maxSize;
+            ctx.beginPath();
+            ctx.arc(maxSize / 2, maxSize / 2, maxSize / 2, 0, Math.PI * 2);
+            ctx.closePath();
+            ctx.clip();
 
-          // Center-crop agar proporsional tanpa gepeng
-          const minDim = Math.min(img.width, img.height);
-          const sx = (img.width - minDim) / 2;
-          const sy = (img.height - minDim) / 2;
-          ctx.drawImage(img, sx, sy, minDim, minDim, 0, 0, size, size);
-
-          // Output PNG transparan agar tepi bulat bersih
-          resolve(canvas.toDataURL("image/png"));
+            const minDim = Math.min(img.width, img.height);
+            const sx = (img.width - minDim) / 2;
+            const sy = (img.height - minDim) / 2;
+            ctx.drawImage(img, sx, sy, minDim, minDim, 0, 0, maxSize, maxSize);
+            resolve(canvas.toDataURL("image/png"));
+          }
         };
         img.onerror = () => reject(new Error("Gagal membaca file gambar."));
         img.src = ev.target.result;
