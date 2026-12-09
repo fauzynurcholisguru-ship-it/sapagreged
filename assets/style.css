@@ -150,8 +150,8 @@ body {
 }
 .brand-wrap { display: flex; align-items: center; gap: 10px; min-width: 0; }
 .brand-logo {
-  width: 38px; height: 38px; border-radius: 9px; background: var(--white);
-  object-fit: contain; padding: 3px; border: 2px solid var(--yellow-400); flex-shrink: 0;
+  width: 38px; height: 38px; border-radius: 50%; background: var(--white);
+  object-fit: cover; padding: 0; overflow: hidden; border: 2px solid var(--yellow-400); flex-shrink: 0;
 }
 .app-layout { display: flex; min-height: calc(100vh - 66px); position: relative; }
 .sidebar {
@@ -198,13 +198,13 @@ tr:hover td { background: var(--blue-50); }
   flex-wrap: wrap; gap: 10px; padding: 6px 4px;
 }
 .school-logo-item {
-  width: 52px; height: 52px; border-radius: 12px; background: rgba(255,255,255,0.96);
-  padding: 4px; display: flex; align-items: center; justify-content: center;
+  width: 56px; height: 56px; border-radius: 50%; background: rgba(255,255,255,0.96);
+  padding: 0; overflow: hidden; display: flex; align-items: center; justify-content: center;
   border: 2px solid var(--yellow-400); box-shadow: 0 4px 12px rgba(15,23,42,.22);
   transition: transform .18s ease;
 }
 .school-logo-item:hover { transform: translateY(-2px) scale(1.06); }
-.school-logo-item img { max-width: 100%; max-height: 100%; object-fit: contain; }
+.school-logo-item img { width: 100%; height: 100%; object-fit: cover; border-radius: 50%; }
 
 .login-shell {
   width: 100%; max-width: 940px; background: var(--white); border-radius: 20px;
@@ -248,7 +248,7 @@ tr:hover td { background: var(--blue-50); }
   .no-print, .topbar, .sidebar, .sidebar-overlay, .main-content, .modal-backdrop { display: none !important; }
   #print-area { display: block !important; font-family: 'Times New Roman', serif; color: #000; }
   .kop-surat { display: flex; align-items: center; gap: 16px; border-bottom: 3px double #000; padding-bottom: 10px; margin-bottom: 14px; text-align: center; }
-  .kop-surat img { width: 68px; height: 68px; object-fit: contain; }
+  .kop-surat img { width: 68px; height: 68px; object-fit: cover; border-radius: 50%; }
   .kop-text { flex: 1; }
   .kop-text h2 { font-size: 16pt; text-transform: uppercase; margin-bottom: 2px; }
   .kop-text p { font-size: 10.5pt; margin: 0; }
@@ -281,4 +281,19 @@ tr:hover td { background: var(--blue-50); }
   .card { padding: 14px; border-radius: 12px; }
   .topbar { padding: 10px 12px; }
   .stat-val { font-size: 21px; }
+}
+
+/* Circular Logo Preview */
+.logo-circle { width: 54px; height: 54px; border-radius: 50%; object-fit: cover; border: 2px solid var(--yellow-400); background: #fff; }
+
+/* Compact Monthly Attendance Matrix (1-31) */
+.rekap-matrix th, .rekap-matrix td { padding: 4px 3px !important; text-align: center; font-size: 11px !important; }
+.rekap-matrix td.col-nama { text-align: left; white-space: nowrap; padding: 4px 7px !important; }
+.rekap-matrix th.col-tgl, .rekap-matrix td.col-tgl { width: 22px; min-width: 22px; }
+
+/* Landscape Print Mode */
+@media print {
+  body.print-landscape @page { size: 330mm 215mm; margin: 10mm; }
+  body.print-landscape #print-area table { font-size: 8.5pt; }
+  body.print-landscape #print-area th, body.print-landscape #print-area td { padding: 3px 2px; }
 }

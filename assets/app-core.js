@@ -110,7 +110,7 @@
   // Bangun HTML Dokumen Resmi (dipakai untuk Cetak F4 maupun Simpan PDF ke Google Drive)
   window.buildDokumenResmiHTML = function ({ sekolah, profil, judul, subJudul, kontenHTML, jabatanKanan }) {
     const logoHtml = sekolah && sekolah.logo_url
-      ? `<img src="${sekolah.logo_url}" alt="Logo Sekolah" style="width:68px;height:68px;object-fit:contain;" />`
+      ? `<img src="${sekolah.logo_url}" alt="Logo Sekolah" style="width:68px;height:68px;object-fit:cover;border-radius:50%;" />`
       : `<div style="width:64px;height:64px;border:1px solid #000;display:flex;align-items:center;justify-content:center;font-size:10px;">LOGO</div>`;
     const namaSekolah = (sekolah && sekolah.nama_sekolah) || "SD NEGERI";
     const kec = (sekolah && sekolah.kecamatan) || "";
@@ -168,6 +168,7 @@
     if (sys && sys.drive_bridge_url && sys.drive_root_folder_id) {
       const res = await fetch(sys.drive_bridge_url, {
         method: "POST",
+        redirect: "follow",
         headers: { "Content-Type": "text/plain;charset=utf-8" }, // Hindari preflight CORS Apps Script
         body: JSON.stringify({
           action: "save",
@@ -249,4 +250,85 @@
     }
     return { session, profil, sekolah: profil.sekolah || null };
   };
+
+  // Proses Upload Logo hingga 5 MB -> Otomatis Crop & Kompres Bulat Ringan (Canvas 300x300)
+  window.processLogoFileToCircle = function (file, maxMb = 5) {
+    return new Promise((resolve, reject) => {
+      if (!file) return reject(new Error("File tidak dipilih."));
+      if (file.size > maxMb * 1024 * 1024) {
+        return reject(new Error(`Ukuran file melebihi batas maksimal ${maxMb} MB.`));
+      }
+      const reader = new FileReader();
+      reader.onload = (ev) => {
+        const img = new Image();
+        img.onload = () => {
+          const size = 280;
+          const canvas = document.createElement("canvas");
+          canvas.width = size;
+          canvas.height = size;
+          const ctx = canvas.getContext("2d");
+
+          // Clip berbentuk lingkaran sempurna
+          ctx.beginPath();
+          ctx.arc(size / 2, size / 2, size / 2, 0, Math.PI * 2);
+          ctx.closePath();
+          ctx.clip();
+
+          // Center-crop agar proporsional tanpa gepeng
+          const minDim = Math.min(img.width, img.height);
+          const sx = (img.width - minDim) / 2;
+          const sy = (img.height - minDim) / 2;
+          ctx.drawImage(img, sx, sy, minDim, minDim, 0, 0, size, size);
+
+          // Output PNG transparan agar tepi bulat bersih
+          resolve(canvas.toDataURL("image/png"));
+        };
+        img.onerror = () => reject(new Error("Gagal membaca file gambar."));
+        img.src = ev.target.result;
+      };
+      reader.onerror = () => reject(new Error("Gagal memuat file."));
+      reader.readAsDataURL(file);
+    });
+  };
+
+  // Download Dokumen Versi Microsoft Word (.doc)
+  window.downloadAsDoc = function (filename, htmlContent) {
+    const cleanName = String(filename || "Dokumen_SAPA_GREGED").replace(/[\\/:*?"<>|]/g, "_") + ".doc";
+    const wordHtml = `
+      <html xmlns:o='urn:schemas-microsoft-com:office:office' xmlns:w='urn:schemas-microsoft-com:office:word' xmlns='http://www.w3.org/TR/REC-html40'>
+      <head><meta charset='utf-8'><title>${cleanName}</title>
+      <style>
+        body { font-family: 'Times New Roman', serif; font-size: 11pt; color: #000; }
+        table { width: 100%; border-collapse: collapse; margin-top: 8px; }
+        th, td { border: 1px solid #000; padding: 4px 6px; }
+        .kop-surat { text-align: center; border-bottom: 3px double #000; padding-bottom: 8px; margin-bottom: 12px; }
+        .print-title { text-align: center; font-weight: bold; font-size: 13pt; margin: 10px 0 14px; text-transform: uppercase; }
+      </style></head><body>${htmlContent}</body></html>`;
+    const blob = new Blob(['\ufeff', wordHtml], { type: 'application/msword' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = cleanName;
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    URL.revokeObjectURL(url);
+  };
+
+  // Override cetakDokumenResmi agar mendukung mode Landscape (untuk Rekap Presensi Bulanan 1-31)
+  const origCetak = window.cetakDokumenResmi;
+  window.cetakDokumenResmi = function (opts) {
+    document.body.classList.toggle("print-landscape", !!opts.landscape);
+    let styleTag = document.getElementById("dynamic-print-page-style");
+    if (!styleTag) {
+      styleTag = document.createElement("style");
+      styleTag.id = "dynamic-print-page-style";
+      document.head.appendChild(styleTag);
+    }
+    styleTag.textContent = opts.landscape
+      ? "@media print { @page { size: 330mm 215mm landscape; margin: 10mm; } }"
+      : "@media print { @page { size: 215mm 330mm portrait; margin: 12mm; } }";
+    origCetak(opts);
+  };
+
 })();
