@@ -204,7 +204,7 @@
           </p>
           <form id="formAddLogo" class="grid-3" style="margin-bottom:16px;">
             <div class="form-group"><label>Nama Sekolah (Tooltip)</label><input id="lgNama" class="input" placeholder="SDN 2 Greged" required /></div>
-            <div class="form-group"><label>Upload Gambar (&lt; 60KB) atau Tempel URL</label>
+            <div class="form-group"><label>Upload Gambar (Maks 5 MB — Otomatis Bulat)</label>
               <input id="lgFile" type="file" accept="image/*" onchange="konversiLogoStrip(this)" style="margin-bottom:6px;" />
               <input id="lgUrl" class="input" placeholder="https://... atau otomatis terisi" required />
             </div>
@@ -344,17 +344,18 @@
       alert("Pengaturan Footer & Google Drive Bridge berhasil disimpan!");
     });
 
-    function konversiLogoStrip(input) {
+    async function konversiLogoStrip(input) {
       const file = input.files[0]; if (!file) return;
-      if (file.size > 65000) return alert("Ukuran gambar terlalu besar (>65KB). Perkecil logo agar halaman login tetap cepat dibuka di HP.");
-      const r = new FileReader(); r.onload = () => { document.getElementById("lgUrl").value = r.result; }; r.readAsDataURL(file);
+      try {
+        document.getElementById("lgUrl").value = await window.processLogoFileToCircle(file, 5);
+      } catch (err) { alert(err.message); input.value = ""; }
     }
 
     function renderLogoListPreview() {
       document.getElementById("badgeCountLogo").textContent = `${SA.logoList.length} / 20 Logo`;
       document.getElementById("previewLogoList").innerHTML = SA.logoList.map((l, idx) => `
         <div style="border:1.5px solid #dbeafe;border-radius:12px;padding:10px;width:130px;text-align:center;background:#fff;">
-          <img src="${l.url}" alt="${l.nama}" style="width:48px;height:48px;object-fit:contain;margin-bottom:6px;" />
+          <img src="${l.url}" alt="${l.nama}" class="logo-circle" style="margin-bottom:6px;" />
           <div style="font-size:12px;font-weight:700;color:#1e3a8a;margin-bottom:6px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${l.nama}</div>
           <button class="btn btn-danger btn-sm" style="width:100%;" onclick="hapusLogoStrip(${idx})">Hapus</button>
         </div>`).join("") || `<p style="font-size:13px;color:#64748b;">Belum ada logo. Landing page tampil biru bersih.</p>`;

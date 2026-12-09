@@ -55,12 +55,12 @@
         <div id="paneOrtu">
           <h2 style="font-size:19px;color:#1e3a8a;margin-bottom:4px;">Login Orang Tua / Wali Murid</h2>
           <p style="font-size:13px;color:#64748b;margin-bottom:16px;">
-            Masukkan <strong>NISN</strong> dan <strong>PIN Akses</strong> siswa untuk melihat kehadiran, nilai, dan pengumuman sekolah.
+            Masukkan <strong>NIPD</strong> dan <strong>PIN Akses</strong> siswa untuk melihat kehadiran, nilai, dan pengumuman sekolah.
           </p>
           <form id="formOrtu">
             <div class="form-group">
-              <label for="ortuNisn">NISN Siswa</label>
-              <input id="ortuNisn" class="input" type="text" placeholder="Contoh: 0031234501" required />
+              <label for="ortuNisn">NIPD Siswa</label>
+              <input id="ortuNisn" class="input" type="text" placeholder="Contoh: 2026301" required />
             </div>
             <div class="form-group">
               <label for="ortuPin">PIN Akses</label>
@@ -245,10 +245,10 @@
       errBox.classList.add("hidden"); btn.disabled = true; btn.textContent = "Memeriksa...";
       try {
         const nisn = document.getElementById("ortuNisn").value.trim(), pin = document.getElementById("ortuPin").value.trim();
-        const { data, error } = await window.sb.rpc("cek_data_anak", { p_nisn: nisn, p_pin: pin });
+        const { data, error } = await window.sb.rpc("cek_data_anak", { p_nipd: nisn, p_pin: pin });
         if (error) throw error;
-        if (!data || !data.sukses) throw new Error(data?.pesan || "NISN atau PIN tidak sesuai.");
-        sessionStorage.setItem("ortu_session", JSON.stringify({ nisn, pin, data }));
+        if (!data || !data.sukses) throw new Error(data?.pesan || "NIPD atau PIN tidak sesuai.");
+        sessionStorage.setItem("ortu_session", JSON.stringify({ nipd: nisn, pin, data }));
         window.location.href = "ortu.html";
       } catch (err) { errBox.textContent = err.message; errBox.classList.remove("hidden"); }
       finally { btn.disabled = false; btn.textContent = "Masuk sebagai Orang Tua"; }

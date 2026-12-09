@@ -82,7 +82,7 @@
           </div>
           <div class="table-wrap">
             <table>
-              <thead><tr><th>No</th><th>NISN</th><th>Nama Siswa</th><th>JK</th><th>Nomor Kartu</th><th>Status</th></tr></thead>
+              <thead><tr><th>No</th><th>NIPD</th><th>NISN</th><th>Nama Siswa</th><th>JK</th><th>Nomor Kartu</th><th>Status</th></tr></thead>
               <tbody id="tbSiswa"></tbody>
             </table>
           </div>
@@ -102,23 +102,23 @@
           </div>
           <div class="table-wrap">
             <table>
-              <thead><tr><th>NISN</th><th>Nama Siswa</th><th>Status</th><th>Jam Presensi</th><th>Keterangan</th><th>Metode</th></tr></thead>
+              <thead><tr><th>NIPD</th><th>Nama Siswa</th><th>Status</th><th>Jam Presensi</th><th>Keterangan</th><th>Metode</th></tr></thead>
               <tbody id="tbPresensiHarian"></tbody>
             </table>
           </div>
         </div>
         <div class="card">
           <div class="card-header">
-            <div class="card-title">Rekap Presensi Bulanan</div>
+            <div class="card-title">Rekap Presensi Bulanan (Format Landscape 1–31)</div>
             <div class="flex" style="gap:8px;flex-wrap:wrap;">
               <input type="month" id="presBulan" class="input" style="width:auto;" onchange="loadRekapPresensiBulanan()" />
-              <button class="btn btn-yellow btn-sm" onclick="cetakRekapPresensi()">Cetak (F4)</button>
-              <button class="btn btn-blue btn-sm" onclick="simpanRekapPresensiKeDrive()">Simpan ke Drive</button>
+              <button class="btn btn-yellow btn-sm" onclick="cetakRekapPresensi()">Cetak Landscape (F4)</button>
+              <button class="btn btn-blue btn-sm" onclick="simpanRekapPresensiKeDrive()">Simpan PDF ke Drive</button>
             </div>
           </div>
           <div class="table-wrap">
-            <table>
-              <thead><tr><th>No</th><th>NISN</th><th>Nama Siswa</th><th>H</th><th>S</th><th>I</th><th>A</th><th>% Hadir</th></tr></thead>
+            <table class="rekap-matrix" id="tblRekapBulanMatrix">
+              <thead id="thRekapBulan"></thead>
               <tbody id="tbRekapBulan"></tbody>
             </table>
           </div>
@@ -132,17 +132,23 @@
           <form id="formJurnal" class="grid-3">
             <div class="form-group"><label>Tanggal</label><input type="date" id="jurTgl" class="input" required /></div>
             <div class="form-group"><label>Jam Ke-</label><input type="text" id="jurJam" class="input" value="1, 2" required /></div>
-            <div class="form-group"><label>Kategori</label>
-              <select id="jurKategori" class="input"><option>Pembelajaran Inti</option><option>Asesmen Formatif</option><option>Asesmen Sumatif</option><option>Projek Kokurikuler</option></select>
+            <div class="form-group"><label>Kategori Jurnal (Dinamis) *</label>
+              <select id="jurKategori" class="input" onchange="onJurKategoriChange()">
+                <option value="Pembelajaran Inti">Pembelajaran Inti</option>
+                <option value="Asesmen Formatif">Asesmen Formatif</option>
+                <option value="Asesmen Sumatif">Asesmen Sumatif</option>
+                <option value="Projek Kokurikuler">Projek Kokurikuler</option>
+                <option value="Kegiatan Sekolah / Non-KBM">Kegiatan Sekolah / Non-KBM</option>
+              </select>
             </div>
-            <div class="form-group"><label>1. Mata Pelajaran *</label><select id="jurMapel" class="input" onchange="onJurMapelChange()"></select></div>
-            <div class="form-group"><label>Pilih dari Bank Materi/TP/ATP</label><select id="jurBankSelect" class="input" onchange="applyBankToJurnal()"></select></div>
-            <div class="form-group"><label>Status Ketuntasan</label>
-              <select id="jurTuntas" class="input"><option value="Tuntas">Tuntas</option><option value="Belum Selesai">Belum Selesai</option></select>
+            <div id="wrapJurMapel" class="form-group"><label id="lblJurMapel">1. Mata Pelajaran *</label><select id="jurMapel" class="input" onchange="onJurMapelChange()"></select></div>
+            <div id="wrapJurBank" class="form-group"><label>Pilih dari Bank Materi/TP/ATP</label><select id="jurBankSelect" class="input" onchange="applyBankToJurnal()"></select></div>
+            <div class="form-group"><label>Status Pelaksanaan</label>
+              <select id="jurTuntas" class="input"><option value="Tuntas">Tuntas / Terlaksana</option><option value="Belum Selesai">Belum Selesai / Berlanjut</option></select>
             </div>
-            <div class="form-group" style="grid-column:1/-1;"><label>2. Materi Pembelajaran *</label><input type="text" id="jurMateri" class="input" required /></div>
-            <div class="form-group" style="grid-column:1/-1;"><label>3. Tujuan Pembelajaran (TP) *</label><input type="text" id="jurTp" class="input" required /></div>
-            <div class="form-group" style="grid-column:1/-1;"><label>4. Alur Tujuan Pembelajaran (ATP) *</label><input type="text" id="jurAtp" class="input" required /></div>
+            <div id="wrapJurMateri" class="form-group" style="grid-column:1/-1;"><label id="lblJurMateri">2. Materi Pembelajaran *</label><input type="text" id="jurMateri" class="input" required /></div>
+            <div id="wrapJurTp" class="form-group" style="grid-column:1/-1;"><label id="lblJurTp">3. Tujuan Pembelajaran (TP) *</label><input type="text" id="jurTp" class="input" /></div>
+            <div id="wrapJurAtp" class="form-group" style="grid-column:1/-1;"><label id="lblJurAtp">4. Alur Tujuan Pembelajaran (ATP) *</label><input type="text" id="jurAtp" class="input" /></div>
             <div class="form-group" style="grid-column:1/-1;"><label>Refleksi &amp; Catatan</label><textarea id="jurRefleksi" class="input" rows="2"></textarea></div>
             <div><button type="submit" class="btn btn-blue">Simpan Jurnal</button></div>
           </form>
@@ -242,7 +248,13 @@
             <div class="form-group"><label>Tampilkan di Portal Orang Tua?</label>
               <select id="bkTampilOrtu" class="input"><option value="true">Ya, Tampilkan</option><option value="false">Internal Guru</option></select>
             </div>
-            <div class="form-group" style="grid-column:1/-1;"><label>Uraian Catatan / Tindak Lanjut</label><textarea id="bkIsi" class="input" rows="2" required></textarea></div>
+            <div class="form-group" style="grid-column:1/-1;">
+              <div class="flex-between" style="margin-bottom:5px;">
+                <label style="margin:0;">Uraian Catatan / Kejadian</label>
+                <button type="button" id="btnHaluskanBk" class="btn btn-yellow btn-sm" onclick="haluskanBahasaBkAi()">Haluskan Bahasa AI (Hangat untuk Ortu)</button>
+              </div>
+              <textarea id="bkIsi" class="input" rows="3" placeholder="Tulis catatan di sini. Jika ditampilkan ke Orang Tua, klik 'Haluskan Bahasa AI' agar penyampaian lebih hangat &amp; empatik..." required></textarea>
+            </div>
             <div><button type="submit" class="btn btn-blue">Simpan Catatan BK</button></div>
           </form>
         </div>
@@ -250,15 +262,35 @@
           <div class="card-header">
             <div class="card-title">Daftar Catatan Siswa &amp; BK</div>
             <div class="flex" style="gap:8px;flex-wrap:wrap;">
+              <button class="btn btn-blue btn-sm" id="btnLaporanBkAi" onclick="buatLaporanBkAi()">Susun Laporan &amp; Tindak Lanjut (AI)</button>
               <button class="btn btn-yellow btn-sm" onclick="cetakBk()">Cetak (F4)</button>
-              <button class="btn btn-blue btn-sm" onclick="simpanBkKeDrive()">Simpan ke Drive</button>
+              <button class="btn btn-outline btn-sm" onclick="simpanBkKeDrive()">Simpan PDF ke Drive</button>
             </div>
+          </div>
+          <!-- FILTER CATATAN SISWA & BK -->
+          <div class="grid-4" style="margin-bottom:14px;background:#eff6ff;padding:12px;border-radius:10px;">
+            <div class="form-group" style="margin:0;"><label>Filter Siswa</label><select id="fltBkSiswa" class="input" onchange="renderBkTable()"><option value="">Semua Siswa</option></select></div>
+            <div class="form-group" style="margin:0;"><label>Filter Kategori</label><select id="fltBkKat" class="input" onchange="renderBkTable()"><option value="">Semua</option><option value="POSITIF">POSITIF</option><option value="NEGATIF">NEGATIF</option><option value="UMUM">UMUM</option></select></div>
+            <div class="form-group" style="margin:0;"><label>Filter Bidang BK</label><select id="fltBkBidang" class="input" onchange="renderBkTable()"><option value="">Semua</option><option>Pribadi</option><option>Sosial</option><option>Belajar</option><option>Karier / Bakat</option><option>Umum / Catatan Lain</option></select></div>
+            <div class="form-group" style="margin:0;"><label>Filter Bulan</label><input type="month" id="fltBkBulan" class="input" onchange="renderBkTable()" /></div>
           </div>
           <div class="table-wrap">
             <table>
               <thead><tr><th>Tanggal</th><th>Siswa</th><th>Kategori</th><th>Bidang</th><th>Catatan</th><th>Aksi</th></tr></thead>
               <tbody id="tbBk"></tbody>
             </table>
+          </div>
+          <!-- HASIL LAPORAN & TINDAK LANJUT AI -->
+          <div id="wrapHasilBkAi" class="hidden" style="margin-top:16px;border-top:2px solid #facc15;padding-top:14px;">
+            <div class="flex-between" style="margin-bottom:8px;">
+              <strong style="color:#1e3a8a;">Hasil Laporan &amp; Rencana Tindak Lanjut BK (AI)</strong>
+              <div class="flex" style="gap:6px;flex-wrap:wrap;">
+                <button class="btn btn-outline btn-sm" onclick="downloadBkAiDoc()">Download Word (.doc)</button>
+                <button class="btn btn-yellow btn-sm" onclick="cetakBkAi()">Cetak (F4)</button>
+                <button class="btn btn-success btn-sm" onclick="simpanBkAiKeDrive()">Simpan PDF ke Drive</button>
+              </div>
+            </div>
+            <textarea id="bkAiOutput" class="input" rows="9"></textarea>
           </div>
         </div>
       </section>
@@ -271,8 +303,8 @@
             <div class="flex" style="gap:8px;flex-wrap:wrap;">
               <select id="nilaiMapel" class="input" style="width:170px;" onchange="loadNilai()"></select>
               <button class="btn btn-blue btn-sm" onclick="simpanNilaiBulk()">Simpan Nilai</button>
-              <button class="btn btn-yellow btn-sm" onclick="cetakLegerNilai()">Cetak (F4)</button>
-              <button class="btn btn-outline btn-sm" onclick="simpanLegerKeDrive()">Simpan ke Drive</button>
+              <button class="btn btn-yellow btn-sm" onclick="downloadLegerExcel()">Download Leger Lengkap (.xlsx)</button>
+              <button class="btn btn-outline btn-sm" onclick="simpanLegerKeDrive()">Arsip PDF ke Drive</button>
             </div>
           </div>
           <div class="grid-4" style="margin-bottom:14px;background:#eff6ff;padding:12px;border-radius:10px;">
@@ -326,6 +358,7 @@
           <div class="flex" style="gap:10px;flex-wrap:wrap;">
             <button id="btnGenerateAi" class="btn btn-blue" onclick="generatePerangkatAi()">Generate Administrasi (AI)</button>
             <button id="btnSimpanDriveAi" class="btn btn-success" onclick="simpanAiKeDrive()" disabled>Simpan Fisik ke Google Drive</button>
+            <button id="btnDocAi" class="btn btn-outline" onclick="downloadAiDoc()" disabled>Download Word (.doc)</button>
             <button id="btnCetakAi" class="btn btn-yellow" onclick="cetakPerangkatAi()" disabled>Cetak Dokumen (F4)</button>
           </div>
           <div class="form-group" style="margin-top:14px;">
@@ -427,7 +460,7 @@
       document.getElementById("setApiKey").value = STATE.profil.gemini_api_key || localStorage.getItem("gemini_api_key") || "";
 
       cekStatusAi();
-      renderDynamicAiFields();
+      renderDynamicAiFields(); onJurKategoriChange();
       updateUiModeKurikulum();
       await loadMasterAtp();
       await onKelasChange();
@@ -614,10 +647,10 @@
       STATE.siswa = data || [];
       const aktif = STATE.siswa.filter(s => s.status === "AKTIF");
       document.getElementById("tbSiswa").innerHTML = STATE.siswa.length ? STATE.siswa.map((s, i) => `
-        <tr><td>${i+1}</td><td>${s.nisn}</td><td><strong>${s.nama_siswa}</strong></td><td>${s.jk}</td>
+        <tr><td>${i+1}</td><td><strong>${s.nipd}</strong></td><td>${s.nisn || "-"}</td><td><strong>${s.nama_siswa}</strong></td><td>${s.jk}</td>
         <td><span class="badge badge-blue">${s.uid_rfid || "-"}</span></td>
-        <td><span class="badge ${s.status==='AKTIF'?'badge-green':'badge-red'}">${s.status}</span></td></tr>`).join("") : `<tr><td colspan="6" style="text-align:center;">Belum ada siswa di kelas ${STATE.kelasAktif}.</td></tr>`;
-      document.getElementById("bkSiswa").innerHTML = aktif.map(s => `<option value="${s.id}">${s.nama_siswa} (${s.nisn})</option>`).join("");
+        <td><span class="badge ${s.status==='AKTIF'?'badge-green':'badge-red'}">${s.status}</span></td></tr>`).join("") : `<tr><td colspan="7" style="text-align:center;">Belum ada siswa di kelas ${STATE.kelasAktif}.</td></tr>`;
+      document.getElementById("bkSiswa").innerHTML = aktif.map(s => `<option value="${s.id}">${s.nama_siswa} (${s.nipd})</option>`).join("");
     }
     function cetakDaftarSiswa() {
       const rows = STATE.siswa.map((s, i) => `<tr><td>${i+1}</td><td>${s.nisn}</td><td>${s.nama_siswa}</td><td>${s.jk}</td><td>${s.uid_rfid || "-"}</td><td>${s.status}</td></tr>`).join("");
@@ -661,27 +694,35 @@
       window.cetakDokumenResmi({ sekolah: STATE.sekolah, profil: STATE.profil, judul: `LAPORAN EWS KELAS ${STATE.kelasAktif}`, subJudul: `Dicetak ${window.formatTanggalID(window.todayISO())}`, kontenHTML: `<table><thead><tr><th>Nama Siswa</th><th>Kehadiran</th><th>Rata Nilai</th><th>Catatan Negatif</th><th>Indikator EWS</th></tr></thead><tbody>${document.getElementById("tbEws").innerHTML}</tbody></table>` });
     }
 
-    // ==================== PRESENSI ====================
+    // ==================== PRESENSI (BELUM TAP + REKAP LANDSCAPE 1-31) ====================
     async function loadPresensiHarian() {
       const tgl = document.getElementById("presTanggal").value, mapel = document.getElementById("presMapel").value || "Tematik";
       const aktif = STATE.siswa.filter(s => s.status === "AKTIF");
       const { data } = await window.sb.from("presensi").select("*").eq("sekolah_id", STATE.sekolah.id).eq("kelas", STATE.kelasAktif).eq("tanggal", tgl).eq("mapel", mapel);
       const map = {}; (data || []).forEach(r => map[r.siswa_id] = r);
       document.getElementById("tbPresensiHarian").innerHTML = aktif.map(s => {
-        const rec = map[s.id], st = rec ? rec.status : "H";
-        return `<tr><td>${s.nisn}</td><td><strong>${s.nama_siswa}</strong></td>
-          <td><select class="input pres-select" data-sid="${s.id}" style="width:115px;min-height:36px;padding:4px;">
-            <option value="H" ${st==='H'?'selected':''}>Hadir (H)</option><option value="S" ${st==='S'?'selected':''}>Sakit (S)</option>
-            <option value="I" ${st==='I'?'selected':''}>Izin (I)</option><option value="A" ${st==='A'?'selected':''}>Alpa (A)</option>
+        const rec = map[s.id], st = rec ? rec.status : "";
+        const metodeBadge = !rec ? '<span class="badge badge-red">Belum Tap</span>'
+          : `<span class="badge ${rec.sumber_input==='Mesin Kartu'?'badge-yellow':(rec.sumber_input==='Pengajuan Ortu'?'badge-green':'badge-blue')}">${rec.sumber_input}</span>`;
+        return `<tr><td>${s.nipd}</td><td><strong>${s.nama_siswa}</strong></td>
+          <td><select class="input pres-select" data-sid="${s.id}" style="width:130px;min-height:36px;padding:4px;">
+            <option value="" ${st===''?'selected':''}>-- Belum Tap --</option>
+            <option value="H" ${st==='H'?'selected':''}>Hadir (H)</option>
+            <option value="S" ${st==='S'?'selected':''}>Sakit (S)</option>
+            <option value="I" ${st==='I'?'selected':''}>Izin (I)</option>
+            <option value="A" ${st==='A'?'selected':''}>Alpa (A)</option>
           </select></td>
-          <td><strong>${rec?.waktu_masuk || "-"}</strong></td><td>${rec?.keterangan || "-"}</td>
-          <td><span class="badge ${rec?.sumber_input==='Mesin Kartu'?'badge-yellow':'badge-blue'}">${rec?.sumber_input || "Manual"}</span></td></tr>`;
+          <td><strong>${rec?.waktu_masuk || "-"}</strong></td>
+          <td>${rec?.keterangan || (!rec ? "Belum Tap" : "-")}</td>
+          <td>${metodeBadge}</td></tr>`;
       }).join("");
     }
     async function simpanPresensiHarian() {
       const tgl = document.getElementById("presTanggal").value, mapel = document.getElementById("presMapel").value || "Tematik";
-      const rows = [...document.querySelectorAll(".pres-select")].map(sel => ({ sekolah_id: STATE.sekolah.id, siswa_id: sel.dataset.sid, tanggal: tgl, kelas: STATE.kelasAktif, mapel, status: sel.value, sumber_input: "Manual" }));
-      if (!rows.length) return;
+      const rows = [...document.querySelectorAll(".pres-select")]
+        .filter(sel => sel.value !== "")
+        .map(sel => ({ sekolah_id: STATE.sekolah.id, siswa_id: sel.dataset.sid, tanggal: tgl, kelas: STATE.kelasAktif, mapel, status: sel.value, sumber_input: "Manual" }));
+      if (!rows.length) return alert("Belum ada status presensi yang dipilih (masih Belum Tap semua).");
       const { error } = await window.sb.from("presensi").upsert(rows, { onConflict: "siswa_id,tanggal,mapel" });
       if (error) return alert(error.message);
       alert("Presensi disimpan!"); await loadPresensiHarian(); await loadRekapPresensiBulanan(); await loadDashboardEws();
@@ -690,16 +731,31 @@
       const bulan = document.getElementById("presBulan").value; if (!bulan) return;
       const aktif = STATE.siswa.filter(s => s.status === "AKTIF");
       const { data } = await window.sb.from("presensi").select("*").eq("sekolah_id", STATE.sekolah.id).eq("kelas", STATE.kelasAktif).gte("tanggal", bulan+"-01").lte("tanggal", bulan+"-31");
-      document.getElementById("tbRekapBulan").innerHTML = aktif.map((s, idx) => {
+
+      let thDays = "";
+      for (let d = 1; d <= 31; d++) thDays += `<th class="col-tgl">${d}</th>`;
+      document.getElementById("thRekapBulan").innerHTML = `<tr><th>NIPD</th><th style="text-align:left;">Nama Siswa</th>${thDays}<th>H</th><th>S</th><th>I</th><th>A</th></tr>`;
+
+      document.getElementById("tbRekapBulan").innerHTML = aktif.map(s => {
         const ps = (data || []).filter(p => p.siswa_id === s.id);
-        const H = ps.filter(p => p.status === "H").length, S = ps.filter(p => p.status === "S").length, I = ps.filter(p => p.status === "I").length, A = ps.filter(p => p.status === "A").length;
-        const tot = H + S + I + A;
-        return `<tr><td>${idx+1}</td><td>${s.nisn}</td><td>${s.nama_siswa}</td><td>${H}</td><td>${S}</td><td>${I}</td><td>${A}</td><td><strong>${tot ? Math.round((H/tot)*100)+'%' : '-'}</strong></td></tr>`;
+        const dayMap = {};
+        ps.forEach(p => { const day = parseInt(String(p.tanggal).slice(8, 10), 10); if (day >= 1 && day <= 31) dayMap[day] = p.status; });
+        let H = 0, S = 0, I = 0, A = 0, tds = "";
+        for (let d = 1; d <= 31; d++) {
+          const st = dayMap[d] || "";
+          if (st === "H") H++; else if (st === "S") S++; else if (st === "I") I++; else if (st === "A") A++;
+          tds += `<td class="col-tgl">${st || ""}</td>`;
+        }
+        return `<tr><td>${s.nipd}</td><td class="col-nama"><strong>${s.nama_siswa}</strong></td>${tds}<td><strong>${H}</strong></td><td>${S}</td><td>${I}</td><td>${A}</td></tr>`;
       }).join("");
     }
     function buildRekapPresensiOpts() {
       const bulan = document.getElementById("presBulan").value;
-      return { sekolah: STATE.sekolah, profil: STATE.profil, judul: `REKAP PRESENSI BULANAN KELAS ${STATE.kelasAktif}`, subJudul: `Periode: ${bulan}`, kontenHTML: `<table><thead><tr><th>No</th><th>NISN</th><th>Nama Siswa</th><th>H</th><th>S</th><th>I</th><th>A</th><th>% Hadir</th></tr></thead><tbody>${document.getElementById("tbRekapBulan").innerHTML}</tbody></table>` };
+      return {
+        sekolah: STATE.sekolah, profil: STATE.profil, landscape: true,
+        judul: `REKAP PRESENSI BULANAN KELAS ${STATE.kelasAktif}`, subJudul: `Periode Bulan: ${bulan}`,
+        kontenHTML: `<table class="rekap-matrix"><thead>${document.getElementById("thRekapBulan").innerHTML}</thead><tbody>${document.getElementById("tbRekapBulan").innerHTML}</tbody></table>`
+      };
     }
     function cetakRekapPresensi() { window.cetakDokumenResmi(buildRekapPresensiOpts()); }
     async function simpanRekapPresensiKeDrive() {
@@ -713,7 +769,7 @@
       const { error } = await window.sb.from("jurnal_mengajar").insert({
         sekolah_id: STATE.sekolah.id, guru_id: STATE.profil.id, tanggal: document.getElementById("jurTgl").value, kelas: STATE.kelasAktif,
         jam_ke: document.getElementById("jurJam").value.trim(), kategori: document.getElementById("jurKategori").value,
-        mapel: document.getElementById("jurMapel").value, materi: document.getElementById("jurMateri").value.trim(),
+        mapel: document.getElementById("wrapJurMapel").classList.contains("hidden") ? "-" : document.getElementById("jurMapel").value, materi: document.getElementById("jurMateri").value.trim(),
         tp: document.getElementById("jurTp").value.trim(), atp: document.getElementById("jurAtp").value.trim(),
         status_tuntas: document.getElementById("jurTuntas").value, refleksi: document.getElementById("jurRefleksi").value.trim()
       });
@@ -752,13 +808,122 @@
       if (error) return alert(error.message);
       document.getElementById("bkIsi").value = ""; await loadBk(); await loadDashboardEws();
     });
+
+    // ==================== JURNAL DINAMIS BERDASARKAN KATEGORI ====================
+    function onJurKategoriChange() {
+      const kat = document.getElementById("jurKategori").value;
+      const isNonKbm = kat === "Kegiatan Sekolah / Non-KBM";
+      const isProjek = kat === "Projek Kokurikuler";
+      const isAsesmen = kat === "Asesmen Formatif" || kat === "Asesmen Sumatif";
+
+      document.getElementById("wrapJurMapel").classList.toggle("hidden", isNonKbm || isProjek);
+      document.getElementById("wrapJurBank").classList.toggle("hidden", isNonKbm || isProjek);
+      document.getElementById("wrapJurTp").classList.toggle("hidden", isNonKbm);
+      document.getElementById("wrapJurAtp").classList.toggle("hidden", isNonKbm || isProjek || isAsesmen);
+
+      if (isNonKbm) {
+        document.getElementById("lblJurMateri").textContent = "Nama Kegiatan Sekolah *";
+        document.getElementById("jurMateri").placeholder = "Contoh: Upacara Bendera / Kerja Bakti / Rapat Guru";
+      } else if (isProjek) {
+        document.getElementById("lblJurMateri").textContent = "Tema / Topik Projek Kokurikuler *";
+        document.getElementById("lblJurTp").textContent = "Dimensi Profil & Aktivitas Projek";
+      } else if (isAsesmen) {
+        document.getElementById("lblJurMateri").textContent = "2. Materi yang Diujikan *";
+        document.getElementById("lblJurTp").textContent = "3. Bentuk Asesmen / Keterangan Soal";
+      } else {
+        document.getElementById("lblJurMateri").textContent = "2. Materi Pembelajaran *";
+        document.getElementById("lblJurTp").textContent = "3. Tujuan Pembelajaran (TP) *";
+        document.getElementById("lblJurAtp").textContent = "4. Alur Tujuan Pembelajaran (ATP) *";
+      }
+    }
+
+    // ==================== CATATAN BK: FILTER + AI HANGAT ORTU + LAPORAN TINDAK LANJUT AI ====================
+    let BK_ALL = [];
     async function loadBk() {
-      const { data } = await window.sb.from("catatan_siswa").select("*, siswa(nama_siswa)").eq("sekolah_id", STATE.sekolah.id).eq("kelas", STATE.kelasAktif).order("tanggal", { ascending: false });
-      document.getElementById("tbBk").innerHTML = (data || []).map(c => `
+      const { data } = await window.sb.from("catatan_siswa").select("*, siswa(nama_siswa, nipd)").eq("sekolah_id", STATE.sekolah.id).eq("kelas", STATE.kelasAktif).order("tanggal", { ascending: false });
+      BK_ALL = data || [];
+      const fltSel = document.getElementById("fltBkSiswa");
+      const cur = fltSel.value;
+      fltSel.innerHTML = `<option value="">Semua Siswa</option>` + STATE.siswa.filter(s => s.status === "AKTIF").map(s => `<option value="${s.id}">${s.nama_siswa}</option>`).join("");
+      fltSel.value = cur;
+      renderBkTable();
+    }
+    function getFilteredBk() {
+      const sid = document.getElementById("fltBkSiswa").value;
+      const kat = document.getElementById("fltBkKat").value;
+      const bid = document.getElementById("fltBkBidang").value;
+      const bln = document.getElementById("fltBkBulan").value;
+      return BK_ALL.filter(c => (!sid || c.siswa_id === sid) && (!kat || c.kategori === kat) && (!bid || c.bidang_bk === bid) && (!bln || String(c.tanggal).startsWith(bln)));
+    }
+    function renderBkTable() {
+      const list = getFilteredBk();
+      document.getElementById("tbBk").innerHTML = list.map(c => `
         <tr><td>${window.formatTanggalID(c.tanggal)}</td><td><strong>${c.siswa?.nama_siswa || "-"}</strong></td>
         <td><span class="badge ${c.kategori==='POSITIF'?'badge-green':(c.kategori==='NEGATIF'?'badge-red':'badge-blue')}">${c.kategori}</span></td>
-        <td>${c.bidang_bk}</td><td>${c.catatan}</td><td><button class="btn btn-danger btn-sm" onclick="hapusBk('${c.id}')">Hapus</button></td></tr>`).join("") || `<tr><td colspan="6" style="text-align:center;">Belum ada catatan BK.</td></tr>`;
+        <td>${c.bidang_bk}</td><td>${c.catatan}</td><td><button class="btn btn-danger btn-sm" onclick="hapusBk('${c.id}')">Hapus</button></td></tr>`).join("") || `<tr><td colspan="6" style="text-align:center;">Belum ada catatan BK sesuai filter.</td></tr>`;
     }
+    async function haluskanBahasaBkAi() {
+      const apiKey = getActiveApiKey();
+      if (!apiKey) return alert("Tempelkan Gemini API Key di menu Pengaturan untuk menggunakan filter bahasa hangat AI.");
+      const raw = document.getElementById("bkIsi").value.trim();
+      if (!raw) return alert("Tulis draf catatan siswa terlebih dahulu.");
+      const btn = document.getElementById("btnHaluskanBk");
+      btn.disabled = true; btn.textContent = "Menghaluskan bahasa...";
+      try {
+        const sys = "Anda adalah guru BK SD yang sangat empatik, santun, dan komunikatif. Ubah draf catatan guru menjadi pesan pelaporan ke orang tua yang hangat, suportif, tidak menghakimi, tetap jujur menyampaikan fakta, dan mengajak kolaborasi orang tua. Balas langsung dengan teks hasil revisi saja tanpa pengantar.";
+        const hasil = await window.callGeminiClient(apiKey, sys, `Draf catatan guru: "${raw}"`);
+        document.getElementById("bkIsi").value = hasil;
+      } catch (err) { alert(err.message); }
+      finally { btn.disabled = false; btn.textContent = "Haluskan Bahasa AI (Hangat untuk Ortu)"; }
+    }
+    async function buatLaporanBkAi() {
+      const apiKey = getActiveApiKey();
+      if (!apiKey) return alert("Tempelkan Gemini API Key di menu Pengaturan untuk menyusun laporan & tindak lanjut AI.");
+      const list = getFilteredBk();
+      if (!list.length) return alert("Tidak ada data catatan BK sesuai filter yang dipilih.");
+      const btn = document.getElementById("btnLaporanBkAi");
+      btn.disabled = true; btn.textContent = "Menyusun Laporan AI...";
+      try {
+        const ringkasan = list.map(c => `- [${c.tanggal}] ${c.siswa?.nama_siswa} (${c.kategori} - ${c.bidang_bk}): ${c.catatan}`).join("\n");
+        const sys = "Anda adalah konselor pendidikan SD. Susun Laporan Perkembangan & Layanan BK resmi yang tersusun sangat rapi, bahasa profesional, dilengkapi Analisis Singkat dan Rencana Tindak Lanjut (untuk Guru, Siswa, dan Orang Tua). Tanpa simbol markdown berlebihan.";
+        const hasil = await window.callGeminiClient(apiKey, sys, `Data Catatan Siswa & BK Kelas ${STATE.kelasAktif}:\n${ringkasan}`);
+        document.getElementById("bkAiOutput").value = hasil;
+        document.getElementById("wrapHasilBkAi").classList.remove("hidden");
+      } catch (err) { alert(err.message); }
+      finally { btn.disabled = false; btn.textContent = "Susun Laporan & Tindak Lanjut (AI)"; }
+    }
+    function buildBkAiOpts() {
+      return { sekolah: STATE.sekolah, profil: STATE.profil, judul: `LAPORAN & TINDAK LANJUT BIMBINGAN KONSELING KELAS ${STATE.kelasAktif}`, subJudul: `Dicetak ${window.formatTanggalID(window.todayISO())}`, kontenHTML: `<div style="white-space:pre-wrap;font-size:11pt;line-height:1.55;">${document.getElementById("bkAiOutput").value.replace(/</g,"&lt;")}</div>` };
+    }
+    function cetakBkAi() { window.cetakDokumenResmi(buildBkAiOpts()); }
+    function downloadBkAiDoc() { window.downloadAsDoc(`Laporan_BK_Kls_${STATE.kelasAktif}`, window.buildDokumenResmiHTML(buildBkAiOpts())); }
+    async function simpanBkAiKeDrive() { await prosesSimpanDrive("Layanan BK", `Laporan_Tindak_Lanjut_BK_Kls_${STATE.kelasAktif}_${window.todayISO()}`, "", "", buildBkAiOpts()); }
+
+    // ==================== LEGER NILAI LENGKAP EXCEL (.xlsx) & DOC AI ====================
+    function downloadLegerExcel() {
+      const mapel = document.getElementById("nilaiMapel").value;
+      const rows = [];
+      document.querySelectorAll("#tbNilai tr[data-sid]").forEach((tr, i) => {
+        const sid = tr.dataset.sid;
+        const sw = STATE.siswa.find(x => x.id === sid) || {};
+        const vals = {};
+        tr.querySelectorAll(".n-inp").forEach(inp => { vals[inp.dataset.f] = inp.value === "" ? "" : Number(inp.value); });
+        rows.push({
+          No: i + 1, NIPD: sw.nipd || "", NISN: sw.nisn || "", Nama_Siswa: sw.nama_siswa || tr.children[0].textContent,
+          UH_1: vals.uh_1, UH_2: vals.uh_2, UH_3: vals.uh_3, UH_4: vals.uh_4, UH_5: vals.uh_5,
+          UTS_1: vals.uts_1, UAS_1: vals.uas_1, Raport_1: tr.children[8].textContent,
+          UH_6: vals.uh_6, UH_7: vals.uh_7, UH_8: vals.uh_8, UH_9: vals.uh_9, UH_10: vals.uh_10,
+          UTS_2: vals.uts_2, UAS_2: vals.uas_2, Raport_2: tr.children[16].textContent
+        });
+      });
+      window.exportToXlsx(`Leger_Nilai_${mapel}_Kls_${STATE.kelasAktif}.xlsx`, { Leger_Nilai: rows });
+    }
+    function downloadAiDoc() {
+      if (!document.getElementById("aiOutput").value) return;
+      const jenis = document.getElementById("aiJenis").value, mapel = document.getElementById("aiMapel").value;
+      window.downloadAsDoc(`${jenis}_${mapel}_Kls_${STATE.kelasAktif}`, window.buildDokumenResmiHTML(buildAiDocOpts()));
+    }
+
     async function hapusBk(id) { if (!confirm("Hapus catatan?")) return; await window.sb.from("catatan_siswa").delete().eq("id", id); await loadBk(); }
     function buildBkOpts() {
       const clone = document.getElementById("tbBk").cloneNode(true);
@@ -890,7 +1055,7 @@
         const hasil = await window.callGeminiClient(apiKey, sys, prompt);
         document.getElementById("aiOutput").value = hasil;
         document.getElementById("btnCetakAi").disabled = false;
-        document.getElementById("btnSimpanDriveAi").disabled = false;
+        document.getElementById("btnSimpanDriveAi").disabled = false; document.getElementById("btnDocAi").disabled = false;
       } catch (err) { alert(err.message); }
       finally { btn.disabled = false; btn.textContent = "Generate Administrasi (AI)"; }
     }

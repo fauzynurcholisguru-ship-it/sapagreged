@@ -57,7 +57,7 @@
             <div class="form-group"><label>Semester</label><select id="skSmt" class="input"><option>Ganjil</option><option>Genap</option></select></div>
             <div class="form-group"><label>Batas Jam Masuk</label><input id="skMasuk" type="time" class="input" /></div>
             <div class="form-group">
-              <label>Logo Sekolah (File PNG/JPG &lt; 150KB atau URL)</label>
+              <label>Logo Sekolah (Maks 5 MB — Otomatis Dibulatkan)</label>
               <div class="flex" style="gap:8px;align-items:center;flex-wrap:wrap;">
                 <input id="skLogoFile" type="file" accept="image/*" onchange="konversiLogoBase64(this)" />
                 <input id="skLogoUrl" class="input" placeholder="https://... atau otomatis terisi" />
@@ -84,7 +84,7 @@
             </div>
           </div>
           <p style="font-size:13px;color:#64748b;">
-            <strong>Update Menimpa:</strong> Download data siswa saat ini, edit di Excel (jangan ubah NISN), lalu upload kembali. Baris dengan NISN sama otomatis tertimpa.
+            <strong>Update Menimpa:</strong> Download data siswa saat ini, edit di Excel (jangan ubah NIPD), lalu upload kembali. Baris dengan NIPD sama otomatis tertimpa.
           </p>
         </div>
 
@@ -132,7 +132,7 @@
           </div>
           <div class="table-wrap">
             <table>
-              <thead><tr><th>Kelas</th><th>NISN</th><th>Nama Siswa</th><th>No. Kartu</th><th>PIN Ortu</th><th>Status</th><th>Aksi</th></tr></thead>
+              <thead><tr><th>Kelas</th><th>NIPD / NISN</th><th>Nama Siswa</th><th>No. Kartu</th><th>PIN Ortu</th><th>Status</th><th>Aksi</th></tr></thead>
               <tbody id="tbAdmSiswa"></tbody>
             </table>
           </div>
@@ -233,10 +233,10 @@
       </div>
       <form id="formSiswa" class="grid-3">
         <input type="hidden" id="swId" />
-        <div class="form-group"><label>NISN *</label><input id="swNisn" class="input" required /></div>
+        <div class="form-group"><label>NIPD *</label><input id="swNipd" class="input" required /></div>
         <div class="form-group"><label>Nama Siswa *</label><input id="swNama" class="input" required /></div>
         <div class="form-group"><label>Kelas / Rombel *</label><input id="swKelas" class="input" value="3A" required /></div>
-        <div class="form-group"><label>NIPD</label><input id="swNipd" class="input" /></div>
+        <div class="form-group"><label>NISN (Opsional)</label><input id="swNisn" class="input" /></div>
         <div class="form-group"><label>JK</label><select id="swJk" class="input"><option value="L">L</option><option value="P">P</option></select></div>
         <div class="form-group"><label>Nomor Kartu (UID)</label><input id="swRfid" class="input" placeholder="A1B2C3D4" /></div>
         <div class="form-group"><label>PIN Portal Ortu</label><input id="swPin" class="input" value="123456" /></div>
@@ -277,10 +277,11 @@
       document.getElementById("skSmt").value = s.semester || "Ganjil"; document.getElementById("skMasuk").value = (s.jam_masuk_batas || "07:15").slice(0, 5);
       document.getElementById("skLogoUrl").value = s.logo_url || "";
     }
-    function konversiLogoBase64(input) {
+    async function konversiLogoBase64(input) {
       const file = input.files[0]; if (!file) return;
-      if (file.size > 150000) return alert("Ukuran logo > 150KB.");
-      const r = new FileReader(); r.onload = () => { document.getElementById("skLogoUrl").value = r.result; }; r.readAsDataURL(file);
+      try {
+        document.getElementById("skLogoUrl").value = await window.processLogoFileToCircle(file, 5);
+      } catch (err) { alert(err.message); input.value = ""; }
     }
     document.getElementById("formSekolah").addEventListener("submit", async (e) => {
       e.preventDefault();
@@ -295,14 +296,14 @@
       const { data } = await window.sb.from("siswa").select("*").eq("sekolah_id", ADM.sekolah.id).order("kelas").order("nama_siswa");
       ADM.siswaAll = data || [];
       document.getElementById("admTotalSiswa").textContent = ADM.siswaAll.length;
-      document.getElementById("mutSiswaId").innerHTML = ADM.siswaAll.filter(s => s.status === "AKTIF").map(s => `<option value="${s.id}">[${s.kelas}] ${s.nama_siswa} (${s.nisn})</option>`).join("");
+      document.getElementById("mutSiswaId").innerHTML = ADM.siswaAll.filter(s => s.status === "AKTIF").map(s => `<option value="${s.id}">[${s.kelas}] ${s.nama_siswa} (${s.nipd})</option>`).join("");
       renderTabelAdminSiswa();
     }
     function renderTabelAdminSiswa() {
       const q = (document.getElementById("admCariSiswa").value || "").toLowerCase(), st = document.getElementById("admFilterStatus").value;
       const list = ADM.siswaAll.filter(s => (st === "SEMUA" || s.status === st) && (s.nama_siswa.toLowerCase().includes(q) || s.nisn.toLowerCase().includes(q) || s.kelas.toLowerCase().includes(q)));
       document.getElementById("tbAdmSiswa").innerHTML = list.map(s => `
-        <tr><td><span class="badge badge-blue">${s.kelas}</span></td><td>${s.nisn}</td>
+        <tr><td><span class="badge badge-blue">${s.kelas}</span></td><td><strong>${s.nipd}</strong><br><small style='color:#64748b;'>${s.nisn || '-'}</small></td>
         <td><strong>${s.nama_siswa}</strong>${s.keterangan_mutasi ? `<br><small style="color:#64748b;">${s.keterangan_mutasi}</small>` : ""}</td>
         <td>${s.uid_rfid || "-"}</td><td>${s.pin_ortu || "-"}</td>
         <td><span class="badge ${s.status==='AKTIF'?'badge-green':(s.status==='LULUS'?'badge-yellow':'badge-red')}">${s.status}</span></td>
@@ -343,14 +344,14 @@
         rows.forEach(r => {
           const obj = { sekolah_id: ADM.sekolah.id };
           allowed.forEach(k => { if (r[k] !== undefined && r[k] !== null && String(r[k]).trim() !== "") obj[k] = String(r[k]).trim(); });
-          if (obj.nisn && obj.nama_siswa) {
+          if (obj.nipd && obj.nama_siswa) {
             obj.kelas = (obj.kelas || "3").toUpperCase(); obj.fase = obj.fase || window.getFaseByKelas(obj.kelas);
             obj.status = obj.status ? obj.status.toUpperCase() : "AKTIF"; if (obj.uid_rfid) obj.uid_rfid = obj.uid_rfid.toUpperCase();
             payload.push(obj);
           }
         });
         if (!payload.length) return alert("Tidak ada baris valid.");
-        const { error } = await window.sb.from("siswa").upsert(payload, { onConflict: "sekolah_id,nisn" });
+        const { error } = await window.sb.from("siswa").upsert(payload, { onConflict: "sekolah_id,nipd" });
         if (error) throw error;
         alert(`Berhasil mengimpor / menimpa ${payload.length} siswa!`); await loadAdminSiswa();
       } catch (err) { alert(err.message); } finally { input.value = ""; }
