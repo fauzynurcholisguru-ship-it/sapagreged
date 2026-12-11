@@ -4,11 +4,11 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <title>SAPA GREGED — Panel Admin Sekolah</title>
-  <link rel="stylesheet" href="assets/style.css" />
+  <link rel="stylesheet" href="assets/style.css?v=6.1" />
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <script src="https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js"></script>
   <script src="config.js"></script>
-  <script src="assets/app-core.js"></script>
+  <script src="assets/app-core.js?v=6.1"></script>
 </head>
 <body>
   <header class="topbar no-print">
@@ -57,7 +57,7 @@
             <div class="form-group"><label>Semester</label><select id="skSmt" class="input"><option>Ganjil</option><option>Genap</option></select></div>
             <div class="form-group"><label>Batas Jam Masuk</label><input id="skMasuk" type="time" class="input" /></div>
             <div class="form-group">
-              <label>Logo Sekolah (Maks 5 MB — Otomatis Dibulatkan)</label>
+              <label>Logo Sekolah (Maks 5 MB — PNG Transparan / JPG Bulat)</label>
               <div class="flex" style="gap:8px;align-items:center;flex-wrap:wrap;">
                 <input id="skLogoFile" type="file" accept="image/*" onchange="konversiLogoBase64(this)" />
                 <input id="skLogoUrl" class="input" placeholder="https://... atau otomatis terisi" />

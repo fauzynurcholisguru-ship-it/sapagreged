@@ -4,11 +4,11 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <title>SAPA GREGED — Dashboard Pendidik</title>
-  <link rel="stylesheet" href="assets/style.css" />
+  <link rel="stylesheet" href="assets/style.css?v=6.1" />
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <script src="https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js"></script>
   <script src="config.js"></script>
-  <script src="assets/app-core.js"></script>
+  <script src="assets/app-core.js?v=6.1"></script>
 </head>
 <body>
   <header class="topbar no-print">
@@ -91,6 +91,29 @@
 
       <!-- 3. PRESENSI HARIAN & REKAP -->
       <section id="tab-presensi" class="tab-panel hidden">
+        <!-- PANEL SCAN ABSEN NFC LANGSUNG DARI HP GURU / USB READER -->
+        <div class="card" style="border-left:5px solid #facc15;background:linear-gradient(180deg,#ffffff 0%,#eff6ff 100%);">
+          <div class="card-header">
+            <div class="card-title">Scan Absen Kartu NFC (HP Android / USB Reader)</div>
+            <span id="guruNfcBadge" class="badge badge-blue">NFC Siap</span>
+          </div>
+          <div class="grid-2" style="align-items:end;">
+            <div>
+              <button type="button" id="btnGuruNfcToggle" class="btn btn-blue" style="width:100%;" onclick="toggleGuruWebNfc()">
+                Aktifkan Scan NFC HP (Android)
+              </button>
+              <div id="guruNfcStatus" style="font-size:12px;color:#475569;margin-top:6px;">
+                Khusus HP Android (Chrome) dengan fitur NFC menyala.
+              </div>
+            </div>
+            <div class="form-group" style="margin:0;">
+              <label for="guruUsbNfcInput">Atau Scan via USB Reader (PC) / Ketik UID + Enter</label>
+              <input type="text" id="guruUsbNfcInput" class="input" placeholder="Klik di sini lalu tempel kartu di USB Reader..." onkeydown="if(event.key==='Enter'){event.preventDefault();prosesScanNfcGuru(this.value);this.value='';}" />
+            </div>
+          </div>
+          <div id="guruNfcResult" class="alert-box hidden" style="margin-top:12px;margin-bottom:0;"></div>
+        </div>
+
         <div class="card">
           <div class="card-header">
             <div class="card-title">Presensi Harian</div>
@@ -1159,6 +1182,81 @@
       if (error) return alert(error.message);
       alert("Pengaturan disimpan!"); window.location.reload();
     });
+
+
+    // ==================== SCAN ABSEN NFC DARI HP GURU / USB READER (v6) ====================
+    let GURU_NFC_CTRL = null;
+
+    async function toggleGuruWebNfc() {
+      const btn = document.getElementById("btnGuruNfcToggle");
+      const badge = document.getElementById("guruNfcBadge");
+      const statusEl = document.getElementById("guruNfcStatus");
+
+      if (GURU_NFC_CTRL) {
+        GURU_NFC_CTRL.abort();
+        GURU_NFC_CTRL = null;
+        btn.textContent = "Aktifkan Scan NFC HP (Android)";
+        btn.className = "btn btn-blue";
+        badge.textContent = "NFC Nonaktif";
+        badge.className = "badge badge-blue";
+        statusEl.textContent = "Scan NFC HP dimatikan.";
+        return;
+      }
+
+      try {
+        btn.disabled = true;
+        btn.textContent = "Mengaktifkan NFC...";
+        GURU_NFC_CTRL = await window.startWebNfcReader(
+          (uid) => prosesScanNfcGuru(uid),
+          (msg) => { statusEl.textContent = msg; }
+        );
+        btn.textContent = "Matikan Scan NFC HP";
+        btn.className = "btn btn-danger";
+        badge.textContent = "NFC HP AKTIF";
+        badge.className = "badge badge-green";
+      } catch (err) {
+        alert(err.message);
+        statusEl.textContent = err.message;
+        btn.textContent = "Aktifkan Scan NFC HP (Android)";
+        btn.className = "btn btn-blue";
+      } finally {
+        btn.disabled = false;
+      }
+    }
+
+    async function prosesScanNfcGuru(rawUid) {
+      const uid = window.normalizeNfcUid(rawUid);
+      if (!uid) return;
+      const resBox = document.getElementById("guruNfcResult");
+      resBox.className = "alert-box";
+      resBox.innerHTML = `Memproses kartu <strong>${uid}</strong>...`;
+      resBox.classList.remove("hidden");
+
+      try {
+        const { data, error } = await window.sb.rpc("catat_tap_rfid", { p_uid: uid });
+        if (error) throw error;
+        if (data && data.sukses) {
+          if (!data.sudah_absen) {
+            window.playNfcBeep("ok");
+            resBox.className = "alert-box alert-success";
+            resBox.innerHTML = `<strong>Presensi Berhasil!</strong> — <strong>${data.nama}</strong> (Kelas ${data.kelas}) • Hadir | Jam <strong>${data.waktu}</strong> (${data.keterangan})`;
+          } else {
+            window.playNfcBeep("warn");
+            resBox.className = "alert-box";
+            resBox.innerHTML = `<strong>Presensi Sudah Dilakukan</strong> — <strong>${data.nama}</strong> (Kelas ${data.kelas}) • Hadir | Jam terpagi <strong>${data.waktu}</strong>`;
+          }
+          await Promise.all([loadPresensiHarian(), loadRekapPresensiBulanan(), loadDashboardEws()]);
+        } else {
+          window.playNfcBeep("err");
+          resBox.className = "alert-box alert-error";
+          resBox.innerHTML = `<strong>Kartu Belum Terdaftar</strong> (UID: <code>${uid}</code>). Minta Super Admin / Admin mendaftarkan kartu ini terlebih dahulu.`;
+        }
+      } catch (err) {
+        window.playNfcBeep("err");
+        resBox.className = "alert-box alert-error";
+        resBox.textContent = "Gagal memproses presensi NFC: " + err.message;
+      }
+    }
 
     async function logout() { await window.sb.auth.signOut(); window.location.href = "index.html"; }
     init();

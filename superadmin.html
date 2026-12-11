@@ -4,12 +4,12 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <title>SAPA GREGED — Dashboard Super Admin Pusat</title>
-  <link rel="stylesheet" href="assets/style.css" />
+  <link rel="stylesheet" href="assets/style.css?v=6.1" />
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.4/dist/chart.umd.min.js"></script>
   <script src="https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js"></script>
   <script src="config.js"></script>
-  <script src="assets/app-core.js"></script>
+  <script src="assets/app-core.js?v=6.1"></script>
 </head>
 <body>
   <header class="topbar no-print">
@@ -34,6 +34,7 @@
       <button class="nav-item active" onclick="switchTab('sa-overview', this)">Analitik &amp; Performa Sekolah</button>
       <button class="nav-item" onclick="switchTab('sa-sekolah', this)">Kelola Sekolah (NPSN &amp; Nama)</button>
       <button class="nav-item" onclick="switchTab('sa-admin', this)">Kelola Akun Admin Sekolah</button>
+      <button class="nav-item" onclick="switchTab('sa-nfc', this); loadNfcSiswaSuperAdmin();">Daftar Kartu NFC Siswa</button>
       <button class="nav-item" onclick="switchTab('sa-atp', this)">Master Materi, TP &amp; ATP Global</button>
       <button class="nav-item" onclick="switchTab('sa-pengumuman', this)">Pengumuman Pusat</button>
       <button class="nav-item" onclick="switchTab('sa-tampilan', this)">Tampilan, Logo &amp; Google Drive</button>
@@ -103,6 +104,72 @@
           <div class="card-header"><div class="card-title">Daftar Semua Akun Admin Sekolah</div></div>
           <div class="table-wrap">
             <table><thead><tr><th>Nama Admin</th><th>Email</th><th>Sekolah</th><th>Status</th><th>Aksi</th></tr></thead><tbody id="tbSaAdmin"></tbody></table>
+          </div>
+        </div>
+      </section>
+
+      <!-- 3B. PENDAFTARAN ALAMAT NFC SEMUA SISWA (HP WEB NFC & PC FPC/USB READER) -->
+      <section id="sa-nfc" class="tab-panel hidden">
+        <div class="card" style="border-left:5px solid #facc15;">
+          <div class="card-header">
+            <div class="card-title">Registrasi Alamat Kartu NFC Siswa (Semua Sekolah)</div>
+            <span id="saNfcBadge" class="badge badge-blue">Scanner Siap</span>
+          </div>
+
+          <!-- KOTAK TARGET SISWA AKTIF -->
+          <div id="saNfcTargetBox" class="alert-box" style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;">
+            <div>
+              <div style="font-size:11.5px;text-transform:uppercase;font-weight:700;color:#854d0e;">Target Siswa Aktif untuk Didaftarkan Kartunya:</div>
+              <div id="saNfcTargetLabel" style="font-size:16px;font-weight:800;color:#1e3a8a;margin-top:2px;">Belum ada siswa dipilih — klik tombol "Pilih &amp; Scan" pada daftar di bawah</div>
+            </div>
+            <label style="display:flex;align-items:center;gap:6px;font-weight:700;color:#1e3a8a;cursor:pointer;background:#fff;padding:8px 12px;border-radius:10px;border:1.5px solid #dbeafe;">
+              <input type="checkbox" id="chkSaAutoNext" checked /> Mode Auto-Next (Otomatis siswa berikutnya)
+            </label>
+          </div>
+
+          <!-- DUAL MODE SCANNER: HP ANDROID WEB NFC & PC FPC/USB READER -->
+          <div class="grid-2" style="align-items:end;margin-top:12px;">
+            <div>
+              <button type="button" id="btnSaNfcToggle" class="btn btn-blue" style="width:100%;" onclick="toggleSaWebNfc()">
+                Aktifkan NFC HP (Android)
+              </button>
+              <div id="saNfcStatus" style="font-size:12px;color:#475569;margin-top:6px;">
+                Gunakan Chrome Android dengan NFC aktif untuk menempelkan kartu langsung di belakang HP.
+              </div>
+            </div>
+            <div>
+              <label style="display:block;font-size:13px;font-weight:600;color:#1e3a8a;margin-bottom:5px;">
+                Mode PC: Scan via FPC / USB NFC Reader (Otomatis Enter)
+              </label>
+              <div class="flex" style="gap:6px;">
+                <input type="text" id="saUsbNfcInput" class="input" placeholder="Fokuskan kursor di sini lalu tempel kartu di USB Reader..." onkeydown="if(event.key==='Enter'){event.preventDefault();simpanUidKeTargetSiswa(this.value);this.value='';}" />
+                <button type="button" class="btn btn-yellow btn-sm" onclick="document.getElementById('saUsbNfcInput').focus()">Fokus</button>
+              </div>
+            </div>
+          </div>
+
+          <div id="saNfcFeedback" class="alert-box hidden" style="margin-top:12px;margin-bottom:0;"></div>
+        </div>
+
+        <div class="card">
+          <div class="card-header">
+            <div class="card-title">Daftar Siswa &amp; Status Kartu NFC (<span id="saNfcCountLabel">0</span>)</div>
+            <div class="flex" style="gap:8px;flex-wrap:wrap;">
+              <select id="nfcFltSekolah" class="input" style="width:210px;" onchange="onNfcSekolahChange()"></select>
+              <select id="nfcFltKelas" class="input" style="width:120px;" onchange="renderSaNfcTable()"><option value="">Semua Kelas</option></select>
+              <select id="nfcFltStatus" class="input" style="width:155px;" onchange="renderSaNfcTable()">
+                <option value="SEMUA">Semua Kartu</option>
+                <option value="BELUM" selected>Belum Terdaftar</option>
+                <option value="SUDAH">Sudah Terdaftar</option>
+              </select>
+              <input id="nfcCari" class="input" style="width:180px;" placeholder="Cari nama / NIPD..." oninput="renderSaNfcTable()" />
+            </div>
+          </div>
+          <div class="table-wrap">
+            <table>
+              <thead><tr><th>Kelas</th><th>NIPD</th><th>Nama Siswa</th><th>Alamat UID NFC</th><th>Aksi</th></tr></thead>
+              <tbody id="tbSaNfcSiswa"></tbody>
+            </table>
           </div>
         </div>
       </section>
@@ -204,7 +271,7 @@
           </p>
           <form id="formAddLogo" class="grid-3" style="margin-bottom:16px;">
             <div class="form-group"><label>Nama Sekolah (Tooltip)</label><input id="lgNama" class="input" placeholder="SDN 2 Greged" required /></div>
-            <div class="form-group"><label>Upload Gambar (Maks 5 MB — Otomatis Bulat)</label>
+            <div class="form-group"><label>Upload Gambar (Maks 5 MB — PNG Asli / JPG Bulat)</label>
               <input id="lgFile" type="file" accept="image/*" onchange="konversiLogoStrip(this)" style="margin-bottom:6px;" />
               <input id="lgUrl" class="input" placeholder="https://... atau otomatis terisi" required />
             </div>
@@ -216,8 +283,27 @@
         </div>
       </section>
 
-      <!-- 7. ARSIP & RESET TAHUN AJARAN -->
+      <!-- 7. ARSIP & RESET TAHUN AJARAN + BACKUP KE GOOGLE DRIVE PER SEKOLAH -->
       <section id="sa-arsip" class="tab-panel hidden">
+        <div class="card" style="border-left:5px solid #1d4ed8;">
+          <div class="card-header">
+            <div class="card-title">Backup Data Sekolah ke Google Drive (Otomatis Per Folder Sekolah)</div>
+            <button type="button" id="btnBackupAllDrive" class="btn btn-blue btn-sm" onclick="backupSemuaSekolahKeDrive()">
+              Backup SEMUA Sekolah ke Drive
+            </button>
+          </div>
+          <p style="font-size:13px;color:#475569;margin-bottom:12px;">
+            Klik tombol <strong>Backup ke Drive</strong> pada sekolah mana pun (atau backup semua sekaligus). File Excel (<code>.xlsx</code>) terbaru berisi <em>Siswa, Presensi, Jurnal, Nilai, BK, dan Akun PTK</em> otomatis tersimpan di folder Google Drive: <strong>Folder Induk &rarr; Nama Sekolah &rarr; BACKUP_DATA_SEKOLAH</strong>.
+          </p>
+          <div id="saBackupProgress" class="alert-box hidden"></div>
+          <div class="table-wrap">
+            <table>
+              <thead><tr><th>NPSN</th><th>Nama Sekolah</th><th>Tahun Ajaran</th><th>Backup Terakhir di Drive</th><th>Aksi Backup</th></tr></thead>
+              <tbody id="tbSaBackupDrive"></tbody>
+            </table>
+          </div>
+        </div>
+
         <div class="card" style="border-left:5px solid #dc2626;">
           <div class="card-header"><div class="card-title" style="color:#991b1b;">Arsipkan &amp; Reset Data (Mulai Tahun Ajaran Baru)</div></div>
           <div class="grid-3">
@@ -328,6 +414,7 @@
 
       document.getElementById("tbSaPengumuman").innerHTML = (pengumumans || []).map(p => `<tr><td>${window.formatTanggalID(p.created_at)}</td><td><strong>${p.judul}</strong></td><td>${p.isi}</td><td>${(p.target_roles||[]).map(t=>`<span class="badge badge-yellow" style="margin:2px;">${t}</span>`).join("")}</td><td><button class="btn btn-danger btn-sm" onclick="hapusPengumumanSa('${p.id}')">Hapus</button></td></tr>`).join("") || `<tr><td colspan="5" style="text-align:center;">Belum ada pengumuman pusat.</td></tr>`;
 
+      renderTabelBackupDrive();
       document.getElementById("tbSaArsip").innerHTML = (arsips || []).map(a => `<tr><td>${window.formatTanggalID(a.created_at)}</td><td><strong>${a.sekolah?.nama_sekolah||"-"}</strong></td><td>${a.tahun_ajaran}</td><td><span class="badge badge-blue">${a.tipe_arsip}</span></td><td>Siswa:${a.ringkasan?.siswa_aktif||0} | Presensi:${a.ringkasan?.total_presensi||0}</td></tr>`).join("") || `<tr><td colspan="5" style="text-align:center;">Belum ada arsip.</td></tr>`;
     }
 
@@ -444,6 +531,295 @@
       if (prompt(`Ketik "RESET" untuk arsipkan TA ${lama} & reset ke TA ${baru}:`) !== "RESET") return;
       const { data, error } = await window.sb.rpc("superadmin_arsip_dan_reset_tahun", { p_tahun_lama: lama, p_tahun_baru: baru });
       if (error) return alert(error.message); alert(data?.pesan || "Selesai!"); await loadSemuaDataSuperAdmin();
+    }
+
+
+    // ==================== REGISTRASI KARTU NFC SEMUA SISWA (SUPER ADMIN v6) ====================
+    let SA_NFC = { siswaAll: [], filtered: [], activeTargetId: null, nfcCtrl: null };
+
+    async function loadNfcSiswaSuperAdmin() {
+      const selSek = document.getElementById("nfcFltSekolah");
+      const curSek = selSek.value;
+      selSek.innerHTML = SA.sekolahList.map(sk => `<option value="${sk.id}">${sk.nama_sekolah} (${sk.npsn})</option>`).join("");
+      if (curSek && SA.sekolahList.some(x => x.id === curSek)) selSek.value = curSek;
+      await onNfcSekolahChange();
+    }
+
+    async function onNfcSekolahChange() {
+      const sekId = document.getElementById("nfcFltSekolah").value;
+      if (!sekId) return;
+      const { data } = await window.sb.from("siswa").select("id, sekolah_id, kelas, nipd, nama_siswa, uid_rfid, status")
+        .eq("sekolah_id", sekId).eq("status", "AKTIF").order("kelas").order("nama_siswa");
+      SA_NFC.siswaAll = data || [];
+      SA_NFC.activeTargetId = null;
+
+      const kelasList = [...new Set(SA_NFC.siswaAll.map(s => s.kelas))].sort();
+      document.getElementById("nfcFltKelas").innerHTML = `<option value="">Semua Kelas</option>` + kelasList.map(k => `<option value="${k}">Kelas ${k}</option>`).join("");
+      renderSaNfcTable();
+    }
+
+    function renderSaNfcTable() {
+      const kls = document.getElementById("nfcFltKelas").value;
+      const st = document.getElementById("nfcFltStatus").value;
+      const q = (document.getElementById("nfcCari").value || "").toLowerCase();
+
+      SA_NFC.filtered = SA_NFC.siswaAll.filter(s => {
+        const hasUid = !!(s.uid_rfid && String(s.uid_rfid).trim() !== "");
+        if (kls && s.kelas !== kls) return false;
+        if (st === "BELUM" && hasUid) return false;
+        if (st === "SUDAH" && !hasUid) return false;
+        if (q && !s.nama_siswa.toLowerCase().includes(q) && !String(s.nipd || "").toLowerCase().includes(q)) return false;
+        return true;
+      });
+
+      const totalSudah = SA_NFC.siswaAll.filter(s => s.uid_rfid && String(s.uid_rfid).trim() !== "").length;
+      document.getElementById("saNfcCountLabel").textContent = `${SA_NFC.filtered.length} tampil • ${totalSudah}/${SA_NFC.siswaAll.length} terdaftar`;
+
+      // Jika belum ada target aktif dan ada siswa di daftar, otomatis pilih siswa pertama
+      if (!SA_NFC.activeTargetId && SA_NFC.filtered.length > 0) {
+        SA_NFC.activeTargetId = SA_NFC.filtered[0].id;
+      }
+      updateTargetLabelUi();
+
+      document.getElementById("tbSaNfcSiswa").innerHTML = SA_NFC.filtered.map(s => {
+        const isTarget = s.id === SA_NFC.activeTargetId;
+        const rowStyle = isTarget ? 'style="background:#fefce8;outline:2px solid #facc15;"' : '';
+        return `<tr ${rowStyle}>
+          <td><span class="badge badge-blue">${s.kelas}</span></td>
+          <td><strong>${s.nipd}</strong></td>
+          <td><strong>${s.nama_siswa}</strong> ${isTarget ? '<span class="badge badge-yellow">TARGET SCAN</span>' : ''}</td>
+          <td>${s.uid_rfid ? `<span class="badge badge-green">${s.uid_rfid}</span>` : `<span class="badge badge-red">Belum Ada</span>`}</td>
+          <td style="white-space:nowrap;">
+            <button class="btn ${isTarget ? 'btn-yellow' : 'btn-blue'} btn-sm" onclick="pilihTargetNfc('${s.id}')">${isTarget ? 'Menunggu Kartu...' : 'Pilih & Scan'}</button>
+            ${s.uid_rfid ? `<button class="btn btn-danger btn-sm" onclick="hapusUidSiswaSa('${s.id}','${s.nama_siswa.replace(/'/g,"")}')">Hapus UID</button>` : ''}
+          </td>
+        </tr>`;
+      }).join("") || `<tr><td colspan="5" style="text-align:center;">Tidak ada siswa sesuai filter.</td></tr>`;
+    }
+
+    function updateTargetLabelUi() {
+      const target = SA_NFC.siswaAll.find(s => s.id === SA_NFC.activeTargetId);
+      const lbl = document.getElementById("saNfcTargetLabel");
+      if (target) {
+        lbl.innerHTML = `[Kelas ${target.kelas}] ${target.nama_siswa} (NIPD: ${target.nipd}) ${target.uid_rfid ? '— UID saat ini: ' + target.uid_rfid : '— Siap tempel kartu!'}`;
+      } else {
+        lbl.textContent = 'Belum ada siswa dipilih — klik tombol "Pilih & Scan" pada daftar di bawah';
+      }
+    }
+
+    function pilihTargetNfc(siswaId) {
+      SA_NFC.activeTargetId = siswaId;
+      renderSaNfcTable();
+      // Fokuskan otomatis ke kotak USB Reader jika di PC
+      const usbInp = document.getElementById("saUsbNfcInput");
+      if (usbInp && window.innerWidth > 860) usbInp.focus();
+    }
+
+    async function toggleSaWebNfc() {
+      const btn = document.getElementById("btnSaNfcToggle");
+      const badge = document.getElementById("saNfcBadge");
+      const statusEl = document.getElementById("saNfcStatus");
+
+      if (SA_NFC.nfcCtrl) {
+        SA_NFC.nfcCtrl.abort();
+        SA_NFC.nfcCtrl = null;
+        btn.textContent = "Aktifkan NFC HP (Android)";
+        btn.className = "btn btn-blue";
+        badge.textContent = "Scanner Siap";
+        badge.className = "badge badge-blue";
+        statusEl.textContent = "NFC HP dimatikan.";
+        return;
+      }
+
+      try {
+        btn.disabled = true; btn.textContent = "Mengaktifkan NFC...";
+        SA_NFC.nfcCtrl = await window.startWebNfcReader(
+          (uid) => simpanUidKeTargetSiswa(uid),
+          (msg) => { statusEl.textContent = msg; }
+        );
+        btn.textContent = "Matikan NFC HP";
+        btn.className = "btn btn-danger";
+        badge.textContent = "NFC HP AKTIF";
+        badge.className = "badge badge-green";
+      } catch (err) {
+        alert(err.message);
+        statusEl.textContent = err.message;
+        btn.textContent = "Aktifkan NFC HP (Android)";
+        btn.className = "btn btn-blue";
+      } finally { btn.disabled = false; }
+    }
+
+    async function simpanUidKeTargetSiswa(rawUid) {
+      const uid = window.normalizeNfcUid(rawUid);
+      if (!uid) return;
+      const fb = document.getElementById("saNfcFeedback");
+      const target = SA_NFC.siswaAll.find(s => s.id === SA_NFC.activeTargetId);
+      if (!target) {
+        window.playNfcBeep("err");
+        fb.className = "alert-box alert-error";
+        fb.textContent = `Kartu ${uid} terbaca, tetapi belum ada siswa target yang dipilih.`;
+        fb.classList.remove("hidden");
+        return;
+      }
+
+      try {
+        // Cek apakah UID sudah dipakai siswa lain di seluruh database
+        const { data: existing } = await window.sb.from("siswa").select("id, nama_siswa, kelas, sekolah(nama_sekolah)").eq("uid_rfid", uid).maybeSingle();
+        if (existing && existing.id !== target.id) {
+          window.playNfcBeep("err");
+          fb.className = "alert-box alert-error";
+          fb.innerHTML = `<strong>Kartu Duplikat!</strong> UID <code>${uid}</code> sudah terdaftar milik <strong>${existing.nama_siswa}</strong> (Kelas ${existing.kelas}, ${existing.sekolah?.nama_sekolah || '-'}).`;
+          fb.classList.remove("hidden");
+          return;
+        }
+
+        const { error } = await window.sb.from("siswa").update({ uid_rfid: uid }).eq("id", target.id);
+        if (error) throw error;
+
+        window.playNfcBeep("ok");
+        target.uid_rfid = uid;
+        fb.className = "alert-box alert-success";
+        fb.innerHTML = `<strong>Berhasil!</strong> Kartu <code>${uid}</code> telah didaftarkan ke <strong>${target.nama_siswa}</strong> (Kelas ${target.kelas}).`;
+        fb.classList.remove("hidden");
+
+        // Auto-Next ke siswa berikutnya di daftar
+        if (document.getElementById("chkSaAutoNext").checked) {
+          const curIdx = SA_NFC.filtered.findIndex(s => s.id === target.id);
+          const nextStudent = SA_NFC.filtered[curIdx + 1] || null;
+          SA_NFC.activeTargetId = nextStudent ? nextStudent.id : null;
+        }
+        renderSaNfcTable();
+        const usbInp = document.getElementById("saUsbNfcInput");
+        if (usbInp && window.innerWidth > 860) usbInp.focus();
+      } catch (err) {
+        window.playNfcBeep("err");
+        fb.className = "alert-box alert-error";
+        fb.textContent = "Gagal menyimpan UID: " + err.message;
+        fb.classList.remove("hidden");
+      }
+    }
+
+    async function hapusUidSiswaSa(id, nama) {
+      if (!confirm(`Kosongkan alamat kartu NFC milik "${nama}"?`)) return;
+      const { error } = await window.sb.from("siswa").update({ uid_rfid: null }).eq("id", id);
+      if (error) return alert(error.message);
+      const sw = SA_NFC.siswaAll.find(s => s.id === id);
+      if (sw) sw.uid_rfid = null;
+      renderSaNfcTable();
+    }
+
+
+    // ==================== BACKUP KE GOOGLE DRIVE PER SEKOLAH (SUPER ADMIN v6.1) ====================
+    let SA_BACKUP_LINKS = JSON.parse(localStorage.getItem("sa_backup_drive_links") || "{}");
+
+    function renderTabelBackupDrive() {
+      const tb = document.getElementById("tbSaBackupDrive");
+      if (!tb) return;
+      tb.innerHTML = SA.sekolahList.map(sk => {
+        const info = SA_BACKUP_LINKS[sk.id];
+        const statusHtml = info
+          ? `<div style="font-size:12px;color:#166534;font-weight:700;">${info.waktu}</div>
+             <div class="flex" style="gap:6px;margin-top:4px;flex-wrap:wrap;">
+               <a href="${info.webUrl}" target="_blank" class="btn btn-outline btn-sm" style="min-height:28px;padding:3px 8px;font-size:11.5px;">Buka File</a>
+               ${info.folderUrl ? `<a href="${info.folderUrl}" target="_blank" class="btn btn-yellow btn-sm" style="min-height:28px;padding:3px 8px;font-size:11.5px;">Buka Folder</a>` : ''}
+             </div>`
+          : `<span style="font-size:12px;color:#64748b;">Belum dibackup di sesi ini</span>`;
+        return `<tr>
+          <td>${sk.npsn}</td>
+          <td><strong>${sk.nama_sekolah}</strong></td>
+          <td>${sk.tahun_ajaran || "-"}</td>
+          <td>${statusHtml}</td>
+          <td style="white-space:nowrap;">
+            <button type="button" class="btn btn-blue btn-sm" id="btnBk_${sk.id}" onclick="backupSatuSekolahKeDrive('${sk.id}')">Backup ke Drive</button>
+            <button type="button" class="btn btn-outline btn-sm" onclick="downloadBackupLokalSa('${sk.id}')">Unduh .xlsx</button>
+          </td>
+        </tr>`;
+      }).join("") || `<tr><td colspan="5" style="text-align:center;">Belum ada sekolah terdaftar.</td></tr>`;
+    }
+
+    async function ambilPaketDataSekolah(sekolahId) {
+      const [{ data: siswa }, { data: pres }, { data: jur }, { data: nil }, { data: bk }, { data: ptk }] = await Promise.all([
+        window.sb.from("siswa").select("*").eq("sekolah_id", sekolahId).order("kelas").order("nama_siswa"),
+        window.sb.from("presensi").select("*").eq("sekolah_id", sekolahId).order("tanggal", { ascending: false }),
+        window.sb.from("jurnal_mengajar").select("*").eq("sekolah_id", sekolahId).order("tanggal", { ascending: false }),
+        window.sb.from("nilai_rapor").select("*").eq("sekolah_id", sekolahId),
+        window.sb.from("catatan_siswa").select("*").eq("sekolah_id", sekolahId).order("tanggal", { ascending: false }),
+        window.sb.from("profil_pengguna").select("nama_lengkap, email, nip, role, peran_guru, kelas_pengampu, mapel_pengampu, status").eq("sekolah_id", sekolahId)
+      ]);
+      return {
+        Siswa: siswa || [],
+        Presensi: pres || [],
+        Jurnal_Mengajar: jur || [],
+        Nilai_Raport: nil || [],
+        Catatan_BK: bk || [],
+        Pendidik_PTK: ptk || []
+      };
+    }
+
+    async function backupSatuSekolahKeDrive(sekolahId, silent = false) {
+      const sk = SA.sekolahList.find(x => x.id === sekolahId);
+      if (!sk) return;
+      const btn = document.getElementById("btnBk_" + sekolahId);
+      if (btn) { btn.disabled = true; btn.textContent = "Mengirim..."; }
+      try {
+        const sheetsObj = await ambilPaketDataSekolah(sekolahId);
+        const res = await window.kirimBackupXlsxKeDrive({
+          sekolah: sk,
+          sheetsObj: sheetsObj,
+          tahunAjaran: sk.tahun_ajaran || "2026/2027"
+        });
+        SA_BACKUP_LINKS[sekolahId] = {
+          waktu: new Date().toLocaleString("id-ID"),
+          fileName: res.fileName,
+          webUrl: res.webUrl,
+          folderUrl: res.folderUrl || ""
+        };
+        localStorage.setItem("sa_backup_drive_links", JSON.stringify(SA_BACKUP_LINKS));
+        renderTabelBackupDrive();
+        if (!silent) {
+          alert(`Backup berhasil disimpan ke Google Drive!\nFolder: ${res.folderPath}\nFile: ${res.fileName}`);
+        }
+        return true;
+      } catch (err) {
+        if (!silent) alert("Gagal backup ke Drive: " + err.message);
+        throw err;
+      } finally {
+        if (btn) { btn.disabled = false; btn.textContent = "Backup ke Drive"; }
+      }
+    }
+
+    async function backupSemuaSekolahKeDrive() {
+      if (!SA.sekolahList.length) return alert("Belum ada sekolah terdaftar.");
+      if (!confirm(`Kirim backup Excel (.xlsx) terbaru untuk SEMUA ${SA.sekolahList.length} sekolah ke folder masing-masing di Google Drive?`)) return;
+
+      const btnAll = document.getElementById("btnBackupAllDrive");
+      const prog = document.getElementById("saBackupProgress");
+      btnAll.disabled = true;
+      prog.className = "alert-box";
+      prog.classList.remove("hidden");
+
+      let ok = 0, fail = 0;
+      for (let i = 0; i < SA.sekolahList.length; i++) {
+        const sk = SA.sekolahList[i];
+        prog.textContent = `Memproses backup (${i + 1}/${SA.sekolahList.length}): ${sk.nama_sekolah}...`;
+        try {
+          await backupSatuSekolahKeDrive(sk.id, true);
+          ok++;
+        } catch (err) {
+          fail++;
+          console.error("Gagal backup " + sk.nama_sekolah, err);
+        }
+      }
+      btnAll.disabled = false;
+      prog.className = fail ? "alert-box alert-error" : "alert-box alert-success";
+      prog.textContent = `Selesai! ${ok} sekolah berhasil dibackup ke folder Google Drive masing-masing` + (fail ? `, ${fail} gagal (cek pengaturan Drive Bridge).` : ".");
+    }
+
+    async function downloadBackupLokalSa(sekolahId) {
+      const sk = SA.sekolahList.find(x => x.id === sekolahId);
+      if (!sk) return;
+      const sheetsObj = await ambilPaketDataSekolah(sekolahId);
+      window.exportToXlsx(`BACKUP_${sk.npsn}_${(sk.tahun_ajaran || 'TA').replace('/', '-')}.xlsx`, sheetsObj);
     }
 
     async function logout() { await window.sb.auth.signOut(); window.location.href = "index.html"; }
