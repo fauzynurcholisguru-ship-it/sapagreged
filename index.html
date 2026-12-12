@@ -4,10 +4,10 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <title>SAPA GREGED — Sistem Absensi dan Pengelolaan Administrasi Guru</title>
-  <link rel="stylesheet" href="assets/style.css?v=6.1" />
+  <link rel="stylesheet" href="assets/style.css?v=6.2" />
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <script src="config.js"></script>
-  <script src="assets/app-core.js?v=6.1"></script>
+  <script src="assets/app-core.js?v=6.2"></script>
 </head>
 <body class="portal-page">
   <header class="portal-header">
@@ -245,7 +245,11 @@
       errBox.classList.add("hidden"); btn.disabled = true; btn.textContent = "Memeriksa...";
       try {
         const nisn = document.getElementById("ortuNisn").value.trim(), pin = document.getElementById("ortuPin").value.trim();
-        const { data, error } = await window.sb.rpc("cek_data_anak", { p_nipd: nisn, p_pin: pin });
+        let resOrtu = await window.sb.rpc("cek_data_anak", { p_nipd: nisn, p_pin: pin });
+        if (resOrtu.error && /p_nipd|Could not find the function/i.test(resOrtu.error.message || "")) {
+          resOrtu = await window.sb.rpc("cek_data_anak", { p_nisn: nisn, p_pin: pin });
+        }
+        const { data, error } = resOrtu;
         if (error) throw error;
         if (!data || !data.sukses) throw new Error(data?.pesan || "NIPD atau PIN tidak sesuai.");
         sessionStorage.setItem("ortu_session", JSON.stringify({ nipd: nisn, pin, data }));
