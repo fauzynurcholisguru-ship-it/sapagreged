@@ -346,4 +346,123 @@
     origCetak(opts);
   };
 
+
+  // ==================== WEB NFC & USB READER HELPER (v6) ====================
+  // Menyeragamkan format UID dari Web NFC (a1:b2:c3:d4), USB Reader, maupun ESP32 PN532 -> A1B2C3D4
+  window.normalizeNfcUid = function (raw) {
+    return String(raw || "")
+      .trim()
+      .replace(/[:\-\s]/g, "")
+      .toUpperCase();
+  };
+
+  // Efek suara beep ringan via Web Audio API saat scan kartu berhasil / dobel / gagal
+  window.playNfcBeep = function (type = "ok") {
+    try {
+      const AudioCtx = window.AudioContext || window.webkitAudioContext;
+      if (!AudioCtx) return;
+      const ctx = new AudioCtx();
+      const beep = (freq, dur, delay = 0) => {
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+        osc.type = type === "err" ? "sawtooth" : "sine";
+        osc.frequency.value = freq;
+        gain.gain.setValueAtTime(0.18, ctx.currentTime + delay);
+        gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + delay + dur);
+        osc.connect(gain);
+        gain.connect(ctx.destination);
+        osc.start(ctx.currentTime + delay);
+        osc.stop(ctx.currentTime + delay + dur);
+      };
+      if (type === "ok") {
+        beep(1150, 0.14, 0);
+      } else if (type === "warn") {
+        beep(880, 0.1, 0);
+        beep(880, 0.1, 0.15);
+      } else {
+        beep(320, 0.25, 0);
+      }
+    } catch (e) {}
+  };
+
+  // Menyalakan Web NFC Reader di HP Android (Chrome/Edge HTTPS)
+  window.startWebNfcReader = async function (onUidCallback, onStatusCallback) {
+    if (!("NDEFReader" in window)) {
+      throw new Error("Browser ini belum mendukung Web NFC. Gunakan Google Chrome di HP Android (dengan NFC aktif) atau gunakan USB NFC Reader di PC.");
+    }
+    const ctrl = new AbortController();
+    const ndef = new NDEFReader();
+    await ndef.scan({ signal: ctrl.signal });
+    if (onStatusCallback) onStatusCallback("NFC HP Aktif — Tempelkan kartu ke belakang HP...");
+
+    let lastUid = "";
+    let lastTime = 0;
+
+    ndef.addEventListener("reading", (event) => {
+      const uid = window.normalizeNfcUid(event.serialNumber || "");
+      if (!uid) return;
+      const now = Date.now();
+      // Debounce 1.8 detik agar tidak terbaca berkali-kali dalam satu tempelan
+      if (uid === lastUid && (now - lastTime) < 1800) return;
+      lastUid = uid;
+      lastTime = now;
+      if (onUidCallback) onUidCallback(uid);
+    }, { signal: ctrl.signal });
+
+    ndef.addEventListener("readingerror", () => {
+      if (onStatusCallback) onStatusCallback("Kartu kurang pas, coba tempelkan ulang...");
+    }, { signal: ctrl.signal });
+
+    return ctrl;
+  };
+
+
+  // ==================== BACKUP EXCEL (.XLSX) SEKOLAH KE GOOGLE DRIVE BRIDGE (v6.1) ====================
+  window.kirimBackupXlsxKeDrive = async function ({ sekolah, sheetsObj, tahunAjaran }) {
+    if (!window.XLSX) throw new Error("Library Excel (SheetJS) belum termuat.");
+    const { data: sys } = await window.sb
+      .from("pengaturan_sistem")
+      .select("drive_bridge_url, drive_root_folder_id")
+      .eq("id", 1)
+      .single();
+
+    if (!sys || !sys.drive_bridge_url || !sys.drive_root_folder_id) {
+      throw new Error("URL Google Drive Bridge atau ID Folder Induk belum diatur di menu 'Tampilan, Logo & Google Drive'.");
+    }
+
+    const wb = window.XLSX.utils.book_new();
+    Object.keys(sheetsObj).forEach(sheetName => {
+      const rows = sheetsObj[sheetName] && sheetsObj[sheetName].length ? sheetsObj[sheetName] : [{ info: "Belum ada data" }];
+      const ws = window.XLSX.utils.json_to_sheet(rows);
+      window.XLSX.utils.book_append_sheet(wb, ws, sheetName.slice(0, 31));
+    });
+
+    const base64Data = window.XLSX.write(wb, { bookType: "xlsx", type: "base64" });
+    const now = new Date();
+    const pad = (n) => String(n).padStart(2, "0");
+    const stamp = `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}_${pad(now.getHours())}-${pad(now.getMinutes())}`;
+    const taClean = String(tahunAjaran || "TA").replace(/[\/\s]+/g, "-");
+    const safeName = String(sekolah.nama_sekolah || sekolah.npsn || "Sekolah").replace(/[\\/:*?"<>|\s]+/g, "_");
+    const fileName = `BACKUP_${safeName}_${taClean}_${stamp}.xlsx`;
+
+    const res = await fetch(sys.drive_bridge_url, {
+      method: "POST",
+      redirect: "follow",
+      headers: { "Content-Type": "text/plain;charset=utf-8" },
+      body: JSON.stringify({
+        action: "backup_xlsx",
+        rootFolderId: sys.drive_root_folder_id,
+        namaSekolah: sekolah.nama_sekolah || sekolah.npsn || "Sekolah",
+        fileName: fileName,
+        base64Data: base64Data
+      })
+    });
+
+    const json = await res.json();
+    if (!json || !json.sukses) {
+      throw new Error(json?.pesan || "Gagal mengirim file backup ke Google Drive.");
+    }
+    return json;
+  };
+
 })();
