@@ -4,11 +4,11 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <title>SAPA GREGED — Dashboard Pendidik</title>
-  <link rel="stylesheet" href="assets/style.css?v=6.2" />
+  <link rel="stylesheet" href="assets/style.css?v=7.0" />
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <script src="https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js"></script>
   <script src="config.js"></script>
-  <script src="assets/app-core.js?v=6.2"></script>
+  <script src="assets/app-core.js?v=7.0"></script>
 </head>
 <body>
   <header class="topbar no-print">
@@ -39,6 +39,7 @@
       <button class="nav-item" onclick="switchTab('tab-atp', this)">Materi, TP &amp; ATP</button>
       <button class="nav-item" onclick="switchTab('tab-bk', this)">Catatan Siswa &amp; BK</button>
       <button class="nav-item" onclick="switchTab('tab-nilai', this)">Nilai Raport (UH 1-10)</button>
+      <button class="nav-item" onclick="switchTab('tab-eskul', this)">Eskul &amp; Kokurikuler</button>
       <button class="nav-item" onclick="switchTab('tab-ai', this)">Administrasi Guru (AI)</button>
       <button class="nav-item" onclick="switchTab('tab-arsip-drive', this)">Arsip Administrasi Saya</button>
       <button class="nav-item" onclick="switchTab('tab-pengaturan', this)">Pengaturan &amp; API Key</button>
@@ -351,6 +352,34 @@
         </div>
       </section>
 
+      <!-- 7B. ESKUL & KOKURIKULER (SESUAI INPUTAN ADMIN SEKOLAH, DIISI NILAI OLEH WALI KELAS) -->
+      <section id="tab-eskul" class="tab-panel hidden">
+        <div class="card">
+          <div class="card-header">
+            <div class="card-title">Penilaian Ekstrakurikuler &amp; Kokurikuler — Kelas <span class="lbl-kelas"></span></div>
+            <div class="flex" style="gap:8px;flex-wrap:wrap;">
+              <select id="eskulSelect" class="input" style="width:230px;" onchange="loadNilaiEskul()"></select>
+              <select id="eskulSemester" class="input" style="width:125px;" onchange="loadNilaiEskul()">
+                <option value="Ganjil">Ganjil</option>
+                <option value="Genap">Genap</option>
+              </select>
+              <button class="btn btn-blue btn-sm" onclick="simpanNilaiEskulBulk()">Simpan Nilai</button>
+              <button class="btn btn-yellow btn-sm" onclick="cetakNilaiEskul()">Cetak (F4)</button>
+              <button class="btn btn-outline btn-sm" onclick="simpanEskulKeDrive()">Simpan PDF ke Drive</button>
+            </div>
+          </div>
+          <div id="eskulEmptyNotice" class="alert-box hidden">
+            Admin Sekolah belum menambahkan daftar Ekstrakurikuler / Kokurikuler. Silakan minta Admin Sekolah menginputkannya di menu <strong>Eskul &amp; Kokurikuler</strong>.
+          </div>
+          <div class="table-wrap">
+            <table>
+              <thead><tr><th>No</th><th>NIPD</th><th>Nama Siswa</th><th>Nilai (0–100)</th><th>Predikat</th><th>Keterangan / Capaian</th></tr></thead>
+              <tbody id="tbNilaiEskul"></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
       <!-- 8. GENERATOR ADMINISTRASI GURU DINAMIS (RPM CUSTOM / DEFAULT + PROTA/PROMES + LKPD + BANK SOAL) -->
       <section id="tab-ai" class="tab-panel hidden">
         <div id="aiLockedBanner" class="alert-box hidden">
@@ -401,6 +430,7 @@
           <p style="font-size:13px;color:#64748b;margin-bottom:14px;">
             Seluruh dokumen administrasi yang Anda simpan otomatis tersusun rapi ke folder Google Drive sesuai <strong>Sekolah &rarr; Nama Guru &rarr; Jenis Administrasi</strong>. Klik judul untuk membuka dokumen atau hapus bila tidak diperlukan.
           </p>
+          <div id="arsipFilterPills" class="flex" style="gap:6px;flex-wrap:wrap;margin-bottom:14px;"></div>
           <div id="containerArsipTerkelompok"></div>
         </div>
       </section>
@@ -486,6 +516,7 @@
       renderDynamicAiFields(); onJurKategoriChange();
       updateUiModeKurikulum();
       await loadMasterAtp();
+      await loadMasterEskulGuru();
       await onKelasChange();
       await loadArsipDriveGuru();
     }
@@ -536,6 +567,7 @@
       STATE.modeKurikulum = modeBaru;
       updateUiModeKurikulum();
       await loadMasterAtp();
+      await loadMasterEskulGuru();
       onJurMapelChange(); onAiMapelChange(); renderGuruAtpTable();
     }
 
@@ -544,7 +576,8 @@
       const { data, error } = await window.sb.rpc("salin_global_ke_hibrid_guru");
       if (error) return alert(error.message);
       alert(data?.pesan || "Berhasil disalin ulang!");
-      await loadMasterAtp(); onJurMapelChange(); onAiMapelChange(); renderGuruAtpTable();
+      await loadMasterAtp();
+      await loadMasterEskulGuru(); onJurMapelChange(); onAiMapelChange(); renderGuruAtpTable();
     }
 
     async function loadMasterAtp() {
@@ -626,13 +659,16 @@
       };
       const res = id ? await window.sb.from("master_atp").update(payload).eq("id", id) : await window.sb.from("master_atp").insert(payload);
       if (res.error) return alert(res.error.message);
-      resetGuruAtpForm(); await loadMasterAtp(); onJurMapelChange(); onAiMapelChange(); renderGuruAtpTable();
+      resetGuruAtpForm(); await loadMasterAtp();
+      await loadMasterEskulGuru(); onJurMapelChange(); onAiMapelChange(); renderGuruAtpTable();
     });
-    async function hapusGuruAtp(id) { if (!confirm("Hapus baris ini?")) return; await window.sb.from("master_atp").delete().eq("id", id); await loadMasterAtp(); onJurMapelChange(); onAiMapelChange(); renderGuruAtpTable(); }
+    async function hapusGuruAtp(id) { if (!confirm("Hapus baris ini?")) return; await window.sb.from("master_atp").delete().eq("id", id); await loadMasterAtp();
+      await loadMasterEskulGuru(); onJurMapelChange(); onAiMapelChange(); renderGuruAtpTable(); }
     async function hapusSemuaAtpGuru() {
       if (!confirm(`Hapus semua data Materi/TP/ATP pada mode ${STATE.modeKurikulum} milik Anda?`)) return;
       await window.sb.from("master_atp").delete().eq("guru_id", STATE.profil.id).eq("sumber_mode", STATE.modeKurikulum);
-      await loadMasterAtp(); onJurMapelChange(); onAiMapelChange(); renderGuruAtpTable();
+      await loadMasterAtp();
+      await loadMasterEskulGuru(); onJurMapelChange(); onAiMapelChange(); renderGuruAtpTable();
     }
     function downloadFormatAtpXlsx() {
       window.exportToXlsx("format_materi_tp_atp.xlsx", { Master_TP_ATP: [{ kelas: "3", fase: "B", mata_pelajaran: "Matematika", materi: "Perkalian", kode_atp: "ATP.MAT.3.1", tp: "Menyelesaikan perkalian", atp: "Menghitung perkalian penjumlahan berulang" }] });
@@ -652,7 +688,8 @@
         const { error } = await window.sb.from("master_atp").insert(payload);
         if (error) throw error;
         alert(`Berhasil mengunggah ${payload.length} data ke mode ${STATE.modeKurikulum}!`);
-        await loadMasterAtp(); onJurMapelChange(); onAiMapelChange(); renderGuruAtpTable();
+        await loadMasterAtp();
+      await loadMasterEskulGuru(); onJurMapelChange(); onAiMapelChange(); renderGuruAtpTable();
       } catch (err) { alert(err.message); } finally { input.value = ""; }
     }
 
@@ -661,7 +698,7 @@
       document.querySelectorAll(".lbl-kelas").forEach(el => el.textContent = STATE.kelasAktif);
       onJurMapelChange(); onAiMapelChange(); renderGuruAtpTable();
       await loadSiswa();
-      await Promise.all([loadDashboardEws(), loadPresensiHarian(), loadRekapPresensiBulanan(), loadJurnal(), loadBk(), loadNilai()]);
+      await Promise.all([loadDashboardEws(), loadPresensiHarian(), loadRekapPresensiBulanan(), loadJurnal(), loadBk(), loadNilai(), loadNilaiEskul()]);
     }
 
     // ==================== SISWA (READ ONLY, TANPA CALISTUNG) ====================
@@ -735,7 +772,7 @@
             <option value="I" ${st==='I'?'selected':''}>Izin (I)</option>
             <option value="A" ${st==='A'?'selected':''}>Alpa (A)</option>
           </select></td>
-          <td><strong>${rec?.waktu_masuk || "-"}</strong></td>
+          <td><strong>${rec?.waktu_masuk ? String(rec.waktu_masuk).slice(0, 8) : "-"}</strong></td>
           <td>${rec?.keterangan || (!rec ? "Belum Tap" : "-")}</td>
           <td>${metodeBadge}</td></tr>`;
       }).join("");
@@ -1112,21 +1149,46 @@
       } catch (err) { alert("Gagal menyimpan administrasi: " + err.message); }
     }
 
+    let ARSIP_FILTER_AKTIF = "SEMUA";
+
     async function loadArsipDriveGuru() {
       const { data } = await window.sb.from("arsip_administrasi_guru").select("*").eq("guru_id", STATE.profil.id).order("created_at", { ascending: false });
       STATE.arsipList = data || [];
+      renderArsipTerkelompok();
+    }
+
+    function setFilterArsip(kel) {
+      ARSIP_FILTER_AKTIF = kel;
+      renderArsipTerkelompok();
+    }
+
+    function renderArsipTerkelompok() {
+      const pillsEl = document.getElementById("arsipFilterPills");
       const wrap = document.getElementById("containerArsipTerkelompok");
       if (!STATE.arsipList.length) {
-        wrap.innerHTML = `<div class="alert-box">Belum ada administrasi tersimpan. Gunakan tombol <strong>Simpan ke Drive</strong> pada menu Administrasi AI, Jurnal, Presensi, Nilai, atau BK.</div>`;
+        pillsEl.innerHTML = "";
+        wrap.innerHTML = `<div class="alert-box">Belum ada administrasi tersimpan. Gunakan tombol <strong>Simpan ke Drive</strong> pada menu Administrasi AI, Jurnal, Presensi, Nilai, Eskul, atau BK.</div>`;
         return;
       }
-      const grouped = {};
-      STATE.arsipList.forEach(a => { if (!grouped[a.kelompok]) grouped[a.kelompok] = []; grouped[a.kelompok].push(a); });
 
-      wrap.innerHTML = Object.keys(grouped).map(kel => `
+      const grouped = {};
+      STATE.arsipList.forEach(a => {
+        const k = a.kelompok || "Lainnya";
+        if (!grouped[k]) grouped[k] = [];
+        grouped[k].push(a);
+      });
+
+      const keys = Object.keys(grouped).sort();
+      if (ARSIP_FILTER_AKTIF !== "SEMUA" && !grouped[ARSIP_FILTER_AKTIF]) ARSIP_FILTER_AKTIF = "SEMUA";
+
+      pillsEl.innerHTML = `<button type="button" class="btn btn-sm ${ARSIP_FILTER_AKTIF==='SEMUA'?'btn-blue':'btn-outline'}" onclick="setFilterArsip('SEMUA')">Semua Jenis (${STATE.arsipList.length})</button>` +
+        keys.map(k => `<button type="button" class="btn btn-sm ${ARSIP_FILTER_AKTIF===k?'btn-blue':'btn-outline'}" onclick="setFilterArsip('${k.replace(/'/g,"\'")}')">${k} (${grouped[k].length})</button>`).join("");
+
+      const shownKeys = ARSIP_FILTER_AKTIF === "SEMUA" ? keys : [ARSIP_FILTER_AKTIF];
+      wrap.innerHTML = shownKeys.map(kel => `
         <div class="folder-group">
           <div class="folder-group-head">
-            <span>${kel}</span>
+            <span>Folder Jenis: ${kel}</span>
             <span class="badge badge-blue">${grouped[kel].length} Dokumen</span>
           </div>
           <div>
@@ -1256,6 +1318,130 @@
         resBox.className = "alert-box alert-error";
         resBox.textContent = "Gagal memproses presensi NFC: " + err.message;
       }
+    }
+
+
+    // ==================== ESKUL & KOKURIKULER (GURU WALI KELAS v7) ====================
+    let MASTER_ESKUL = [];
+
+    async function loadMasterEskulGuru() {
+      const { data } = await window.sb.from("master_eskul_kokurikuler")
+        .select("*")
+        .eq("sekolah_id", STATE.sekolah.id)
+        .eq("aktif", true)
+        .order("jenis")
+        .order("nama_kegiatan");
+      MASTER_ESKUL = data || [];
+      const sel = document.getElementById("eskulSelect");
+      const notice = document.getElementById("eskulEmptyNotice");
+      if (!MASTER_ESKUL.length) {
+        sel.innerHTML = `<option value="">-- Belum ada kegiatan --</option>`;
+        notice.classList.remove("hidden");
+      } else {
+        notice.classList.add("hidden");
+        sel.innerHTML = MASTER_ESKUL.map(k => `<option value="${k.id}">[${k.jenis}] ${k.nama_kegiatan}</option>`).join("");
+      }
+      if (STATE.sekolah?.semester) {
+        document.getElementById("eskulSemester").value = STATE.sekolah.semester;
+      }
+    }
+
+    async function loadNilaiEskul() {
+      const kegId = document.getElementById("eskulSelect").value;
+      const smt = document.getElementById("eskulSemester").value || "Ganjil";
+      const tb = document.getElementById("tbNilaiEskul");
+      if (!kegId) {
+        tb.innerHTML = `<tr><td colspan="6" style="text-align:center;color:#64748b;">Pilih atau tambahkan kegiatan Eskul / Kokurikuler terlebih dahulu.</td></tr>`;
+        return;
+      }
+      const aktif = STATE.siswa.filter(s => s.status === "AKTIF");
+      const { data } = await window.sb.from("nilai_eskul_kokurikuler")
+        .select("*")
+        .eq("sekolah_id", STATE.sekolah.id)
+        .eq("kelas", STATE.kelasAktif)
+        .eq("kegiatan_id", kegId)
+        .eq("semester", smt);
+      const map = {};
+      (data || []).forEach(r => map[r.siswa_id] = r);
+
+      tb.innerHTML = aktif.map((s, idx) => {
+        const rec = map[s.id] || {};
+        const pr = rec.predikat || "";
+        return `<tr data-sid="${s.id}">
+          <td>${idx + 1}</td>
+          <td>${s.nipd}</td>
+          <td style="white-space:nowrap;"><strong>${s.nama_siswa}</strong></td>
+          <td><input type="number" class="input-cell esk-nilai" value="${rec.nilai ?? ''}" min="0" max="100" style="width:72px;" /></td>
+          <td>
+            <select class="input esk-predikat" style="width:135px;min-height:36px;padding:4px;">
+              <option value="" ${pr===''?'selected':''}>-- Pilih --</option>
+              <option value="Sangat Baik" ${pr==='Sangat Baik'?'selected':''}>Sangat Baik</option>
+              <option value="Baik" ${pr==='Baik'?'selected':''}>Baik</option>
+              <option value="Cukup" ${pr==='Cukup'?'selected':''}>Cukup</option>
+              <option value="Kurang" ${pr==='Kurang'?'selected':''}>Kurang</option>
+            </select>
+          </td>
+          <td><input type="text" class="input esk-ket" value="${(rec.keterangan || '').replace(/"/g,'&quot;')}" placeholder="Catatan capaian siswa..." style="min-height:36px;padding:4px 8px;" /></td>
+        </tr>`;
+      }).join("") || `<tr><td colspan="6" style="text-align:center;">Belum ada siswa aktif di kelas ${STATE.kelasAktif}.</td></tr>`;
+    }
+
+    async function simpanNilaiEskulBulk() {
+      const kegId = document.getElementById("eskulSelect").value;
+      const smt = document.getElementById("eskulSemester").value || "Ganjil";
+      if (!kegId) return alert("Pilih kegiatan Eskul / Kokurikuler terlebih dahulu.");
+      const rows = [];
+      document.querySelectorAll("#tbNilaiEskul tr[data-sid]").forEach(tr => {
+        const nilaiVal = tr.querySelector(".esk-nilai").value;
+        const predVal = tr.querySelector(".esk-predikat").value;
+        const ketVal = tr.querySelector(".esk-ket").value.trim();
+        if (nilaiVal !== "" || predVal !== "" || ketVal !== "") {
+          rows.push({
+            sekolah_id: STATE.sekolah.id,
+            siswa_id: tr.dataset.sid,
+            kegiatan_id: kegId,
+            kelas: STATE.kelasAktif,
+            semester: smt,
+            nilai: nilaiVal === "" ? null : Number(nilaiVal),
+            predikat: predVal,
+            keterangan: ketVal
+          });
+        }
+      });
+      if (!rows.length) return alert("Isi minimal satu nilai/predikat siswa sebelum menyimpan.");
+      const { error } = await window.sb.from("nilai_eskul_kokurikuler").upsert(rows, { onConflict: "siswa_id,kegiatan_id,kelas,semester" });
+      if (error) return alert(error.message);
+      alert("Nilai Eskul / Kokurikuler berhasil disimpan!");
+      await loadNilaiEskul();
+    }
+
+    function buildEskulDocOpts() {
+      const kegId = document.getElementById("eskulSelect").value;
+      const keg = MASTER_ESKUL.find(x => x.id === kegId) || { jenis: "Eskul/Kokurikuler", nama_kegiatan: "-" };
+      const smt = document.getElementById("eskulSemester").value || "Ganjil";
+      const rows = [...document.querySelectorAll("#tbNilaiEskul tr[data-sid]")].map((tr, i) => `
+        <tr>
+          <td>${i + 1}</td>
+          <td>${tr.children[1].textContent}</td>
+          <td>${tr.children[2].textContent}</td>
+          <td>${tr.querySelector(".esk-nilai").value || "-"}</td>
+          <td>${tr.querySelector(".esk-predikat").value || "-"}</td>
+          <td>${tr.querySelector(".esk-ket").value || "-"}</td>
+        </tr>`).join("");
+      return {
+        sekolah: STATE.sekolah, profil: STATE.profil,
+        judul: `DAFTAR NILAI ${keg.jenis.toUpperCase()} — ${keg.nama_kegiatan.toUpperCase()}`,
+        subJudul: `Kelas ${STATE.kelasAktif} | Semester ${smt} | Tahun Ajaran ${STATE.sekolah.tahun_ajaran || "-"}`,
+        kontenHTML: `<table><thead><tr><th>No</th><th>NIPD</th><th>Nama Siswa</th><th>Nilai</th><th>Predikat</th><th>Keterangan</th></tr></thead><tbody>${rows}</tbody></table>`
+      };
+    }
+    function cetakNilaiEskul() { window.cetakDokumenResmi(buildEskulDocOpts()); }
+    async function simpanEskulKeDrive() {
+      const kegId = document.getElementById("eskulSelect").value;
+      const keg = MASTER_ESKUL.find(x => x.id === kegId);
+      if (!keg) return alert("Pilih kegiatan terlebih dahulu.");
+      const smt = document.getElementById("eskulSemester").value || "Ganjil";
+      await prosesSimpanDrive("Eskul & Kokurikuler", `Nilai_${keg.nama_kegiatan}_Kls_${STATE.kelasAktif}_${smt}`, keg.nama_kegiatan, "", buildEskulDocOpts());
     }
 
     async function logout() { await window.sb.auth.signOut(); window.location.href = "index.html"; }

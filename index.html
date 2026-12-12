@@ -4,10 +4,10 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <title>SAPA GREGED — Sistem Absensi dan Pengelolaan Administrasi Guru</title>
-  <link rel="stylesheet" href="assets/style.css?v=6.2" />
+  <link rel="stylesheet" href="assets/style.css?v=7.0" />
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <script src="config.js"></script>
-  <script src="assets/app-core.js?v=6.2"></script>
+  <script src="assets/app-core.js?v=7.0"></script>
 </head>
 <body class="portal-page">
   <header class="portal-header">
@@ -57,14 +57,14 @@
           <p style="font-size:13px;color:#64748b;margin-bottom:16px;">
             Masukkan <strong>NIPD</strong> dan <strong>PIN Akses</strong> siswa untuk melihat kehadiran, nilai, dan pengumuman sekolah.
           </p>
-          <form id="formOrtu">
+          <form id="formOrtu" autocomplete="off">
             <div class="form-group">
               <label for="ortuNisn">NIPD Siswa</label>
-              <input id="ortuNisn" class="input" type="text" placeholder="Contoh: 2026301" required />
+              <input id="ortuNisn" class="input" type="text" autocomplete="off" placeholder="Contoh: 2026301" required />
             </div>
             <div class="form-group">
               <label for="ortuPin">PIN Akses</label>
-              <input id="ortuPin" class="input" type="password" placeholder="Masukkan PIN Orang Tua" required />
+              <input id="ortuPin" class="input" type="password" autocomplete="new-password" placeholder="Masukkan PIN Orang Tua" required />
             </div>
             <div id="ortuErr" class="alert-box alert-error hidden"></div>
             <button type="submit" id="btnOrtu" class="btn btn-yellow" style="width:100%;margin-top:4px;">Masuk sebagai Orang Tua</button>
@@ -75,14 +75,14 @@
         <div id="paneGuru" class="hidden">
           <h2 style="font-size:19px;color:#1e3a8a;margin-bottom:4px;">Login Pendidik, Kepsek &amp; Admin</h2>
           <p style="font-size:13px;color:#64748b;margin-bottom:16px;">Masuk dengan <strong>Email &amp; Password</strong> terdaftar.</p>
-          <form id="formPendidik">
+          <form id="formPendidik" autocomplete="off">
             <div class="form-group">
               <label for="guruEmail">Email Akun</label>
-              <input id="guruEmail" class="input" type="email" placeholder="nama@sekolah.sch.id" required />
+              <input id="guruEmail" class="input" type="email" autocomplete="off" placeholder="nama@sekolah.sch.id" required />
             </div>
             <div class="form-group">
               <label for="guruPass">Password</label>
-              <input id="guruPass" class="input" type="password" placeholder="Masukkan password" required />
+              <input id="guruPass" class="input" type="password" autocomplete="new-password" placeholder="Masukkan password" required />
             </div>
             <div class="flex-between" style="margin-bottom:12px;">
               <button type="button" class="btn-link" onclick="bukaModalLupa()">Lupa Password?</button>
@@ -272,6 +272,17 @@
       } catch (err) { errBox.textContent = err.message; errBox.classList.remove("hidden"); }
       finally { btn.disabled = false; btn.textContent = "Masuk sebagai Admin / Guru"; }
     });
+
+    
+    // Pastikan kolom login selalu kosong saat halaman baru dibuka (tanpa menghapus sesi login)
+    function bersihkanFormLogin() {
+      ["ortuNisn", "ortuPin", "guruEmail", "guruPass"].forEach(id => {
+        const el = document.getElementById(id);
+        if (el) el.value = "";
+      });
+    }
+    window.addEventListener("pageshow", () => { bersihkanFormLogin(); setTimeout(bersihkanFormLogin, 120); });
+    document.addEventListener("DOMContentLoaded", () => { bersihkanFormLogin(); setTimeout(bersihkanFormLogin, 120); });
 
     muatTampilanPublik();
   </script>

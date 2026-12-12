@@ -4,11 +4,11 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <title>SAPA GREGED — Panel Admin Sekolah</title>
-  <link rel="stylesheet" href="assets/style.css?v=6.2" />
+  <link rel="stylesheet" href="assets/style.css?v=7.0" />
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <script src="https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js"></script>
   <script src="config.js"></script>
-  <script src="assets/app-core.js?v=6.2"></script>
+  <script src="assets/app-core.js?v=7.0"></script>
 </head>
 <body>
   <header class="topbar no-print">
@@ -33,6 +33,7 @@
       <button class="nav-item active" onclick="switchTab('adm-identitas', this)">Identitas &amp; Logo Sekolah</button>
       <button class="nav-item" onclick="switchTab('adm-siswa', this)">Data Siswa &amp; Roll Mutasi</button>
       <button class="nav-item" onclick="switchTab('adm-guru', this)">Kelola Akun Guru &amp; Kepsek</button>
+      <button class="nav-item" onclick="switchTab('adm-eskul', this)">Eskul &amp; Kokurikuler</button>
       <button class="nav-item" onclick="switchTab('adm-pengumuman', this)">Pengumuman Sekolah</button>
       <button class="nav-item" onclick="switchTab('adm-arsip', this)">Arsip &amp; Backup Tahunan</button>
     </aside>
@@ -173,6 +174,42 @@
         </div>
       </section>
 
+      <!-- 3B. KELOLA ESKUL & KOKURIKULER SEKOLAH -->
+      <section id="adm-eskul" class="tab-panel hidden">
+        <div class="card">
+          <div class="card-header"><div class="card-title">Kelola Daftar Ekstrakurikuler &amp; Kokurikuler Sekolah</div></div>
+          <p style="font-size:13px;color:#64748b;margin-bottom:14px;">
+            Daftar kegiatan yang Anda tambahkan di sini akan otomatis muncul di menu <strong>Eskul &amp; Kokurikuler</strong> seluruh Guru Wali Kelas untuk diisi nilainya.
+          </p>
+          <form id="formEskulAdm" class="grid-3">
+            <input type="hidden" id="eskId" />
+            <div class="form-group">
+              <label>Jenis Kegiatan *</label>
+              <select id="eskJenis" class="input" required>
+                <option value="Ekstrakurikuler">Ekstrakurikuler</option>
+                <option value="Kokurikuler">Kokurikuler</option>
+              </select>
+            </div>
+            <div class="form-group"><label>Nama Kegiatan *</label><input id="eskNama" class="input" placeholder="Contoh: Pramuka / Pencak Silat / P5" required /></div>
+            <div class="form-group"><label>Nama Pembina (Opsional)</label><input id="eskPembina" class="input" placeholder="Nama guru pembina" /></div>
+            <div class="flex" style="gap:8px;grid-column:1/-1;">
+              <button type="submit" class="btn btn-blue">Simpan Kegiatan</button>
+              <button type="button" class="btn btn-outline" onclick="document.getElementById('formEskulAdm').reset();document.getElementById('eskId').value='';">Reset</button>
+            </div>
+          </form>
+        </div>
+
+        <div class="card">
+          <div class="card-header"><div class="card-title">Daftar Eskul &amp; Kokurikuler Aktif Sekolah Ini</div></div>
+          <div class="table-wrap">
+            <table>
+              <thead><tr><th>Jenis</th><th>Nama Kegiatan</th><th>Pembina</th><th>Status</th><th>Aksi</th></tr></thead>
+              <tbody id="tbAdmEskul"></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
       <!-- 4. PENGUMUMAN SEKOLAH (TARGET: GURU / ORANG TUA) -->
       <section id="adm-pengumuman" class="tab-panel hidden">
         <div class="card">
@@ -255,7 +292,7 @@
       ADM.profil = auth.profil; ADM.sekolah = auth.sekolah || {};
       isiFormSekolah();
       window.muatPengumumanBanner("admPengumumanBanner", "admin", ADM.sekolah.id);
-      await Promise.all([loadAdminSiswa(), loadAdminGuru(), loadAdminPengumuman(), loadAdminArsip()]);
+      await Promise.all([loadAdminSiswa(), loadAdminGuru(), loadAdminEskul(), loadAdminPengumuman(), loadAdminArsip()]);
     }
 
     function switchTab(id, btn) {
@@ -466,6 +503,51 @@
     async function loadAdminArsip() {
       const { data } = await window.sb.from("arsip_tahunan").select("id, created_at, tahun_ajaran, tipe_arsip, ringkasan").eq("sekolah_id", ADM.sekolah.id).order("created_at", { ascending: false });
       document.getElementById("tbAdmArsip").innerHTML = (data || []).map(a => `<tr><td>${window.formatTanggalID(a.created_at)}</td><td><strong>${a.tahun_ajaran}</strong></td><td><span class="badge badge-blue">${a.tipe_arsip}</span></td><td>Siswa: ${a.ringkasan?.siswa_aktif||0} | Presensi: ${a.ringkasan?.total_presensi||0} | Jurnal: ${a.ringkasan?.total_jurnal||0}</td></tr>`).join("") || `<tr><td colspan="4" style="text-align:center;">Belum ada arsip.</td></tr>`;
+    }
+
+
+    // ==================== KELOLA ESKUL & KOKURIKULER (ADMIN SEKOLAH v7) ====================
+    async function loadAdminEskul() {
+      const { data } = await window.sb.from("master_eskul_kokurikuler").select("*").eq("sekolah_id", ADM.sekolah.id).order("jenis").order("nama_kegiatan");
+      document.getElementById("tbAdmEskul").innerHTML = (data || []).map(k => `
+        <tr>
+          <td><span class="badge ${k.jenis==='Ekstrakurikuler'?'badge-blue':'badge-yellow'}">${k.jenis}</span></td>
+          <td><strong>${k.nama_kegiatan}</strong></td>
+          <td>${k.pembina || "-"}</td>
+          <td><span class="badge ${k.aktif?'badge-green':'badge-red'}">${k.aktif?'Aktif':'Nonaktif'}</span></td>
+          <td style="white-space:nowrap;">
+            <button class="btn btn-outline btn-sm" onclick='editEskulAdm(${JSON.stringify(k).replace(/'/g,"&#39;")})'>Edit</button>
+            <button class="btn btn-danger btn-sm" onclick="hapusEskulAdm('${k.id}','${k.nama_kegiatan.replace(/'/g,"")}')">Hapus</button>
+          </td>
+        </tr>`).join("") || `<tr><td colspan="5" style="text-align:center;">Belum ada kegiatan Eskul / Kokurikuler. Silakan tambahkan di atas.</td></tr>`;
+    }
+    function editEskulAdm(k) {
+      document.getElementById("eskId").value = k.id;
+      document.getElementById("eskJenis").value = k.jenis;
+      document.getElementById("eskNama").value = k.nama_kegiatan;
+      document.getElementById("eskPembina").value = k.pembina || "";
+    }
+    document.getElementById("formEskulAdm").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const id = document.getElementById("eskId").value;
+      const payload = {
+        sekolah_id: ADM.sekolah.id,
+        jenis: document.getElementById("eskJenis").value,
+        nama_kegiatan: document.getElementById("eskNama").value.trim(),
+        pembina: document.getElementById("eskPembina").value.trim(),
+        aktif: true
+      };
+      const res = id
+        ? await window.sb.from("master_eskul_kokurikuler").update(payload).eq("id", id)
+        : await window.sb.from("master_eskul_kokurikuler").insert(payload);
+      if (res.error) return alert(res.error.message);
+      e.target.reset(); document.getElementById("eskId").value = "";
+      await loadAdminEskul();
+    });
+    async function hapusEskulAdm(id, nama) {
+      if (!confirm(`Hapus kegiatan "${nama}"? Nilai siswa pada kegiatan ini juga akan ikut terhapus.`)) return;
+      await window.sb.from("master_eskul_kokurikuler").delete().eq("id", id);
+      await loadAdminEskul();
     }
 
     async function logout() { await window.sb.auth.signOut(); window.location.href = "index.html"; }

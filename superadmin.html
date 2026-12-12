@@ -4,12 +4,12 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <title>SAPA GREGED — Dashboard Super Admin Pusat</title>
-  <link rel="stylesheet" href="assets/style.css?v=6.2" />
+  <link rel="stylesheet" href="assets/style.css?v=7.0" />
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.4/dist/chart.umd.min.js"></script>
   <script src="https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js"></script>
   <script src="config.js"></script>
-  <script src="assets/app-core.js?v=6.2"></script>
+  <script src="assets/app-core.js?v=7.0"></script>
 </head>
 <body>
   <header class="topbar no-print">
@@ -34,6 +34,7 @@
       <button class="nav-item active" onclick="switchTab('sa-overview', this)">Analitik &amp; Performa Sekolah</button>
       <button class="nav-item" onclick="switchTab('sa-sekolah', this)">Kelola Sekolah (NPSN &amp; Nama)</button>
       <button class="nav-item" onclick="switchTab('sa-admin', this)">Kelola Akun Admin Sekolah</button>
+      <button class="nav-item" onclick="switchTab('sa-guru', this); loadGuruPerSekolahSa();">Kelola Guru Per Sekolah</button>
       <button class="nav-item" onclick="switchTab('sa-nfc', this); loadNfcSiswaSuperAdmin();">Daftar Kartu NFC Siswa</button>
       <button class="nav-item" onclick="switchTab('sa-atp', this)">Master Materi, TP &amp; ATP Global</button>
       <button class="nav-item" onclick="switchTab('sa-pengumuman', this)">Pengumuman Pusat</button>
@@ -108,15 +109,36 @@
         </div>
       </section>
 
-      <!-- 3B. PENDAFTARAN ALAMAT NFC SEMUA SISWA (HP WEB NFC & PC FPC/USB READER) -->
+      <!-- 3A. KELOLA GURU PER SEKOLAH (DIBUAT ADMIN SEKOLAH / DAFTAR MANDIRI) -->
+      <section id="sa-guru" class="tab-panel hidden">
+        <div class="card">
+          <div class="card-header">
+            <div class="card-title">Kelola Akun Guru &amp; Kepala Sekolah Berdasarkan Sekolah (<span id="saGuruCount">0</span>)</div>
+            <div class="flex" style="gap:8px;flex-wrap:wrap;">
+              <select id="saFltSekolahGuru" class="input" style="width:230px;" onchange="loadGuruPerSekolahSa()"></select>
+              <input id="saCariGuru" class="input" style="width:190px;" placeholder="Cari nama / email..." oninput="renderTabelGuruSa()" />
+            </div>
+          </div>
+          <p style="font-size:13px;color:#64748b;margin-bottom:12px;">
+            Super Admin dapat memantau, mengubah kelas/mapel ampu, mereset password, menonaktifkan, atau menghapus akun guru yang dibuat oleh Admin Sekolah maupun daftar mandiri.
+          </p>
+          <div class="table-wrap">
+            <table>
+              <thead><tr><th>Nama Lengkap</th><th>Email</th><th>Role / Peran</th><th>Kelas Ampu</th><th>Mapel Ampu</th><th>Status</th><th>Aksi</th></tr></thead>
+              <tbody id="tbSaGuru"></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <!-- 3B. PENDAFTARAN ALAMAT NFC SEMUA SISWA (LANGSUNG DARI MESIN PN532) -->
       <section id="sa-nfc" class="tab-panel hidden">
         <div class="card" style="border-left:5px solid #facc15;">
           <div class="card-header">
-            <div class="card-title">Registrasi Alamat Kartu NFC Siswa (Semua Sekolah)</div>
-            <span id="saNfcBadge" class="badge badge-blue">Scanner Siap</span>
+            <div class="card-title">Registrasi Nomor Kartu Siswa via Mesin PN532 (ESP32)</div>
+            <span id="saNfcBadge" class="badge badge-blue">PN532 Standby</span>
           </div>
 
-          <!-- KOTAK TARGET SISWA AKTIF -->
           <div id="saNfcTargetBox" class="alert-box" style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;">
             <div>
               <div style="font-size:11.5px;text-transform:uppercase;font-weight:700;color:#854d0e;">Target Siswa Aktif untuk Didaftarkan Kartunya:</div>
@@ -127,24 +149,12 @@
             </label>
           </div>
 
-          <!-- DUAL MODE SCANNER: HP ANDROID WEB NFC & PC FPC/USB READER -->
-          <div class="grid-2" style="align-items:end;margin-top:12px;">
-            <div>
-              <button type="button" id="btnSaNfcToggle" class="btn btn-blue" style="width:100%;" onclick="toggleSaWebNfc()">
-                Aktifkan NFC HP (Android)
-              </button>
-              <div id="saNfcStatus" style="font-size:12px;color:#475569;margin-top:6px;">
-                Gunakan Chrome Android dengan NFC aktif untuk menempelkan kartu langsung di belakang HP.
-              </div>
-            </div>
-            <div>
-              <label style="display:block;font-size:13px;font-weight:600;color:#1e3a8a;margin-bottom:5px;">
-                Mode PC: Scan via FPC / USB NFC Reader (Otomatis Enter)
-              </label>
-              <div class="flex" style="gap:6px;">
-                <input type="text" id="saUsbNfcInput" class="input" placeholder="Fokuskan kursor di sini lalu tempel kartu di USB Reader..." onkeydown="if(event.key==='Enter'){event.preventDefault();simpanUidKeTargetSiswa(this.value);this.value='';}" />
-                <button type="button" class="btn btn-yellow btn-sm" onclick="document.getElementById('saUsbNfcInput').focus()">Fokus</button>
-              </div>
+          <div style="margin-top:12px;">
+            <button type="button" id="btnSaPn532Toggle" class="btn btn-blue" style="width:100%;" onclick="toggleSaPn532Listener()">
+              Aktifkan Mode Registrasi Kartu PN532 (ESP32)
+            </button>
+            <div id="saNfcStatus" style="font-size:12.5px;color:#475569;margin-top:6px;">
+              Klik tombol di atas, lalu tempelkan kartu siswa langsung ke alat <strong>ESP32 + PN532</strong> yang sedang menyala. Nomor kartu otomatis masuk &amp; tersimpan!
             </div>
           </div>
 
@@ -167,7 +177,7 @@
           </div>
           <div class="table-wrap">
             <table>
-              <thead><tr><th>Kelas</th><th>NIPD</th><th>Nama Siswa</th><th>Alamat UID NFC</th><th>Aksi</th></tr></thead>
+              <thead><tr><th>Kelas</th><th>NIPD</th><th>Nama Siswa</th><th>Nomor Kartu (UID)</th><th>Aksi</th></tr></thead>
               <tbody id="tbSaNfcSiswa"></tbody>
             </table>
           </div>
@@ -534,8 +544,58 @@
     }
 
 
-    // ==================== REGISTRASI KARTU NFC SEMUA SISWA (SUPER ADMIN v6) ====================
-    let SA_NFC = { siswaAll: [], filtered: [], activeTargetId: null, nfcCtrl: null };
+    // ==================== KELOLA GURU PER SEKOLAH (SUPER ADMIN v7) ====================
+    let SA_GURU_LIST = [];
+
+    async function loadGuruPerSekolahSa() {
+      const sel = document.getElementById("saFltSekolahGuru");
+      const cur = sel.value;
+      sel.innerHTML = `<option value="ALL">-- Semua Sekolah --</option>` + SA.sekolahList.map(sk => `<option value="${sk.id}">${sk.nama_sekolah} (${sk.npsn})</option>`).join("");
+      if (cur && (cur === "ALL" || SA.sekolahList.some(x => x.id === cur))) sel.value = cur;
+
+      let q = window.sb.from("profil_pengguna").select("*, sekolah(nama_sekolah)").in("role", ["pendidik", "kepsek"]).order("nama_lengkap");
+      if (sel.value && sel.value !== "ALL") q = q.eq("sekolah_id", sel.value);
+      const { data } = await q;
+      SA_GURU_LIST = data || [];
+      renderTabelGuruSa();
+    }
+
+    function renderTabelGuruSa() {
+      const q = (document.getElementById("saCariGuru").value || "").toLowerCase();
+      const list = SA_GURU_LIST.filter(g => !q || (g.nama_lengkap || "").toLowerCase().includes(q) || (g.email || "").toLowerCase().includes(q));
+      document.getElementById("saGuruCount").textContent = list.length;
+      document.getElementById("tbSaGuru").innerHTML = list.map(g => `
+        <tr>
+          <td><strong>${g.nama_lengkap}</strong><br><small style="color:#64748b;">${g.sekolah?.nama_sekolah || '-'}</small></td>
+          <td>${g.email}</td>
+          <td><span class="badge badge-blue">${g.role}</span><br><small>${g.peran_guru}</small></td>
+          <td><input class="input" style="width:90px;min-height:36px;padding:4px;" value="${g.kelas_pengampu || ''}" onchange="updateGuruSa('${g.id}', {kelas_pengampu: this.value.trim()})" /></td>
+          <td><input class="input" style="width:120px;min-height:36px;padding:4px;" placeholder="Semua" value="${g.mapel_pengampu || ''}" onchange="updateGuruSa('${g.id}', {mapel_pengampu: this.value.trim()})" /></td>
+          <td><span class="badge ${g.status==='Aktif'?'badge-green':'badge-red'}">${g.status}</span></td>
+          <td style="white-space:nowrap;">
+            <button class="btn btn-yellow btn-sm" onclick="resetPassAdmin('${g.email}')">Reset Pass</button>
+            <button class="btn btn-outline btn-sm" onclick="toggleGuruSa('${g.id}','${g.status}')">${g.status==='Aktif'?'Nonaktif':'Aktifkan'}</button>
+            <button class="btn btn-danger btn-sm" onclick="hapusGuruSa('${g.id}','${g.nama_lengkap.replace(/'/g,"")}')">Hapus</button>
+          </td>
+        </tr>`).join("") || `<tr><td colspan="7" style="text-align:center;">Belum ada akun guru pada sekolah ini.</td></tr>`;
+    }
+
+    async function updateGuruSa(id, fields) {
+      const { error } = await window.sb.from("profil_pengguna").update(fields).eq("id", id);
+      if (error) alert(error.message);
+    }
+    async function toggleGuruSa(id, cur) {
+      await window.sb.from("profil_pengguna").update({ status: cur === "Aktif" ? "Nonaktif" : "Aktif" }).eq("id", id);
+      await loadGuruPerSekolahSa();
+    }
+    async function hapusGuruSa(id, nama) {
+      if (!confirm(`Hapus akun guru "${nama}"?`)) return;
+      await window.sb.from("profil_pengguna").delete().eq("id", id);
+      await loadGuruPerSekolahSa();
+    }
+
+    // ==================== REGISTRASI KARTU NFC VIA MESIN PN532 (SUPER ADMIN v7) ====================
+    let SA_NFC = { siswaAll: [], filtered: [], activeTargetId: null, pollTimer: null, lastSeenAt: null };
 
     async function loadNfcSiswaSuperAdmin() {
       const selSek = document.getElementById("nfcFltSekolah");
@@ -575,7 +635,6 @@
       const totalSudah = SA_NFC.siswaAll.filter(s => s.uid_rfid && String(s.uid_rfid).trim() !== "").length;
       document.getElementById("saNfcCountLabel").textContent = `${SA_NFC.filtered.length} tampil • ${totalSudah}/${SA_NFC.siswaAll.length} terdaftar`;
 
-      // Jika belum ada target aktif dan ada siswa di daftar, otomatis pilih siswa pertama
       if (!SA_NFC.activeTargetId && SA_NFC.filtered.length > 0) {
         SA_NFC.activeTargetId = SA_NFC.filtered[0].id;
       }
@@ -590,7 +649,7 @@
           <td><strong>${s.nama_siswa}</strong> ${isTarget ? '<span class="badge badge-yellow">TARGET SCAN</span>' : ''}</td>
           <td>${s.uid_rfid ? `<span class="badge badge-green">${s.uid_rfid}</span>` : `<span class="badge badge-red">Belum Ada</span>`}</td>
           <td style="white-space:nowrap;">
-            <button class="btn ${isTarget ? 'btn-yellow' : 'btn-blue'} btn-sm" onclick="pilihTargetNfc('${s.id}')">${isTarget ? 'Menunggu Kartu...' : 'Pilih & Scan'}</button>
+            <button class="btn ${isTarget ? 'btn-yellow' : 'btn-blue'} btn-sm" onclick="pilihTargetNfc('${s.id}')">${isTarget ? 'Menunggu PN532...' : 'Pilih & Scan'}</button>
             ${s.uid_rfid ? `<button class="btn btn-danger btn-sm" onclick="hapusUidSiswaSa('${s.id}','${s.nama_siswa.replace(/'/g,"")}')">Hapus UID</button>` : ''}
           </td>
         </tr>`;
@@ -601,7 +660,7 @@
       const target = SA_NFC.siswaAll.find(s => s.id === SA_NFC.activeTargetId);
       const lbl = document.getElementById("saNfcTargetLabel");
       if (target) {
-        lbl.innerHTML = `[Kelas ${target.kelas}] ${target.nama_siswa} (NIPD: ${target.nipd}) ${target.uid_rfid ? '— UID saat ini: ' + target.uid_rfid : '— Siap tempel kartu!'}`;
+        lbl.innerHTML = `[Kelas ${target.kelas}] ${target.nama_siswa} (NIPD: ${target.nipd}) ${target.uid_rfid ? '— UID saat ini: ' + target.uid_rfid : '— Siap tempel kartu ke PN532!'}`;
       } else {
         lbl.textContent = 'Belum ada siswa dipilih — klik tombol "Pilih & Scan" pada daftar di bawah';
       }
@@ -610,43 +669,43 @@
     function pilihTargetNfc(siswaId) {
       SA_NFC.activeTargetId = siswaId;
       renderSaNfcTable();
-      // Fokuskan otomatis ke kotak USB Reader jika di PC
-      const usbInp = document.getElementById("saUsbNfcInput");
-      if (usbInp && window.innerWidth > 860) usbInp.focus();
     }
 
-    async function toggleSaWebNfc() {
-      const btn = document.getElementById("btnSaNfcToggle");
+    async function toggleSaPn532Listener() {
+      const btn = document.getElementById("btnSaPn532Toggle");
       const badge = document.getElementById("saNfcBadge");
       const statusEl = document.getElementById("saNfcStatus");
 
-      if (SA_NFC.nfcCtrl) {
-        SA_NFC.nfcCtrl.abort();
-        SA_NFC.nfcCtrl = null;
-        btn.textContent = "Aktifkan NFC HP (Android)";
+      if (SA_NFC.pollTimer) {
+        clearInterval(SA_NFC.pollTimer);
+        SA_NFC.pollTimer = null;
+        btn.textContent = "Aktifkan Mode Registrasi Kartu PN532 (ESP32)";
         btn.className = "btn btn-blue";
-        badge.textContent = "Scanner Siap";
+        badge.textContent = "PN532 Standby";
         badge.className = "badge badge-blue";
-        statusEl.textContent = "NFC HP dimatikan.";
+        statusEl.textContent = "Mode registrasi PN532 dimatikan.";
         return;
       }
 
-      try {
-        btn.disabled = true; btn.textContent = "Mengaktifkan NFC...";
-        SA_NFC.nfcCtrl = await window.startWebNfcReader(
-          (uid) => simpanUidKeTargetSiswa(uid),
-          (msg) => { statusEl.textContent = msg; }
-        );
-        btn.textContent = "Matikan NFC HP";
-        btn.className = "btn btn-danger";
-        badge.textContent = "NFC HP AKTIF";
-        badge.className = "badge badge-green";
-      } catch (err) {
-        alert(err.message);
-        statusEl.textContent = err.message;
-        btn.textContent = "Aktifkan NFC HP (Android)";
-        btn.className = "btn btn-blue";
-      } finally { btn.disabled = false; }
+      // Ambil timestamp tap terakhir saat ini agar tap lama tidak ikut terproses
+      const { data: initRow } = await window.sb.from("scan_rfid_terakhir").select("scanned_at").eq("id", 1).maybeSingle();
+      SA_NFC.lastSeenAt = initRow ? initRow.scanned_at : new Date().toISOString();
+
+      btn.textContent = "Matikan Mode Registrasi PN532";
+      btn.className = "btn btn-danger";
+      badge.textContent = "MENDENGARKAN PN532";
+      badge.className = "badge badge-green";
+      statusEl.textContent = "Aktif! Silakan tempelkan kartu siswa ke alat ESP32 + PN532 Anda...";
+
+      SA_NFC.pollTimer = setInterval(async () => {
+        try {
+          const { data } = await window.sb.from("scan_rfid_terakhir").select("uid, scanned_at").eq("id", 1).maybeSingle();
+          if (data && data.uid && data.scanned_at && data.scanned_at !== SA_NFC.lastSeenAt) {
+            SA_NFC.lastSeenAt = data.scanned_at;
+            await simpanUidKeTargetSiswa(data.uid);
+          }
+        } catch (e) { console.warn("Poll PN532:", e); }
+      }, 1400);
     }
 
     async function simpanUidKeTargetSiswa(rawUid) {
@@ -657,13 +716,12 @@
       if (!target) {
         window.playNfcBeep("err");
         fb.className = "alert-box alert-error";
-        fb.textContent = `Kartu ${uid} terbaca, tetapi belum ada siswa target yang dipilih.`;
+        fb.textContent = `Kartu ${uid} terbaca dari PN532, tetapi belum ada siswa target yang dipilih.`;
         fb.classList.remove("hidden");
         return;
       }
 
       try {
-        // Cek apakah UID sudah dipakai siswa lain di seluruh database
         const { data: existing } = await window.sb.from("siswa").select("id, nama_siswa, kelas, sekolah(nama_sekolah)").eq("uid_rfid", uid).maybeSingle();
         if (existing && existing.id !== target.id) {
           window.playNfcBeep("err");
@@ -679,18 +737,15 @@
         window.playNfcBeep("ok");
         target.uid_rfid = uid;
         fb.className = "alert-box alert-success";
-        fb.innerHTML = `<strong>Berhasil!</strong> Kartu <code>${uid}</code> telah didaftarkan ke <strong>${target.nama_siswa}</strong> (Kelas ${target.kelas}).`;
+        fb.innerHTML = `<strong>Berhasil!</strong> Kartu <code>${uid}</code> dari PN532 telah didaftarkan ke <strong>${target.nama_siswa}</strong> (Kelas ${target.kelas}).`;
         fb.classList.remove("hidden");
 
-        // Auto-Next ke siswa berikutnya di daftar
         if (document.getElementById("chkSaAutoNext").checked) {
           const curIdx = SA_NFC.filtered.findIndex(s => s.id === target.id);
           const nextStudent = SA_NFC.filtered[curIdx + 1] || null;
           SA_NFC.activeTargetId = nextStudent ? nextStudent.id : null;
         }
         renderSaNfcTable();
-        const usbInp = document.getElementById("saUsbNfcInput");
-        if (usbInp && window.innerWidth > 860) usbInp.focus();
       } catch (err) {
         window.playNfcBeep("err");
         fb.className = "alert-box alert-error";
@@ -707,7 +762,6 @@
       if (sw) sw.uid_rfid = null;
       renderSaNfcTable();
     }
-
 
     // ==================== BACKUP KE GOOGLE DRIVE PER SEKOLAH (SUPER ADMIN v6.1) ====================
     let SA_BACKUP_LINKS = JSON.parse(localStorage.getItem("sa_backup_drive_links") || "{}");
