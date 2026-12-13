@@ -4,11 +4,11 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <title>SAPA GREGED — Panel Admin Sekolah</title>
-  <link rel="stylesheet" href="assets/style.css?v=7.0" />
+  <link rel="stylesheet" href="assets/style.css?v=7.1" />
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <script src="https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js"></script>
   <script src="config.js"></script>
-  <script src="assets/app-core.js?v=7.0"></script>
+  <script src="assets/app-core.js?v=7.1"></script>
 </head>
 <body>
   <header class="topbar no-print">
@@ -338,7 +338,7 @@
     }
     function renderTabelAdminSiswa() {
       const q = (document.getElementById("admCariSiswa").value || "").toLowerCase(), st = document.getElementById("admFilterStatus").value;
-      const list = ADM.siswaAll.filter(s => (st === "SEMUA" || s.status === st) && (s.nama_siswa.toLowerCase().includes(q) || s.nisn.toLowerCase().includes(q) || s.kelas.toLowerCase().includes(q)));
+      const list = ADM.siswaAll.filter(s => (st === "SEMUA" || s.status === st) && ((s.nama_siswa || "").toLowerCase().includes(q) || (s.nipd || "").toLowerCase().includes(q) || (s.nisn || "").toLowerCase().includes(q) || (s.kelas || "").toLowerCase().includes(q)));
       document.getElementById("tbAdmSiswa").innerHTML = list.map(s => `
         <tr><td><span class="badge badge-blue">${s.kelas}</span></td><td><strong>${s.nipd}</strong><br><small style='color:#64748b;'>${s.nisn || '-'}</small></td>
         <td><strong>${s.nama_siswa}</strong>${s.keterangan_mutasi ? `<br><small style="color:#64748b;">${s.keterangan_mutasi}</small>` : ""}</td>
@@ -491,14 +491,19 @@
       if (error) return alert(error.message); alert("Arsip tersimpan!"); await loadAdminArsip();
     }
     async function downloadBackupSekolahXlsx() {
-      const [{ data: siswa }, { data: pres }, { data: jur }, { data: nil }, { data: bk }] = await Promise.all([
+      const [{ data: siswa }, { data: pres }, { data: jur }, { data: nil }, { data: bk }, { data: mEsk }, { data: nEsk }] = await Promise.all([
         window.sb.from("siswa").select("*").eq("sekolah_id", ADM.sekolah.id),
         window.sb.from("presensi").select("*").eq("sekolah_id", ADM.sekolah.id),
         window.sb.from("jurnal_mengajar").select("*").eq("sekolah_id", ADM.sekolah.id),
         window.sb.from("nilai_rapor").select("*").eq("sekolah_id", ADM.sekolah.id),
-        window.sb.from("catatan_siswa").select("*").eq("sekolah_id", ADM.sekolah.id)
+        window.sb.from("catatan_siswa").select("*").eq("sekolah_id", ADM.sekolah.id),
+        window.sb.from("master_eskul_kokurikuler").select("*").eq("sekolah_id", ADM.sekolah.id),
+        window.sb.from("nilai_eskul_kokurikuler").select("*").eq("sekolah_id", ADM.sekolah.id)
       ]);
-      window.exportToXlsx(`BACKUP_${ADM.sekolah.npsn}.xlsx`, { Siswa: siswa||[], Presensi: pres||[], Jurnal: jur||[], Nilai: nil||[], BK: bk||[] });
+      window.exportToXlsx(`BACKUP_${ADM.sekolah.npsn}.xlsx`, {
+        Siswa: siswa||[], Presensi: pres||[], Jurnal: jur||[], Nilai: nil||[], BK: bk||[],
+        Eskul_Kokurikuler: mEsk||[], Nilai_Eskul: nEsk||[]
+      });
     }
     async function loadAdminArsip() {
       const { data } = await window.sb.from("arsip_tahunan").select("id, created_at, tahun_ajaran, tipe_arsip, ringkasan").eq("sekolah_id", ADM.sekolah.id).order("created_at", { ascending: false });

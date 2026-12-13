@@ -4,10 +4,10 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <title>SAPA GREGED — Portal Orang Tua</title>
-  <link rel="stylesheet" href="assets/style.css?v=7.0" />
+  <link rel="stylesheet" href="assets/style.css?v=7.1" />
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <script src="config.js"></script>
-  <script src="assets/app-core.js?v=7.0"></script>
+  <script src="assets/app-core.js?v=7.1"></script>
 </head>
 <body>
   <header class="topbar no-print">
@@ -105,6 +105,16 @@
       <div class="card">
         <div class="card-header"><div class="card-title">Catatan Guru &amp; Layanan BK</div></div>
         <div id="listCatatan"></div>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-header"><div class="card-title">Nilai Ekstrakurikuler &amp; Kokurikuler</div></div>
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>Jenis</th><th>Nama Kegiatan</th><th>Semester</th><th>Nilai</th><th>Predikat</th><th>Keterangan</th></tr></thead>
+          <tbody id="tbEskulOrtu"></tbody>
+        </table>
       </div>
     </div>
   </main>
@@ -247,6 +257,17 @@
         <tr><td><strong>${n.mapel}</strong></td><td>${n.uts_1 ?? "-"}</td><td>${n.uas_1 ?? "-"}</td>
         <td><span class="badge badge-blue">${n.nilai_raport_1 ?? "-"}</span></td>
         <td><span class="badge badge-yellow">${n.nilai_raport_2 ?? "-"}</span></td></tr>`).join("") : `<tr><td colspan="5" style="text-align:center;color:#64748b;">Belum ada data nilai.</td></tr>`;
+
+      const eskul = Array.isArray(d.eskul) ? d.eskul : [];
+      document.getElementById("tbEskulOrtu").innerHTML = eskul.length ? eskul.map(e => `
+        <tr>
+          <td><span class="badge ${e.jenis==='Ekstrakurikuler'?'badge-blue':'badge-yellow'}">${e.jenis}</span></td>
+          <td><strong>${e.nama_kegiatan}</strong></td>
+          <td>${e.semester || "-"}</td>
+          <td><strong>${e.nilai ?? "-"}</strong></td>
+          <td><span class="badge badge-green">${e.predikat || "-"}</span></td>
+          <td>${e.keterangan || "-"}</td>
+        </tr>`).join("") : `<tr><td colspan="6" style="text-align:center;color:#64748b;">Belum ada nilai Ekstrakurikuler / Kokurikuler.</td></tr>`;
 
       const cat = Array.isArray(d.catatan) ? d.catatan : [];
       document.getElementById("listCatatan").innerHTML = cat.length ? cat.map(c => `

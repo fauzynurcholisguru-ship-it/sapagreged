@@ -4,12 +4,12 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <title>SAPA GREGED — Dashboard Super Admin Pusat</title>
-  <link rel="stylesheet" href="assets/style.css?v=7.0" />
+  <link rel="stylesheet" href="assets/style.css?v=7.1" />
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.4/dist/chart.umd.min.js"></script>
   <script src="https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js"></script>
   <script src="config.js"></script>
-  <script src="assets/app-core.js?v=7.0"></script>
+  <script src="assets/app-core.js?v=7.1"></script>
 </head>
 <body>
   <header class="topbar no-print">
@@ -346,6 +346,10 @@
     }
 
     function switchTab(id, btn) {
+      // Hentikan otomatis polling PN532 jika berpindah dari tab Daftar Kartu NFC
+      if (id !== "sa-nfc" && typeof SA_NFC !== "undefined" && SA_NFC.pollTimer) {
+        toggleSaPn532Listener();
+      }
       document.querySelectorAll(".tab-panel").forEach(p => p.classList.add("hidden"));
       document.querySelectorAll(".nav-item").forEach(b => b.classList.remove("active"));
       document.getElementById(id).classList.remove("hidden");
@@ -792,13 +796,15 @@
     }
 
     async function ambilPaketDataSekolah(sekolahId) {
-      const [{ data: siswa }, { data: pres }, { data: jur }, { data: nil }, { data: bk }, { data: ptk }] = await Promise.all([
+      const [{ data: siswa }, { data: pres }, { data: jur }, { data: nil }, { data: bk }, { data: ptk }, { data: mEsk }, { data: nEsk }] = await Promise.all([
         window.sb.from("siswa").select("*").eq("sekolah_id", sekolahId).order("kelas").order("nama_siswa"),
         window.sb.from("presensi").select("*").eq("sekolah_id", sekolahId).order("tanggal", { ascending: false }),
         window.sb.from("jurnal_mengajar").select("*").eq("sekolah_id", sekolahId).order("tanggal", { ascending: false }),
         window.sb.from("nilai_rapor").select("*").eq("sekolah_id", sekolahId),
         window.sb.from("catatan_siswa").select("*").eq("sekolah_id", sekolahId).order("tanggal", { ascending: false }),
-        window.sb.from("profil_pengguna").select("nama_lengkap, email, nip, role, peran_guru, kelas_pengampu, mapel_pengampu, status").eq("sekolah_id", sekolahId)
+        window.sb.from("profil_pengguna").select("nama_lengkap, email, nip, role, peran_guru, kelas_pengampu, mapel_pengampu, status").eq("sekolah_id", sekolahId),
+        window.sb.from("master_eskul_kokurikuler").select("*").eq("sekolah_id", sekolahId),
+        window.sb.from("nilai_eskul_kokurikuler").select("*").eq("sekolah_id", sekolahId)
       ]);
       return {
         Siswa: siswa || [],
@@ -806,7 +812,9 @@
         Jurnal_Mengajar: jur || [],
         Nilai_Raport: nil || [],
         Catatan_BK: bk || [],
-        Pendidik_PTK: ptk || []
+        Pendidik_PTK: ptk || [],
+        Eskul_Kokurikuler: mEsk || [],
+        Nilai_Eskul: nEsk || []
       };
     }
 

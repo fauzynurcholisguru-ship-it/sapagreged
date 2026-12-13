@@ -4,11 +4,11 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <title>SAPA GREGED — Dashboard Pendidik</title>
-  <link rel="stylesheet" href="assets/style.css?v=7.0" />
+  <link rel="stylesheet" href="assets/style.css?v=7.1" />
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <script src="https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js"></script>
   <script src="config.js"></script>
-  <script src="assets/app-core.js?v=7.0"></script>
+  <script src="assets/app-core.js?v=7.1"></script>
 </head>
 <body>
   <header class="topbar no-print">
@@ -713,8 +713,8 @@
       document.getElementById("bkSiswa").innerHTML = aktif.map(s => `<option value="${s.id}">${s.nama_siswa} (${s.nipd})</option>`).join("");
     }
     function cetakDaftarSiswa() {
-      const rows = STATE.siswa.map((s, i) => `<tr><td>${i+1}</td><td>${s.nisn}</td><td>${s.nama_siswa}</td><td>${s.jk}</td><td>${s.uid_rfid || "-"}</td><td>${s.status}</td></tr>`).join("");
-      window.cetakDokumenResmi({ sekolah: STATE.sekolah, profil: STATE.profil, judul: `DAFTAR PESERTA DIDIK KELAS ${STATE.kelasAktif}`, subJudul: `Tahun Ajaran ${STATE.sekolah.tahun_ajaran || "-"}`, kontenHTML: `<table><thead><tr><th>No</th><th>NISN</th><th>Nama Siswa</th><th>JK</th><th>No. Kartu</th><th>Status</th></tr></thead><tbody>${rows}</tbody></table>` });
+      const rows = STATE.siswa.map((s, i) => `<tr><td>${i+1}</td><td>${s.nipd || "-"}</td><td>${s.nisn || "-"}</td><td>${s.nama_siswa}</td><td>${s.jk}</td><td>${s.uid_rfid || "-"}</td><td>${s.status}</td></tr>`).join("");
+      window.cetakDokumenResmi({ sekolah: STATE.sekolah, profil: STATE.profil, judul: `DAFTAR PESERTA DIDIK KELAS ${STATE.kelasAktif}`, subJudul: `Tahun Ajaran ${STATE.sekolah.tahun_ajaran || "-"}`, kontenHTML: `<table><thead><tr><th>No</th><th>NIPD</th><th>NISN</th><th>Nama Siswa</th><th>JK</th><th>No. Kartu</th><th>Status</th></tr></thead><tbody>${rows}</tbody></table>` });
     }
 
     // ==================== DASHBOARD & EWS (TANPA CALISTUNG) ====================
@@ -1182,7 +1182,7 @@
       if (ARSIP_FILTER_AKTIF !== "SEMUA" && !grouped[ARSIP_FILTER_AKTIF]) ARSIP_FILTER_AKTIF = "SEMUA";
 
       pillsEl.innerHTML = `<button type="button" class="btn btn-sm ${ARSIP_FILTER_AKTIF==='SEMUA'?'btn-blue':'btn-outline'}" onclick="setFilterArsip('SEMUA')">Semua Jenis (${STATE.arsipList.length})</button>` +
-        keys.map(k => `<button type="button" class="btn btn-sm ${ARSIP_FILTER_AKTIF===k?'btn-blue':'btn-outline'}" onclick="setFilterArsip('${k.replace(/'/g,"\'")}')">${k} (${grouped[k].length})</button>`).join("");
+        keys.map(k => `<button type="button" class="btn btn-sm ${ARSIP_FILTER_AKTIF===k?'btn-blue':'btn-outline'}" data-kel="${k.replace(/"/g,'&quot;')}" onclick="setFilterArsip(this.dataset.kel)">${k} (${grouped[k].length})</button>`).join("");
 
       const shownKeys = ARSIP_FILTER_AKTIF === "SEMUA" ? keys : [ARSIP_FILTER_AKTIF];
       wrap.innerHTML = shownKeys.map(kel => `
