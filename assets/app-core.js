@@ -341,8 +341,8 @@
       document.head.appendChild(styleTag);
     }
     styleTag.textContent = opts.landscape
-      ? "@media print { @page { size: 330mm 215mm landscape; margin: 10mm; } }"
-      : "@media print { @page { size: 215mm 330mm portrait; margin: 12mm; } }";
+      ? "@page { size: 330mm 215mm; margin: 8mm 10mm; }"
+      : "@page { size: 215mm 330mm; margin: 12mm; }";
     origCetak(opts);
   };
 
@@ -463,6 +463,48 @@
       throw new Error(json?.pesan || "Gagal mengirim file backup ke Google Drive.");
     }
     return json;
+  };
+
+
+  // ==================== PAGINATION HELPER (10 BARIS PER HALAMAN — v7.2) ====================
+  window.renderPaginationBar = function (containerId, totalItems, currentPage, pageSize, callbackName) {
+    const el = document.getElementById(containerId);
+    if (!el) return;
+    if (!totalItems || totalItems <= 0) {
+      el.innerHTML = "";
+      return;
+    }
+    const totalPages = Math.max(1, Math.ceil(totalItems / pageSize));
+    const page = Math.min(Math.max(1, currentPage), totalPages);
+    const startIdx = (page - 1) * pageSize + 1;
+    const endIdx = Math.min(totalItems, page * pageSize);
+
+    let btns = `<button type="button" class="page-btn" ${page <= 1 ? 'disabled' : ''} onclick="${callbackName}(${page - 1})">&laquo; Prev</button>`;
+
+    const maxVisible = 5;
+    let startP = Math.max(1, page - 2);
+    let endP = Math.min(totalPages, startP + maxVisible - 1);
+    if (endP - startP < maxVisible - 1) startP = Math.max(1, endP - maxVisible + 1);
+
+    if (startP > 1) {
+      btns += `<button type="button" class="page-btn" onclick="${callbackName}(1)">1</button>`;
+      if (startP > 2) btns += `<span style="padding:0 4px;color:#64748b;">...</span>`;
+    }
+    for (let p = startP; p <= endP; p++) {
+      btns += `<button type="button" class="page-btn ${p === page ? 'active' : ''}" onclick="${callbackName}(${p})">${p}</button>`;
+    }
+    if (endP < totalPages) {
+      if (endP < totalPages - 1) btns += `<span style="padding:0 4px;color:#64748b;">...</span>`;
+      btns += `<button type="button" class="page-btn" onclick="${callbackName}(${totalPages})">${totalPages}</button>`;
+    }
+
+    btns += `<button type="button" class="page-btn" ${page >= totalPages ? 'disabled' : ''} onclick="${callbackName}(${page + 1})">Next &raquo;</button>`;
+
+    el.innerHTML = `
+      <div class="pagination-bar">
+        <div class="page-info">Menampilkan ${startIdx}–${endIdx} dari ${totalItems} data (Halaman ${page} / ${totalPages})</div>
+        <div class="page-controls">${btns}</div>
+      </div>`;
   };
 
 })();

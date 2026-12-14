@@ -242,7 +242,6 @@ tr:hover td { background: var(--blue-50); }
 /* Print Area */
 #print-area { display: none; }
 @media print {
-  @page { size: 215mm 330mm; margin: 12mm; }
   body { background: #fff !important; color: #000 !important; }
   .no-print, .topbar, .sidebar, .sidebar-overlay, .main-content, .modal-backdrop { display: none !important; }
   #print-area { display: block !important; font-family: 'Times New Roman', serif; color: #000; }
@@ -290,9 +289,60 @@ tr:hover td { background: var(--blue-50); }
 .rekap-matrix td.col-nama { text-align: left; white-space: nowrap; padding: 4px 7px !important; }
 .rekap-matrix th.col-tgl, .rekap-matrix td.col-tgl { width: 22px; min-width: 22px; }
 
-/* Landscape Print Mode */
+/* Pagination Bar (10 baris per halaman) */
+.pagination-bar {
+  display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px;
+  margin-top: 12px; padding-top: 10px; border-top: 1px solid var(--slate-200);
+}
+.page-info { font-size: 12.5px; color: var(--slate-500); font-weight: 600; }
+.page-controls { display: flex; align-items: center; gap: 5px; flex-wrap: wrap; }
+.page-btn {
+  min-width: 34px; height: 34px; padding: 0 10px; border-radius: 8px;
+  border: 1.5px solid var(--slate-200); background: var(--white); color: var(--blue-900);
+  font-weight: 700; font-size: 12.5px; cursor: pointer; transition: all .15s;
+}
+.page-btn:hover:not(:disabled) { border-color: var(--blue-600); background: var(--blue-50); }
+.page-btn.active { background: var(--blue-700); color: var(--white); border-color: var(--blue-700); }
+.page-btn:disabled { opacity: 0.45; cursor: not-allowed; }
+
+/* Lock Banner (Fitur Dikunci Super Admin) */
+.lock-banner {
+  background: #fef2f2; border: 1.5px solid #ef4444; border-left: 5px solid #dc2626;
+  color: #991b1b; padding: 13px 16px; border-radius: 12px; margin-bottom: 14px; font-size: 13.5px;
+}
+
+/* Landscape Print Mode (Proporsional & Pas F4 330mm x 215mm) */
 @media print {
-  body.print-landscape @page { size: 330mm 215mm; margin: 10mm; }
-  body.print-landscape #print-area table { font-size: 8.5pt; }
-  body.print-landscape #print-area th, body.print-landscape #print-area td { padding: 3px 2px; }
+  body.print-landscape #print-area { width: 100%; }
+  body.print-landscape .kop-surat { padding-bottom: 6px; margin-bottom: 8px; gap: 12px; }
+  body.print-landscape .kop-surat img { width: 52px !important; height: 52px !important; }
+  body.print-landscape .kop-text h2 { font-size: 14pt; }
+  body.print-landscape .kop-text p { font-size: 9.5pt; }
+  body.print-landscape .print-title { font-size: 11.5pt; margin: 6px 0 8px; }
+  body.print-landscape #print-area table.rekap-matrix {
+    width: 100% !important;
+    table-layout: fixed !important;
+    border-collapse: collapse !important;
+    font-size: 7.5pt !important;
+  }
+  body.print-landscape #print-area table.rekap-matrix th,
+  body.print-landscape #print-area table.rekap-matrix td {
+    padding: 2.5px 1px !important;
+    font-size: 7.5pt !important;
+    text-align: center !important;
+    line-height: 1.25 !important;
+  }
+  body.print-landscape #print-area table.rekap-matrix .col-nipd { width: 48px !important; }
+  body.print-landscape #print-area table.rekap-matrix .col-nama {
+    width: 125px !important;
+    text-align: left !important;
+    padding: 2.5px 4px !important;
+    white-space: nowrap !important;
+    overflow: hidden !important;
+    text-overflow: ellipsis !important;
+  }
+  body.print-landscape #print-area table.rekap-matrix .col-tgl { width: auto !important; min-width: 0 !important; }
+  body.print-landscape #print-area table.rekap-matrix .col-rekap { width: 20px !important; font-weight: bold !important; }
+  body.print-landscape .ttd-grid { margin-top: 16px; font-size: 9.5pt; }
+  body.print-landscape .ttd-space { height: 46px; }
 }
