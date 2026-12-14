@@ -4,12 +4,12 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <title>SAPA GREGED — Dashboard Super Admin Pusat</title>
-  <link rel="stylesheet" href="assets/style.css?v=7.1" />
+  <link rel="stylesheet" href="assets/style.css?v=7.2" />
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.4/dist/chart.umd.min.js"></script>
   <script src="https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js"></script>
   <script src="config.js"></script>
-  <script src="assets/app-core.js?v=7.1"></script>
+  <script src="assets/app-core.js?v=7.2"></script>
 </head>
 <body>
   <header class="topbar no-print">
@@ -84,7 +84,7 @@
         <div class="card">
           <div class="card-header"><div class="card-title">Daftar Sekolah Terdaftar</div></div>
           <div class="table-wrap">
-            <table><thead><tr><th>NPSN</th><th>Nama Sekolah</th><th>Tahun Ajaran</th><th>Status</th><th>Aksi</th></tr></thead><tbody id="tbSaSekolah"></tbody></table>
+            <table><thead><tr><th>NPSN</th><th>Nama Sekolah</th><th>Tahun Ajaran</th><th>Status</th><th>Kunci Absensi</th><th>Kunci Administrasi</th><th>Aksi</th></tr></thead><tbody id="tbSaSekolah"></tbody></table>
           </div>
         </div>
       </section>
@@ -419,7 +419,26 @@
       renderChart("dist", "chartSaDist", { type: "doughnut", data: { labels: ["Hadir","Sakit","Izin","Alpa","Belum"], datasets: [{ data: [totHadirAll,totSakitAll,totIzinAll,totAlpaAll,belumAbsen], backgroundColor: ["#1d4ed8","#facc15","#38bdf8","#dc2626","#cbd5e1"] }] }, options: { responsive: true, maintainAspectRatio: false } });
       renderChart("jur", "chartSaJurnal", { type: "bar", data: { labels: labelsS, datasets: [{ label: "Jurnal", data: valsJur, backgroundColor: "#2563eb", borderRadius: 6 }] }, options: { indexAxis: "y", responsive: true, maintainAspectRatio: false, plugins: { legend: { display: false } } } });
 
-      document.getElementById("tbSaSekolah").innerHTML = SA.sekolahList.map(sk => `<tr><td>${sk.npsn}</td><td><strong>${sk.nama_sekolah}</strong></td><td>${sk.tahun_ajaran}</td><td><span class="badge ${sk.status_aktif?'badge-green':'badge-red'}">${sk.status_aktif?'Aktif':'Nonaktif'}</span></td><td style="white-space:nowrap;"><button class="btn btn-outline btn-sm" onclick="editSekolah('${sk.id}','${sk.npsn}','${sk.nama_sekolah.replace(/'/g,"")}')">Edit</button> <button class="btn btn-yellow btn-sm" onclick="toggleSekolah('${sk.id}', ${sk.status_aktif})">${sk.status_aktif?'Nonaktif':'Aktifkan'}</button></td></tr>`).join("");
+      document.getElementById("tbSaSekolah").innerHTML = SA.sekolahList.map(sk => `<tr>
+        <td>${sk.npsn}</td>
+        <td><strong>${sk.nama_sekolah}</strong></td>
+        <td>${sk.tahun_ajaran || '-'}</td>
+        <td><span class="badge ${sk.status_aktif?'badge-green':'badge-red'}">${sk.status_aktif?'Aktif':'Nonaktif'}</span></td>
+        <td>
+          <button type="button" class="btn btn-sm ${sk.kunci_absensi?'btn-danger':'btn-outline'}" onclick="toggleKunciFiturSekolah('${sk.id}','kunci_absensi',${!!sk.kunci_absensi})">
+            ${sk.kunci_absensi ? 'Terkunci' : 'Terbuka'}
+          </button>
+        </td>
+        <td>
+          <button type="button" class="btn btn-sm ${sk.kunci_administrasi?'btn-danger':'btn-outline'}" onclick="toggleKunciFiturSekolah('${sk.id}','kunci_administrasi',${!!sk.kunci_administrasi})">
+            ${sk.kunci_administrasi ? 'Terkunci' : 'Terbuka'}
+          </button>
+        </td>
+        <td style="white-space:nowrap;">
+          <button class="btn btn-outline btn-sm" onclick="editSekolah('${sk.id}','${sk.npsn}','${sk.nama_sekolah.replace(/'/g,"")}')">Edit</button>
+          <button class="btn btn-yellow btn-sm" onclick="toggleSekolah('${sk.id}', ${sk.status_aktif})">${sk.status_aktif?'Nonaktif':'Aktifkan'}</button>
+        </td>
+      </tr>`).join("");
       document.getElementById("adSekolah").innerHTML = SA.sekolahList.map(sk => `<option value="${sk.id}">${sk.nama_sekolah} (${sk.npsn})</option>`).join("");
       document.getElementById("tbSaAdmin").innerHTML = (admins || []).map(u => `<tr><td><strong>${u.nama_lengkap}</strong></td><td>${u.email}</td><td>${u.sekolah?.nama_sekolah||"-"}</td><td><span class="badge ${u.status==='Aktif'?'badge-green':'badge-red'}">${u.status}</span></td><td style="white-space:nowrap;"><button class="btn btn-yellow btn-sm" onclick="resetPassAdmin('${u.email}')">Reset</button> <button class="btn btn-outline btn-sm" onclick="toggleAdmin('${u.id}','${u.status}')">${u.status==='Aktif'?'Nonaktif':'Aktif'}</button> <button class="btn btn-danger btn-sm" onclick="hapusAdmin('${u.id}','${u.nama_lengkap.replace(/'/g,"")}')">Hapus</button></td></tr>`).join("") || `<tr><td colspan="5" style="text-align:center;">Belum ada Admin Sekolah.</td></tr>`;
 
@@ -503,6 +522,16 @@
       if (res.error) return alert(res.error.message); resetFormSekolah(); await loadSemuaDataSuperAdmin();
     });
     async function toggleSekolah(id, cur) { await window.sb.from("sekolah").update({ status_aktif: !cur }).eq("id", id); await loadSemuaDataSuperAdmin(); }
+    async function toggleKunciFiturSekolah(id, kolom, curVal) {
+      const label = kolom === "kunci_absensi" ? "Absensi" : "Administrasi";
+      const aksi = curVal ? "BUKA KUNCI" : "KUNCI";
+      if (!confirm(`${aksi} fitur ${label} untuk sekolah ini?`)) return;
+      const payload = {};
+      payload[kolom] = !curVal;
+      const { error } = await window.sb.from("sekolah").update(payload).eq("id", id);
+      if (error) return alert("Gagal mengubah kunci fitur: " + error.message);
+      await loadSemuaDataSuperAdmin();
+    }
 
     document.getElementById("formAddAdmin").addEventListener("submit", async (e) => {
       e.preventDefault();

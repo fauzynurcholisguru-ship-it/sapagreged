@@ -4,11 +4,12 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <title>SAPA GREGED — Dashboard Kepala Sekolah</title>
-  <link rel="stylesheet" href="assets/style.css?v=7.1" />
+  <link rel="stylesheet" href="assets/style.css?v=7.2" />
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.4/dist/chart.umd.min.js"></script>
+  <script src="https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js"></script>
   <script src="config.js"></script>
-  <script src="assets/app-core.js?v=7.1"></script>
+  <script src="assets/app-core.js?v=7.2"></script>
 </head>
 <body>
   <header class="topbar no-print">
@@ -31,6 +32,7 @@
   <div class="app-layout no-print">
     <aside class="sidebar">
       <button class="nav-item active" onclick="switchTab('ks-ringkasan', this)">Analitik &amp; Ringkasan Sekolah</button>
+      <button class="nav-item" onclick="switchTab('ks-presensi', this); loadDetailPresensiKepsek();">Detail Presensi &amp; Filter</button>
       <button class="nav-item" onclick="switchTab('ks-supervisi', this)">Supervisi Jurnal Guru</button>
       <button class="nav-item" onclick="switchTab('ks-akademik', this)">Capaian Nilai Per Kelas</button>
       <button class="nav-item" onclick="switchTab('ks-ptk', this)">Daftar Pendidik</button>
@@ -65,6 +67,103 @@
               <tbody id="tbKsRombel"></tbody>
             </table>
           </div>
+        </div>
+      </section>
+
+      <section id="ks-presensi" class="tab-panel hidden">
+        <div class="card" style="border-left:5px solid #1d4ed8;">
+          <div class="card-header">
+            <div class="card-title">Filter Detail Presensi Peserta Didik</div>
+            <div class="flex" style="gap:8px;flex-wrap:wrap;">
+              <button type="button" class="btn btn-outline btn-sm" onclick="resetFilterPresensiKs()">Reset Filter</button>
+              <button type="button" class="btn btn-blue btn-sm" onclick="exportDetailPresensiKsXlsx()">Unduh Excel (.xlsx)</button>
+              <button type="button" class="btn btn-yellow btn-sm" onclick="cetakDetailPresensiKs()">Cetak Detail (F4)</button>
+            </div>
+          </div>
+          <div class="grid-3" style="margin-bottom:10px;">
+            <div class="form-group" style="margin:0;">
+              <label>Filter Bulan</label>
+              <input type="month" id="ksPresBulan" class="input" onchange="onKsPresBulanChange()" />
+            </div>
+            <div class="form-group" style="margin:0;">
+              <label>Dari Tanggal</label>
+              <input type="date" id="ksPresDari" class="input" onchange="loadDetailPresensiKepsek()" />
+            </div>
+            <div class="form-group" style="margin:0;">
+              <label>Sampai Tanggal</label>
+              <input type="date" id="ksPresSampai" class="input" onchange="loadDetailPresensiKepsek()" />
+            </div>
+          </div>
+          <div class="grid-4">
+            <div class="form-group" style="margin:0;">
+              <label>Kelas</label>
+              <select id="ksPresKelas" class="input" onchange="applyFilterPresensiKs()"><option value="">Semua Kelas</option></select>
+            </div>
+            <div class="form-group" style="margin:0;">
+              <label>Status</label>
+              <select id="ksPresStatus" class="input" onchange="applyFilterPresensiKs()">
+                <option value="">Semua Status</option>
+                <option value="H">Hadir (H)</option>
+                <option value="S">Sakit (S)</option>
+                <option value="I">Izin (I)</option>
+                <option value="A">Alpa (A)</option>
+              </select>
+            </div>
+            <div class="form-group" style="margin:0;">
+              <label>Ketepatan / Metode</label>
+              <select id="ksPresKet" class="input" onchange="applyFilterPresensiKs()">
+                <option value="">Semua Keterangan</option>
+                <option value="Tepat Waktu">Tepat Waktu</option>
+                <option value="Terlambat">Terlambat</option>
+                <option value="Mesin Kartu">Via Mesin Kartu</option>
+                <option value="Manual">Via Input Manual</option>
+                <option value="Pengajuan Ortu">Via Pengajuan Ortu</option>
+              </select>
+            </div>
+            <div class="form-group" style="margin:0;">
+              <label>Cari Siswa / NIPD</label>
+              <input type="text" id="ksPresCari" class="input" placeholder="Ketik nama / NIPD..." oninput="applyFilterPresensiKs()" />
+            </div>
+          </div>
+        </div>
+
+        <!-- STAT CARDS DINAMIS SESUAI FILTER -->
+        <div class="grid-4" style="margin-bottom:16px;">
+          <div class="stat-card"><div class="stat-label">Total Log Terfilter</div><div class="stat-val" id="ksDetTot">0</div><div class="stat-sub" id="ksDetPeriodeSub">-</div></div>
+          <div class="stat-card yellow"><div class="stat-label">Hadir (H)</div><div class="stat-val" id="ksDetHadir">0</div><div class="stat-sub" id="ksDetPctHadir">0% dari log</div></div>
+          <div class="stat-card"><div class="stat-label">Sakit / Izin</div><div class="stat-val" id="ksDetSI">0</div><div class="stat-sub" id="ksDetSISub">S: 0 | I: 0</div></div>
+          <div class="stat-card red"><div class="stat-label">Alpa &amp; Terlambat</div><div class="stat-val" id="ksDetAlpa">0</div><div class="stat-sub" id="ksDetTelatSub">Terlambat: 0</div></div>
+        </div>
+
+        <!-- GRAFIK DINAMIS SESUAI FILTER -->
+        <div class="grid-2">
+          <div class="card">
+            <div class="card-header"><div class="card-title">Tren Kehadiran Harian (Sesuai Filter)</div></div>
+            <div class="chart-box"><canvas id="chartKsDetTren"></canvas></div>
+          </div>
+          <div class="card">
+            <div class="card-header"><div class="card-title">Proporsi Status &amp; Ketepatan Waktu</div></div>
+            <div class="chart-box"><canvas id="chartKsDetStatus"></canvas></div>
+          </div>
+        </div>
+        <div class="card">
+          <div class="card-header"><div class="card-title">Perbandingan Kehadiran Per Kelas (%) Sesuai Filter</div></div>
+          <div class="chart-box"><canvas id="chartKsDetKelas"></canvas></div>
+        </div>
+
+        <!-- TABEL LOG DETAIL PRESENSI (10 BARIS / HALAMAN) -->
+        <div class="card">
+          <div class="card-header">
+            <div class="card-title">Riwayat Detail Presensi (<span id="ksDetCountLbl">0</span> data)</div>
+            <span class="badge badge-blue">10 Baris Per Halaman</span>
+          </div>
+          <div class="table-wrap">
+            <table>
+              <thead><tr><th>Tanggal</th><th>Kelas</th><th>NIPD</th><th>Nama Siswa</th><th>Status</th><th>Jam Masuk</th><th>Keterangan</th><th>Metode</th></tr></thead>
+              <tbody id="tbKsDetailPresensi"></tbody>
+            </table>
+          </div>
+          <div id="ksPresPagination"></div>
         </div>
       </section>
 
@@ -122,6 +221,8 @@
       const today = window.todayISO();
       document.getElementById("ksTglLabel").textContent = window.formatTanggalID(today);
       document.getElementById("ksFilterBulan").value = today.slice(0, 7);
+      document.getElementById("ksPresBulan").value = today.slice(0, 7);
+      syncTanggalDariBulanKs(today.slice(0, 7));
       await Promise.all([loadRingkasanKepsek(), loadSupervisiJurnal(), loadAkademikKepsek()]);
     }
     function switchTab(id, btn) {
@@ -190,6 +291,203 @@
     }
     function cetakLaporanKepsek() { window.cetakDokumenResmi({ sekolah: KS.sekolah, profil: KS.profil, jabatanKanan: "Kepala Sekolah", judul: "LAPORAN KEHADIRAN HARIAN SEKOLAH", subJudul: `Tanggal: ${window.formatTanggalID(window.todayISO())}`, kontenHTML: `<table><thead><tr><th>Kelas</th><th>Siswa</th><th>H</th><th>S</th><th>I</th><th>A</th><th>% Hadir</th><th>Status</th></tr></thead><tbody>${document.getElementById("tbKsRombel").innerHTML}</tbody></table>` }); }
     function cetakSupervisiJurnal() { window.cetakDokumenResmi({ sekolah: KS.sekolah, profil: KS.profil, jabatanKanan: "Kepala Sekolah", judul: "LAPORAN SUPERVISI JURNAL", subJudul: `Periode: ${document.getElementById("ksFilterBulan").value}`, kontenHTML: `<table><thead><tr><th>Tanggal</th><th>Kelas</th><th>Pendidik</th><th>Mapel</th><th>Materi</th><th>TP / ATP</th><th>Status</th></tr></thead><tbody>${document.getElementById("tbKsJurnal").innerHTML}</tbody></table>` }); }
+
+    // ==================== DETAIL PRESENSI, FILTER, GRAFIK DINAMIS & PAGINATION (KEPSEK v7.2) ====================
+    let KS_PRES = { raw: [], filtered: [], page: 1, pageSize: 10 };
+
+    function syncTanggalDariBulanKs(ym) {
+      if (!ym) return;
+      const parts = ym.split("-");
+      const y = parseInt(parts[0], 10), m = parseInt(parts[1], 10);
+      const lastDay = new Date(y, m, 0).getDate();
+      document.getElementById("ksPresDari").value = `${ym}-01`;
+      document.getElementById("ksPresSampai").value = `${ym}-${String(lastDay).padStart(2, "0")}`;
+    }
+
+    function onKsPresBulanChange() {
+      const ym = document.getElementById("ksPresBulan").value;
+      if (ym) syncTanggalDariBulanKs(ym);
+      loadDetailPresensiKepsek();
+    }
+
+    function resetFilterPresensiKs() {
+      const ym = window.todayISO().slice(0, 7);
+      document.getElementById("ksPresBulan").value = ym;
+      syncTanggalDariBulanKs(ym);
+      document.getElementById("ksPresKelas").value = "";
+      document.getElementById("ksPresStatus").value = "";
+      document.getElementById("ksPresKet").value = "";
+      document.getElementById("ksPresCari").value = "";
+      loadDetailPresensiKepsek();
+    }
+
+    async function loadDetailPresensiKepsek() {
+      const dari = document.getElementById("ksPresDari").value;
+      const sampai = document.getElementById("ksPresSampai").value;
+      let q = window.sb.from("presensi")
+        .select("id, tanggal, kelas, mapel, status, waktu_masuk, keterangan, sumber_input, siswa(nama_siswa, nipd)")
+        .eq("sekolah_id", KS.sekolah.id)
+        .order("tanggal", { ascending: false })
+        .order("waktu_masuk", { ascending: false })
+        .limit(2500);
+      if (dari) q = q.gte("tanggal", dari);
+      if (sampai) q = q.lte("tanggal", sampai);
+
+      const { data } = await q;
+      KS_PRES.raw = data || [];
+
+      const selKls = document.getElementById("ksPresKelas");
+      const curKls = selKls.value;
+      const kelasSet = [...new Set(KS_PRES.raw.map(r => r.kelas).filter(Boolean))].sort();
+      selKls.innerHTML = `<option value="">Semua Kelas</option>` + kelasSet.map(k => `<option value="${k}">Kelas ${k}</option>`).join("");
+      if (curKls && kelasSet.includes(curKls)) selKls.value = curKls;
+
+      applyFilterPresensiKs();
+    }
+
+    function applyFilterPresensiKs() {
+      const kls = document.getElementById("ksPresKelas").value;
+      const st = document.getElementById("ksPresStatus").value;
+      const ket = document.getElementById("ksPresKet").value;
+      const cari = (document.getElementById("ksPresCari").value || "").toLowerCase().trim();
+
+      KS_PRES.filtered = KS_PRES.raw.filter(r => {
+        if (kls && r.kelas !== kls) return false;
+        if (st && r.status !== st) return false;
+        if (ket) {
+          if (ket === "Tepat Waktu" || ket === "Terlambat") {
+            if ((r.keterangan || "") !== ket) return false;
+          } else {
+            if ((r.sumber_input || "") !== ket) return false;
+          }
+        }
+        if (cari) {
+          const nm = (r.siswa?.nama_siswa || "").toLowerCase();
+          const nipd = String(r.siswa?.nipd || "").toLowerCase();
+          if (!nm.includes(cari) && !nipd.includes(cari)) return false;
+        }
+        return true;
+      });
+
+      updateStatDanGrafikDetailKs();
+      renderDetailPresensiPageKs(1);
+    }
+
+    function updateStatDanGrafikDetailKs() {
+      const list = KS_PRES.filtered;
+      const total = list.length;
+      const hadir = list.filter(r => r.status === "H").length;
+      const tepat = list.filter(r => r.status === "H" && r.keterangan !== "Terlambat").length;
+      const telat = list.filter(r => r.status === "H" && r.keterangan === "Terlambat").length;
+      const sakit = list.filter(r => r.status === "S").length;
+      const izin  = list.filter(r => r.status === "I").length;
+      const alpa  = list.filter(r => r.status === "A").length;
+      const pctH  = total ? Math.round((hadir / total) * 100) : 0;
+
+      document.getElementById("ksDetTot").textContent = total;
+      document.getElementById("ksDetPeriodeSub").textContent = `${document.getElementById("ksPresDari").value || '-'} s.d. ${document.getElementById("ksPresSampai").value || '-'}`;
+      document.getElementById("ksDetHadir").textContent = hadir;
+      document.getElementById("ksDetPctHadir").textContent = `${pctH}% dari log terfilter`;
+      document.getElementById("ksDetSI").textContent = sakit + izin;
+      document.getElementById("ksDetSISub").textContent = `Sakit: ${sakit} | Izin: ${izin}`;
+      document.getElementById("ksDetAlpa").textContent = alpa;
+      document.getElementById("ksDetTelatSub").textContent = `Terlambat: ${telat}`;
+      document.getElementById("ksDetCountLbl").textContent = total;
+
+      // 1. Tren Harian (urut tanggal naik)
+      const byDate = {};
+      list.forEach(r => {
+        const t = String(r.tanggal || "").slice(0, 10);
+        if (!byDate[t]) byDate[t] = { h: 0, nonH: 0 };
+        if (r.status === "H") byDate[t].h++; else byDate[t].nonH++;
+      });
+      const tglKeys = Object.keys(byDate).sort();
+      renderChart("detTren", "chartKsDetTren", {
+        type: "line",
+        data: {
+          labels: tglKeys.map(t => t.slice(5)),
+          datasets: [
+            { label: "Hadir", data: tglKeys.map(t => byDate[t].h), borderColor: "#1d4ed8", backgroundColor: "rgba(29,78,216,0.14)", fill: true, tension: 0.35 },
+            { label: "Sakit/Izin/Alpa", data: tglKeys.map(t => byDate[t].nonH), borderColor: "#dc2626", backgroundColor: "rgba(220,38,38,0.1)", fill: true, tension: 0.35 }
+          ]
+        },
+        options: { responsive: true, maintainAspectRatio: false, scales: { y: { beginAtZero: true, ticks: { precision: 0 } } } }
+      });
+
+      // 2. Komposisi Status & Ketepatan Waktu
+      renderChart("detStatus", "chartKsDetStatus", {
+        type: "doughnut",
+        data: {
+          labels: ["Tepat Waktu", "Terlambat", "Sakit", "Izin", "Alpa"],
+          datasets: [{ data: [tepat, telat, sakit, izin, alpa], backgroundColor: ["#16a34a", "#facc15", "#38bdf8", "#818cf8", "#dc2626"] }]
+        },
+        options: { responsive: true, maintainAspectRatio: false }
+      });
+
+      // 3. Perbandingan % Hadir Per Kelas
+      const byKelas = {};
+      list.forEach(r => {
+        const k = r.kelas || "-";
+        if (!byKelas[k]) byKelas[k] = { tot: 0, h: 0 };
+        byKelas[k].tot++;
+        if (r.status === "H") byKelas[k].h++;
+      });
+      const kKeys = Object.keys(byKelas).sort();
+      const kVals = kKeys.map(k => byKelas[k].tot ? Math.round((byKelas[k].h / byKelas[k].tot) * 100) : 0);
+      const kCols = kVals.map(v => v >= 85 ? "#1d4ed8" : (v >= 70 ? "#facc15" : "#dc2626"));
+      renderChart("detKelas", "chartKsDetKelas", {
+        type: "bar",
+        data: { labels: kKeys.map(k => "Kelas " + k), datasets: [{ label: "% Kehadiran", data: kVals, backgroundColor: kCols, borderRadius: 6 }] },
+        options: { responsive: true, maintainAspectRatio: false, scales: { y: { beginAtZero: true, max: 100 } }, plugins: { legend: { display: false } } }
+      });
+    }
+
+    function renderDetailPresensiPageKs(page) {
+      KS_PRES.page = page || 1;
+      const total = KS_PRES.filtered.length;
+      const totalPages = Math.max(1, Math.ceil(total / KS_PRES.pageSize));
+      if (KS_PRES.page > totalPages) KS_PRES.page = totalPages;
+      const start = (KS_PRES.page - 1) * KS_PRES.pageSize;
+      const rows = KS_PRES.filtered.slice(start, start + KS_PRES.pageSize);
+
+      document.getElementById("tbKsDetailPresensi").innerHTML = rows.length ? rows.map(r => {
+        const stLbl = r.status === "H" ? "Hadir" : (r.status === "S" ? "Sakit" : (r.status === "I" ? "Izin" : "Alpa"));
+        const stCls = r.status === "H" ? "badge-green" : (r.status === "A" ? "badge-red" : "badge-yellow");
+        return `<tr>
+          <td>${window.formatTanggalID(r.tanggal)}</td>
+          <td><span class="badge badge-blue">${r.kelas || '-'}</span></td>
+          <td>${r.siswa?.nipd || '-'}</td>
+          <td><strong>${r.siswa?.nama_siswa || '-'}</strong></td>
+          <td><span class="badge ${stCls}">${stLbl}</span></td>
+          <td><strong>${r.waktu_masuk ? String(r.waktu_masuk).slice(0, 8) : '-'}</strong></td>
+          <td>${r.keterangan || '-'}</td>
+          <td>${r.sumber_input || '-'}</td>
+        </tr>`;
+      }).join("") : `<tr><td colspan="8" style="text-align:center;color:#64748b;">Tidak ada data presensi sesuai filter.</td></tr>`;
+
+      window.renderPaginationBar("ksPresPagination", total, KS_PRES.page, KS_PRES.pageSize, "renderDetailPresensiPageKs");
+    }
+
+    function exportDetailPresensiKsXlsx() {
+      if (!KS_PRES.filtered.length) return alert("Tidak ada data untuk diunduh.");
+      const rows = KS_PRES.filtered.map((r, i) => ({
+        No: i + 1, Tanggal: r.tanggal, Kelas: r.kelas, NIPD: r.siswa?.nipd || "", Nama_Siswa: r.siswa?.nama_siswa || "",
+        Status: r.status, Jam_Masuk: r.waktu_masuk ? String(r.waktu_masuk).slice(0, 8) : "-", Keterangan: r.keterangan || "", Metode: r.sumber_input || ""
+      }));
+      window.exportToXlsx(`Detail_Presensi_${KS.sekolah.npsn || 'Sekolah'}.xlsx`, { Detail_Presensi: rows });
+    }
+
+    function cetakDetailPresensiKs() {
+      const rows = KS_PRES.filtered.map((r, i) => `
+        <tr><td>${i + 1}</td><td>${window.formatTanggalID(r.tanggal)}</td><td>${r.kelas}</td><td>${r.siswa?.nipd || '-'}</td><td>${r.siswa?.nama_siswa || '-'}</td><td>${r.status}</td><td>${r.waktu_masuk ? String(r.waktu_masuk).slice(0, 8) : '-'}</td><td>${r.keterangan || '-'}</td></tr>`).join("");
+      window.cetakDokumenResmi({
+        sekolah: KS.sekolah, profil: KS.profil, jabatanKanan: "Kepala Sekolah",
+        judul: "LAPORAN DETAIL PRESENSI PESERTA DIDIK",
+        subJudul: `Periode: ${document.getElementById("ksPresDari").value || '-'} s.d. ${document.getElementById("ksPresSampai").value || '-'}${document.getElementById("ksPresKelas").value ? ' | Kelas ' + document.getElementById("ksPresKelas").value : ' | Semua Kelas'}`,
+        kontenHTML: `<table><thead><tr><th>No</th><th>Tanggal</th><th>Kls</th><th>NIPD</th><th>Nama Siswa</th><th>St</th><th>Jam</th><th>Keterangan</th></tr></thead><tbody>${rows || '<tr><td colspan="8">Kosong</td></tr>'}</tbody></table>`
+      });
+    }
+
     async function logout() { await window.sb.auth.signOut(); window.location.href = "index.html"; }
     initKepsek();
   </script>

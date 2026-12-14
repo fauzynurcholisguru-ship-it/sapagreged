@@ -4,11 +4,11 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <title>SAPA GREGED — Dashboard Pendidik</title>
-  <link rel="stylesheet" href="assets/style.css?v=7.1" />
+  <link rel="stylesheet" href="assets/style.css?v=7.2" />
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <script src="https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js"></script>
   <script src="config.js"></script>
-  <script src="assets/app-core.js?v=7.1"></script>
+  <script src="assets/app-core.js?v=7.2"></script>
 </head>
 <body>
   <header class="topbar no-print">
@@ -48,6 +48,12 @@
     <main class="main-content">
       <!-- PENGUMUMAN BANNER -->
       <div id="guruPengumuman"></div>
+      <div id="guruLockAbsensiBanner" class="lock-banner hidden">
+        <strong>Fitur Absensi Dikunci oleh Super Admin:</strong> Input/ubah presensi harian dan scan kartu sedang dinonaktifkan sementara untuk sekolah ini. Anda tetap dapat melihat dan mencetak rekap.
+      </div>
+      <div id="guruLockAdminBanner" class="lock-banner hidden">
+        <strong>Fitur Administrasi Dikunci oleh Super Admin:</strong> Pengisian Jurnal, Materi/TP/ATP, Catatan BK, Nilai Raport, Eskul/Kokurikuler, dan Generator AI sedang dinonaktifkan sementara.
+      </div>
 
       <!-- 1. DASHBOARD & EWS (TANPA CALISTUNG) -->
       <section id="tab-dashboard" class="tab-panel">
@@ -180,7 +186,9 @@
         <div class="card">
           <div class="card-header">
             <div class="card-title">Riwayat Jurnal Mengajar</div>
-            <div class="flex" style="gap:8px;flex-wrap:wrap;">
+            <div class="flex" style="gap:8px;flex-wrap:wrap;align-items:center;">
+              <input type="month" id="fltJurBulan" class="input" style="width:auto;min-height:36px;padding:4px 8px;" onchange="renderJurnalPaginated(1)" />
+              <button type="button" class="btn btn-outline btn-sm" onclick="document.getElementById('fltJurBulan').value='';renderJurnalPaginated(1);">Semua Bulan</button>
               <button class="btn btn-yellow btn-sm" onclick="cetakJurnal()">Cetak (F4)</button>
               <button class="btn btn-blue btn-sm" onclick="simpanJurnalKeDrive()">Simpan ke Drive</button>
             </div>
@@ -191,6 +199,7 @@
               <tbody id="tbJurnal"></tbody>
             </table>
           </div>
+          <div id="guruJurnalPagination"></div>
         </div>
       </section>
 
@@ -304,6 +313,7 @@
               <tbody id="tbBk"></tbody>
             </table>
           </div>
+          <div id="guruBkPagination"></div>
           <!-- HASIL LAPORAN & TINDAK LANJUT AI -->
           <div id="wrapHasilBkAi" class="hidden" style="margin-top:16px;border-top:2px solid #facc15;padding-top:14px;">
             <div class="flex-between" style="margin-bottom:8px;">
@@ -513,6 +523,7 @@
       document.getElementById("setApiKey").value = STATE.profil.gemini_api_key || localStorage.getItem("gemini_api_key") || "";
 
       cekStatusAi();
+      terapkanKunciFiturGuru();
       renderDynamicAiFields(); onJurKategoriChange();
       updateUiModeKurikulum();
       await loadMasterAtp();
@@ -778,6 +789,7 @@
       }).join("");
     }
     async function simpanPresensiHarian() {
+      if (STATE.sekolah?.kunci_absensi) return alert('Fitur absensi sedang dikunci oleh Super Admin.');
       const tgl = document.getElementById("presTanggal").value, mapel = document.getElementById("presMapel").value || "Tematik";
       const rows = [...document.querySelectorAll(".pres-select")]
         .filter(sel => sel.value !== "")
@@ -794,7 +806,7 @@
 
       let thDays = "";
       for (let d = 1; d <= 31; d++) thDays += `<th class="col-tgl">${d}</th>`;
-      document.getElementById("thRekapBulan").innerHTML = `<tr><th>NIPD</th><th style="text-align:left;">Nama Siswa</th>${thDays}<th>H</th><th>S</th><th>I</th><th>A</th></tr>`;
+      document.getElementById("thRekapBulan").innerHTML = `<tr><th class="col-nipd">NIPD</th><th class="col-nama">Nama Siswa</th>${thDays}<th class="col-rekap">H</th><th class="col-rekap">S</th><th class="col-rekap">I</th><th class="col-rekap">A</th></tr>`;
 
       document.getElementById("tbRekapBulan").innerHTML = aktif.map(s => {
         const ps = (data || []).filter(p => p.siswa_id === s.id);
@@ -806,7 +818,7 @@
           if (st === "H") H++; else if (st === "S") S++; else if (st === "I") I++; else if (st === "A") A++;
           tds += `<td class="col-tgl">${st || ""}</td>`;
         }
-        return `<tr><td>${s.nipd}</td><td class="col-nama"><strong>${s.nama_siswa}</strong></td>${tds}<td><strong>${H}</strong></td><td>${S}</td><td>${I}</td><td>${A}</td></tr>`;
+        return `<tr><td class="col-nipd">${s.nipd}</td><td class="col-nama"><strong>${s.nama_siswa}</strong></td>${tds}<td class="col-rekap">${H}</td><td class="col-rekap">${S}</td><td class="col-rekap">${I}</td><td class="col-rekap">${A}</td></tr>`;
       }).join("");
     }
     function buildRekapPresensiOpts() {
@@ -826,6 +838,7 @@
     // ==================== JURNAL ====================
     document.getElementById("formJurnal").addEventListener("submit", async (e) => {
       e.preventDefault();
+      if (STATE.sekolah?.kunci_administrasi) return alert('Fitur administrasi sedang dikunci oleh Super Admin.');
       const { error } = await window.sb.from("jurnal_mengajar").insert({
         sekolah_id: STATE.sekolah.id, guru_id: STATE.profil.id, tanggal: document.getElementById("jurTgl").value, kelas: STATE.kelasAktif,
         jam_ke: document.getElementById("jurJam").value.trim(), kategori: document.getElementById("jurKategori").value,
@@ -837,21 +850,46 @@
       ["jurMateri","jurTp","jurAtp","jurRefleksi"].forEach(id => document.getElementById(id).value = "");
       await loadJurnal(); await loadDashboardEws();
     });
+    let JURNAL_ALL = [];
+    let JURNAL_PAGE = 1;
+    const JURNAL_PAGE_SIZE = 10;
+
     async function loadJurnal() {
       let q = window.sb.from("jurnal_mengajar").select("*").eq("sekolah_id", STATE.sekolah.id).eq("kelas", STATE.kelasAktif).order("tanggal", { ascending: false });
       if (STATE.profil.peran_guru === "Guru Mapel") q = q.eq("guru_id", STATE.profil.id);
       const { data } = await q;
-      document.getElementById("tbJurnal").innerHTML = (data || []).map(j => `
+      JURNAL_ALL = data || [];
+      renderJurnalPaginated(1);
+    }
+    function getFilteredJurnal() {
+      const bln = document.getElementById("fltJurBulan")?.value || "";
+      return JURNAL_ALL.filter(j => !bln || String(j.tanggal || "").startsWith(bln));
+    }
+    function renderJurnalPaginated(page) {
+      JURNAL_PAGE = page || 1;
+      const filtered = getFilteredJurnal();
+      const totalPages = Math.max(1, Math.ceil(filtered.length / JURNAL_PAGE_SIZE));
+      if (JURNAL_PAGE > totalPages) JURNAL_PAGE = totalPages;
+      const start = (JURNAL_PAGE - 1) * JURNAL_PAGE_SIZE;
+      const rows = filtered.slice(start, start + JURNAL_PAGE_SIZE);
+      const isLocked = !!STATE.sekolah?.kunci_administrasi;
+      document.getElementById("tbJurnal").innerHTML = rows.map(j => `
         <tr><td>${window.formatTanggalID(j.tanggal)}</td><td>${j.jam_ke}</td><td><strong>${j.mapel}</strong><br><small>${j.kategori}</small></td>
         <td>${j.materi||"-"}</td><td>${j.tp||"-"}</td><td>${j.atp||"-"}</td>
         <td><span class="badge ${j.status_tuntas==='Tuntas'?'badge-green':'badge-yellow'}">${j.status_tuntas}</span></td>
-        <td>${j.refleksi||"-"}</td><td><button class="btn btn-danger btn-sm" onclick="hapusJurnal('${j.id}')">Hapus</button></td></tr>`).join("") || `<tr><td colspan="9" style="text-align:center;">Belum ada jurnal.</td></tr>`;
+        <td>${j.refleksi||"-"}</td><td><button class="btn btn-danger btn-sm" ${isLocked?'disabled':''} onclick="hapusJurnal('${j.id}')">Hapus</button></td></tr>`).join("") || `<tr><td colspan="9" style="text-align:center;">Belum ada jurnal pada periode ini.</td></tr>`;
+      window.renderPaginationBar("guruJurnalPagination", filtered.length, JURNAL_PAGE, JURNAL_PAGE_SIZE, "renderJurnalPaginated");
     }
-    async function hapusJurnal(id) { if (!confirm("Hapus jurnal?")) return; await window.sb.from("jurnal_mengajar").delete().eq("id", id); await loadJurnal(); }
+    async function hapusJurnal(id) {
+      if (STATE.sekolah?.kunci_administrasi) return alert("Fitur administrasi sedang dikunci oleh Super Admin.");
+      if (!confirm("Hapus jurnal?")) return;
+      await window.sb.from("jurnal_mengajar").delete().eq("id", id);
+      await loadJurnal();
+    }
     function buildJurnalOpts() {
-      const clone = document.getElementById("tbJurnal").cloneNode(true);
-      clone.querySelectorAll("tr").forEach(tr => { if (tr.children.length === 9) tr.lastElementChild.remove(); });
-      return { sekolah: STATE.sekolah, profil: STATE.profil, judul: `JURNAL MENGAJAR KELAS ${STATE.kelasAktif}`, subJudul: `Tahun Ajaran ${STATE.sekolah.tahun_ajaran || "-"}`, kontenHTML: `<table><thead><tr><th>Tanggal</th><th>Jam</th><th>Mapel</th><th>Materi</th><th>TP</th><th>ATP</th><th>Status</th><th>Refleksi</th></tr></thead><tbody>${clone.innerHTML}</tbody></table>` };
+      const bln = document.getElementById("fltJurBulan")?.value || "";
+      const rows = getFilteredJurnal().map(j => `<tr><td>${window.formatTanggalID(j.tanggal)}</td><td>${j.jam_ke}</td><td>${j.mapel} (${j.kategori})</td><td>${j.materi||"-"}</td><td>${j.tp||"-"}</td><td>${j.atp||"-"}</td><td>${j.status_tuntas}</td><td>${j.refleksi||"-"}</td></tr>`).join("") || `<tr><td colspan="8">Belum ada jurnal</td></tr>`;
+      return { sekolah: STATE.sekolah, profil: STATE.profil, judul: `JURNAL MENGAJAR KELAS ${STATE.kelasAktif}`, subJudul: `Tahun Ajaran ${STATE.sekolah.tahun_ajaran || "-"}${bln ? ' | Bulan: ' + bln : ''}`, kontenHTML: `<table><thead><tr><th>Tanggal</th><th>Jam</th><th>Mapel</th><th>Materi</th><th>TP</th><th>ATP</th><th>Status</th><th>Refleksi</th></tr></thead><tbody>${rows}</tbody></table>` };
     }
     function cetakJurnal() { window.cetakDokumenResmi(buildJurnalOpts()); }
     async function simpanJurnalKeDrive() { await prosesSimpanDrive("Jurnal Mengajar", `Jurnal_Mengajar_Kls_${STATE.kelasAktif}_${window.todayISO()}`, "", "", buildJurnalOpts()); }
@@ -915,12 +953,21 @@
       const bln = document.getElementById("fltBkBulan").value;
       return BK_ALL.filter(c => (!sid || c.siswa_id === sid) && (!kat || c.kategori === kat) && (!bid || c.bidang_bk === bid) && (!bln || String(c.tanggal).startsWith(bln)));
     }
-    function renderBkTable() {
+    let BK_PAGE = 1;
+    const BK_PAGE_SIZE = 10;
+    function renderBkTable(page) {
+      BK_PAGE = page || 1;
       const list = getFilteredBk();
-      document.getElementById("tbBk").innerHTML = list.map(c => `
+      const totalPages = Math.max(1, Math.ceil(list.length / BK_PAGE_SIZE));
+      if (BK_PAGE > totalPages) BK_PAGE = totalPages;
+      const start = (BK_PAGE - 1) * BK_PAGE_SIZE;
+      const rows = list.slice(start, start + BK_PAGE_SIZE);
+      const isLocked = !!STATE.sekolah?.kunci_administrasi;
+      document.getElementById("tbBk").innerHTML = rows.map(c => `
         <tr><td>${window.formatTanggalID(c.tanggal)}</td><td><strong>${c.siswa?.nama_siswa || "-"}</strong></td>
         <td><span class="badge ${c.kategori==='POSITIF'?'badge-green':(c.kategori==='NEGATIF'?'badge-red':'badge-blue')}">${c.kategori}</span></td>
-        <td>${c.bidang_bk}</td><td>${c.catatan}</td><td><button class="btn btn-danger btn-sm" onclick="hapusBk('${c.id}')">Hapus</button></td></tr>`).join("") || `<tr><td colspan="6" style="text-align:center;">Belum ada catatan BK sesuai filter.</td></tr>`;
+        <td>${c.bidang_bk}</td><td>${c.catatan}</td><td><button class="btn btn-danger btn-sm" ${isLocked?'disabled':''} onclick="hapusBk('${c.id}')">Hapus</button></td></tr>`).join("") || `<tr><td colspan="6" style="text-align:center;">Belum ada catatan BK sesuai filter.</td></tr>`;
+      window.renderPaginationBar("guruBkPagination", list.length, BK_PAGE, BK_PAGE_SIZE, "renderBkTable");
     }
     async function haluskanBahasaBkAi() {
       const apiKey = getActiveApiKey();
@@ -1012,6 +1059,7 @@
       }).join("");
     }
     async function simpanNilaiBulk() {
+      if (STATE.sekolah?.kunci_administrasi) return alert('Fitur administrasi sedang dikunci oleh Super Admin.');
       const bUh = Number(document.getElementById("cfgUh").value), bUts = Number(document.getElementById("cfgUts").value), bUas = Number(document.getElementById("cfgUas").value), kkm = Number(document.getElementById("cfgKkm").value) || 75;
       if (Math.abs((bUh + bUts + bUas) - 100) > 0.01) return alert("Bobot UH + UTS + UAS harus tepat 100%!");
       const mapel = document.getElementById("nilaiMapel").value, rows = [];
@@ -1387,6 +1435,7 @@
     }
 
     async function simpanNilaiEskulBulk() {
+      if (STATE.sekolah?.kunci_administrasi) return alert('Fitur administrasi sedang dikunci oleh Super Admin.');
       const kegId = document.getElementById("eskulSelect").value;
       const smt = document.getElementById("eskulSemester").value || "Ganjil";
       if (!kegId) return alert("Pilih kegiatan Eskul / Kokurikuler terlebih dahulu.");
@@ -1442,6 +1491,29 @@
       if (!keg) return alert("Pilih kegiatan terlebih dahulu.");
       const smt = document.getElementById("eskulSemester").value || "Ganjil";
       await prosesSimpanDrive("Eskul & Kokurikuler", `Nilai_${keg.nama_kegiatan}_Kls_${STATE.kelasAktif}_${smt}`, keg.nama_kegiatan, "", buildEskulDocOpts());
+    }
+
+    
+    // ==================== ENFORCEMENT KUNCI FITUR DARI SUPER ADMIN (v7.2) ====================
+    function terapkanKunciFiturGuru() {
+      const lockAbs = !!STATE.sekolah?.kunci_absensi;
+      const lockAdm = !!STATE.sekolah?.kunci_administrasi;
+      document.getElementById("guruLockAbsensiBanner").classList.toggle("hidden", !lockAbs);
+      document.getElementById("guruLockAdminBanner").classList.toggle("hidden", !lockAdm);
+
+      if (lockAbs) {
+        const tabP = document.getElementById("tab-presensi");
+        tabP.querySelectorAll("#btnGuruNfcToggle, #guruUsbNfcInput, button[onclick='simpanPresensiHarian()']").forEach(el => el.disabled = true);
+      }
+      if (lockAdm) {
+        ["tab-jurnal", "tab-atp", "tab-bk", "tab-nilai", "tab-eskul", "tab-ai"].forEach(tid => {
+          const sec = document.getElementById(tid);
+          if (!sec) return;
+          sec.querySelectorAll("button[type='submit'], button[onclick*='simpan'], button[onclick*='Simpan'], button[onclick*='hapus'], button[onclick*='Hapus'], #btnGenerateAi, #btnHaluskanBk, #btnLaporanBkAi").forEach(b => {
+            if (!b.textContent.includes("Cetak") && !b.textContent.includes("Download")) b.disabled = true;
+          });
+        });
+      }
     }
 
     async function logout() { await window.sb.auth.signOut(); window.location.href = "index.html"; }

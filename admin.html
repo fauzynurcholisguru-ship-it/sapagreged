@@ -4,11 +4,11 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <title>SAPA GREGED — Panel Admin Sekolah</title>
-  <link rel="stylesheet" href="assets/style.css?v=7.1" />
+  <link rel="stylesheet" href="assets/style.css?v=7.2" />
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <script src="https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js"></script>
   <script src="config.js"></script>
-  <script src="assets/app-core.js?v=7.1"></script>
+  <script src="assets/app-core.js?v=7.2"></script>
 </head>
 <body>
   <header class="topbar no-print">
@@ -40,6 +40,7 @@
 
     <main class="main-content">
       <!-- PENGUMUMAN DARI SUPER ADMIN -->
+      <div id="admLockBanner" class="lock-banner hidden"></div>
       <div id="admPengumumanBanner"></div>
 
       <!-- 1. IDENTITAS & LOGO SEKOLAH -->
@@ -291,6 +292,15 @@
       if (!auth) return;
       ADM.profil = auth.profil; ADM.sekolah = auth.sekolah || {};
       isiFormSekolah();
+      const locks = [];
+      if (ADM.sekolah?.kunci_absensi) locks.push("Absensi");
+      if (ADM.sekolah?.kunci_administrasi) locks.push("Administrasi");
+      if (locks.length) {
+        const lb = document.getElementById("admLockBanner");
+        lb.innerHTML = `<strong>Pemberitahuan Super Admin:</strong> Fitur <strong>${locks.join(" &amp; ")}</strong> pada sekolah ini sedang dikunci sementara oleh Super Admin.`;
+        lb.classList.remove("hidden");
+      }
+
       window.muatPengumumanBanner("admPengumumanBanner", "admin", ADM.sekolah.id);
       await Promise.all([loadAdminSiswa(), loadAdminGuru(), loadAdminEskul(), loadAdminPengumuman(), loadAdminArsip()]);
     }
@@ -325,7 +335,16 @@
       const payload = { kecamatan: document.getElementById("skKec").value.trim(), kabupaten: document.getElementById("skKab").value.trim(), alamat_sekolah: document.getElementById("skAlamat").value.trim(), nama_kepala_sekolah: document.getElementById("skKs").value.trim(), nip_kepala_sekolah: document.getElementById("skNipKs").value.trim(), tahun_ajaran: document.getElementById("skTa").value.trim(), semester: document.getElementById("skSmt").value, jam_masuk_batas: document.getElementById("skMasuk").value, logo_url: document.getElementById("skLogoUrl").value.trim() };
       const { error } = await window.sb.from("sekolah").update(payload).eq("id", ADM.sekolah.id);
       if (error) return alert(error.message);
-      Object.assign(ADM.sekolah, payload); isiFormSekolah(); alert("Identitas & Logo disimpan!");
+      Object.assign(ADM.sekolah, payload); isiFormSekolah();
+      const locks = [];
+      if (ADM.sekolah?.kunci_absensi) locks.push("Absensi");
+      if (ADM.sekolah?.kunci_administrasi) locks.push("Administrasi");
+      if (locks.length) {
+        const lb = document.getElementById("admLockBanner");
+        lb.innerHTML = `<strong>Pemberitahuan Super Admin:</strong> Fitur <strong>${locks.join(" &amp; ")}</strong> pada sekolah ini sedang dikunci sementara oleh Super Admin.`;
+        lb.classList.remove("hidden");
+      }
+ alert("Identitas & Logo disimpan!");
     });
 
     // ==================== SISWA & ROLL ====================

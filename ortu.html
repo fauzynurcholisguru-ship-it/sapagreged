@@ -4,10 +4,10 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <title>SAPA GREGED — Portal Orang Tua</title>
-  <link rel="stylesheet" href="assets/style.css?v=7.1" />
+  <link rel="stylesheet" href="assets/style.css?v=7.2" />
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <script src="config.js"></script>
-  <script src="assets/app-core.js?v=7.1"></script>
+  <script src="assets/app-core.js?v=7.2"></script>
 </head>
 <body>
   <header class="topbar no-print">
@@ -55,6 +55,9 @@
         <div class="card-title">Ajukan Keterangan Sakit / Izin Siswa</div>
         <span class="badge badge-yellow">Langsung Tercatat ke Wali Kelas</span>
       </div>
+      <div id="ortuLockAbsensiBanner" class="lock-banner hidden">
+        <strong>Absensi Sedang Dikunci:</strong> Fitur presensi &amp; pengajuan izin sekolah sedang dikunci oleh Super Admin. Anda tetap dapat melihat riwayat kehadiran.
+      </div>
       <form id="formIzinOrtu" class="grid-3">
         <div class="form-group">
           <label>Tanggal *</label>
@@ -81,7 +84,11 @@
     <div class="card">
       <div class="card-header">
         <div class="card-title">Riwayat Kehadiran Peserta Didik</div>
-        <span class="badge badge-blue" id="badgeRfid">Nomor Kartu: -</span>
+        <div class="flex" style="gap:8px;align-items:center;flex-wrap:wrap;">
+          <input type="month" id="ortuFltBulan" class="input" style="width:auto;min-height:36px;padding:4px 8px;" onchange="onOrtuBulanChange()" />
+          <button type="button" class="btn btn-outline btn-sm" onclick="resetOrtuBulan()">Semua Bulan</button>
+          <span class="badge badge-blue" id="badgeRfid">Nomor Kartu: -</span>
+        </div>
       </div>
       <div class="table-wrap">
         <table>
@@ -89,6 +96,7 @@
           <tbody id="tbPresensi"></tbody>
         </table>
       </div>
+      <div id="ortuPresensiPagination"></div>
     </div>
 
     <div class="grid-2">
@@ -241,16 +249,14 @@
         tBadge.className = "badge badge-red";
       }
 
-      let h = 0, si = 0, a = 0;
-      pres.forEach(p => { if (p.status === "H") h++; else if (p.status === "S" || p.status === "I") si++; else if (p.status === "A") a++; });
-      document.getElementById("statH").textContent = h;
-      document.getElementById("statSI").textContent = si;
-      document.getElementById("statA").textContent = a;
+      // Cek Kunci Absensi dari Super Admin
+      const isAbsenLocked = !!sek.kunci_absensi;
+      document.getElementById("ortuLockAbsensiBanner").classList.toggle("hidden", !isAbsenLocked);
+      document.getElementById("btnKirimIzin").disabled = isAbsenLocked;
+      ["izTgl", "izStatus", "izKet"].forEach(id => { const el = document.getElementById(id); if (el) el.disabled = isAbsenLocked; });
 
-      document.getElementById("tbPresensi").innerHTML = pres.length ? pres.map(p => `
-        <tr><td>${window.formatTanggalID(p.tanggal)}</td><td>${p.mapel || 'Tematik'}</td>
-        <td><span class="badge ${p.status==='H'?'badge-green':(p.status==='A'?'badge-red':'badge-yellow')}">${p.status === 'H' ? 'Hadir' : (p.status==='S'?'Sakit':(p.status==='I'?'Izin':'Alpa'))}</span></td>
-        <td><strong>${p.waktu_masuk || "-"}</strong></td><td>${p.keterangan || p.sumber_input || "-"}</td></tr>`).join("") : `<tr><td colspan="5" style="text-align:center;color:#64748b;">Belum ada data presensi tercatat.</td></tr>`;
+      window.ORTU_PRES_ALL = pres;
+      renderOrtuPresensiPaginated(window.ORTU_PRES_PAGE || 1);
 
       const nilai = Array.isArray(d.nilai) ? d.nilai : [];
       document.getElementById("tbNilai").innerHTML = nilai.length ? nilai.map(n => `
@@ -288,6 +294,44 @@
           <table><thead><tr><th>Mata Pelajaran</th><th>UTS 1</th><th>UAS 1</th><th>Raport 1</th><th>Raport 2</th></tr></thead><tbody>${rows || '<tr><td colspan="5">Belum ada nilai</td></tr>'}</tbody></table>`
       });
     }
+    
+    window.ORTU_PRES_ALL = [];
+    window.ORTU_PRES_PAGE = 1;
+    const ORTU_PAGE_SIZE = 10;
+
+    function onOrtuBulanChange() {
+      window.ORTU_PRES_PAGE = 1;
+      renderOrtuPresensiPaginated(1);
+    }
+    function resetOrtuBulan() {
+      document.getElementById("ortuFltBulan").value = "";
+      window.ORTU_PRES_PAGE = 1;
+      renderOrtuPresensiPaginated(1);
+    }
+    function renderOrtuPresensiPaginated(page) {
+      window.ORTU_PRES_PAGE = page || 1;
+      const bln = document.getElementById("ortuFltBulan").value;
+      const filtered = (window.ORTU_PRES_ALL || []).filter(p => !bln || String(p.tanggal || "").startsWith(bln));
+
+      let h = 0, si = 0, a = 0;
+      filtered.forEach(p => { if (p.status === "H") h++; else if (p.status === "S" || p.status === "I") si++; else if (p.status === "A") a++; });
+      document.getElementById("statH").textContent = h;
+      document.getElementById("statSI").textContent = si;
+      document.getElementById("statA").textContent = a;
+
+      const totalPages = Math.max(1, Math.ceil(filtered.length / ORTU_PAGE_SIZE));
+      if (window.ORTU_PRES_PAGE > totalPages) window.ORTU_PRES_PAGE = totalPages;
+      const start = (window.ORTU_PRES_PAGE - 1) * ORTU_PAGE_SIZE;
+      const pageRows = filtered.slice(start, start + ORTU_PAGE_SIZE);
+
+      document.getElementById("tbPresensi").innerHTML = pageRows.length ? pageRows.map(p => `
+        <tr><td>${window.formatTanggalID(p.tanggal)}</td><td>${p.mapel || 'Tematik'}</td>
+        <td><span class="badge ${p.status==='H'?'badge-green':(p.status==='A'?'badge-red':'badge-yellow')}">${p.status === 'H' ? 'Hadir' : (p.status==='S'?'Sakit':(p.status==='I'?'Izin':'Alpa'))}</span></td>
+        <td><strong>${p.waktu_masuk || "-"}</strong></td><td>${p.keterangan || p.sumber_input || "-"}</td></tr>`).join("") : `<tr><td colspan="5" style="text-align:center;color:#64748b;">Tidak ada data presensi pada periode ini.</td></tr>`;
+
+      window.renderPaginationBar("ortuPresensiPagination", filtered.length, window.ORTU_PRES_PAGE, ORTU_PAGE_SIZE, "renderOrtuPresensiPaginated");
+    }
+
     function logoutOrtu() { sessionStorage.removeItem("ortu_session"); window.location.href = "index.html"; }
     initOrtu();
   </script>
