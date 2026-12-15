@@ -9,7 +9,15 @@
 
   window.sb = window.supabase.createClient(
     window.APP_CONFIG.SUPABASE_URL,
-    window.APP_CONFIG.SUPABASE_PUBLISHABLE_KEY
+    window.APP_CONFIG.SUPABASE_PUBLISHABLE_KEY,
+    {
+      auth: {
+        persistSession: true,
+        autoRefreshToken: true,
+        detectSessionInUrl: true,
+        storage: window.localStorage
+      }
+    }
   );
 
   window.createTempAuthClient = function () {
@@ -91,31 +99,109 @@
     return window.XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]], { defval: "" });
   };
 
-  // Render Banner Pengumuman untuk Role Aktif
+  // Helper label & badge pembuat pengumuman
+  function _labelPembuatPengumuman(role) {
+    if (role === "superadmin") return { text: "Info Pusat", cls: "badge-yellow" };
+    if (role === "kepsek") return { text: "Info Kepala Sekolah", cls: "badge-green" };
+    return { text: "Info Sekolah", cls: "badge-blue" };
+  }
+
+  window._LONCENG_STATE = { list: [], roleKey: "default" };
+
+  window.renderPengumumanTerpisah = function (bannerContainerId, allList, roleKey) {
+    const list = Array.isArray(allList) ? allList : [];
+    const banners = list.filter(p => (p.mode_tampil || "banner") === "banner");
+    const bells = list.filter(p => p.mode_tampil === "lonceng");
+
+    const el = document.getElementById(bannerContainerId);
+    if (el) {
+      if (!banners.length) {
+        el.innerHTML = "";
+      } else {
+        el.innerHTML = `<div class="announce-wrap">` + banners.map(p => {
+          const lb = _labelPembuatPengumuman(p.pembuat_role);
+          return `
+            <div class="announce-card ${p.pembuat_role === 'superadmin' ? 'pusat' : ''}">
+              <div class="flex-between" style="margin-bottom:4px;">
+                <strong style="color:#1e3a8a;font-size:14px;">${p.judul}</strong>
+                <span class="badge ${lb.cls}">${lb.text} • ${window.formatTanggalID(p.created_at)}</span>
+              </div>
+              <div style="font-size:13.5px;color:#334155;white-space:pre-wrap;">${p.isi}</div>
+            </div>`;
+        }).join("") + `</div>`;
+      }
+    }
+
+    // Update Lonceng Notifikasi & Titik Merah
+    window._LONCENG_STATE = { list: bells, roleKey: roleKey || "default" };
+    const dot = document.getElementById("notifBellDot");
+    const cntEl = document.getElementById("notifBellCount");
+    const readKey = "sapa_notif_read_" + (roleKey || "default");
+    const readIds = JSON.parse(localStorage.getItem(readKey) || "[]");
+    const unreadCount = bells.filter(b => !readIds.includes(String(b.id || b.created_at))).length;
+    if (dot) dot.classList.toggle("hidden", unreadCount === 0);
+    if (cntEl) {
+      cntEl.textContent = unreadCount > 9 ? "9+" : String(unreadCount);
+      cntEl.classList.toggle("hidden", unreadCount === 0);
+    }
+  };
+
+  window.bukaModalNotifikasiLonceng = function () {
+    const st = window._LONCENG_STATE || { list: [], roleKey: "default" };
+    let modal = document.getElementById("modalNotifLoncengGlobal");
+    if (!modal) {
+      modal = document.createElement("div");
+      modal.id = "modalNotifLoncengGlobal";
+      modal.className = "modal-backdrop hidden";
+      modal.innerHTML = `
+        <div class="modal-box" style="max-width:560px;">
+          <div class="flex-between" style="margin-bottom:12px;">
+            <h3 style="color:#1e3a8a;">Notifikasi &amp; Pengumuman</h3>
+            <button type="button" class="btn btn-outline btn-sm" onclick="document.getElementById('modalNotifLoncengGlobal').classList.add('hidden')">Tutup</button>
+          </div>
+          <div id="listNotifLoncengGlobal"></div>
+        </div>`;
+      document.body.appendChild(modal);
+    }
+    const body = document.getElementById("listNotifLoncengGlobal");
+    if (!st.list.length) {
+      body.innerHTML = `<div class="alert-box" style="margin:0;">Belum ada notifikasi pengumuman di lonceng saat ini.</div>`;
+    } else {
+      body.innerHTML = st.list.map(p => {
+        const lb = _labelPembuatPengumuman(p.pembuat_role);
+        return `
+          <div class="announce-card ${p.pembuat_role === 'superadmin' ? 'pusat' : ''}" style="margin-bottom:10px;">
+            <div class="flex-between" style="margin-bottom:4px;">
+              <strong style="color:#1e3a8a;font-size:14px;">${p.judul}</strong>
+              <span class="badge ${lb.cls}">${lb.text} • ${window.formatTanggalID(p.created_at)}</span>
+            </div>
+            <div style="font-size:13.5px;color:#334155;white-space:pre-wrap;">${p.isi}</div>
+          </div>`;
+      }).join("");
+      // Tandai semua sudah dibaca -> hilangkan titik merah
+      const readKey = "sapa_notif_read_" + st.roleKey;
+      const allIds = st.list.map(b => String(b.id || b.created_at));
+      localStorage.setItem(readKey, JSON.stringify(allIds));
+      const dot = document.getElementById("notifBellDot");
+      const cntEl = document.getElementById("notifBellCount");
+      if (dot) dot.classList.add("hidden");
+      if (cntEl) cntEl.classList.add("hidden");
+    }
+    modal.classList.remove("hidden");
+  };
+
+  // Render Banner + Lonceng Pengumuman untuk Role Aktif
   window.muatPengumumanBanner = async function (containerId, roleTarget, sekolahId) {
-    const el = document.getElementById(containerId);
-    if (!el) return;
     const { data } = await window.sb
       .from("pengumuman")
       .select("*")
       .eq("aktif", true)
       .contains("target_roles", [roleTarget])
       .order("created_at", { ascending: false })
-      .limit(6);
+      .limit(20);
 
     const list = (data || []).filter(p => p.sekolah_id === null || p.sekolah_id === sekolahId);
-    if (!list.length) { el.innerHTML = ""; return; }
-
-    el.innerHTML = `<div class="announce-wrap">` + list.map(p => `
-      <div class="announce-card ${p.pembuat_role === 'superadmin' ? 'pusat' : ''}">
-        <div class="flex-between" style="margin-bottom:4px;">
-          <strong style="color:#1e3a8a;font-size:14px;">${p.judul}</strong>
-          <span class="badge ${p.pembuat_role === 'superadmin' ? 'badge-yellow' : 'badge-blue'}">
-            ${p.pembuat_role === 'superadmin' ? 'Pengumuman Pusat' : 'Pengumuman Sekolah'} • ${window.formatTanggalID(p.created_at)}
-          </span>
-        </div>
-        <div style="font-size:13.5px;color:#334155;white-space:pre-wrap;">${p.isi}</div>
-      </div>`).join("") + `</div>`;
+    window.renderPengumumanTerpisah(containerId, list, roleTarget + "_" + (sekolahId || "all"));
   };
 
   // Bangun HTML Dokumen Resmi (dipakai untuk Cetak F4 maupun Simpan PDF ke Google Drive)
@@ -1248,6 +1334,221 @@
       `**Pedoman Penskoran:** ${d.pedoman_penskoran || "Nilai Akhir = (Skor Perolehan / Skor Maksimal) x 100"}`
     ];
     return lines.join("\n");
+  };
+
+
+  // ==================== KALENDER PENDIDIKAN RENDERER (MOBILE-FRIENDLY — v8.0) ====================
+  window.renderKalenderPendidikan = function (containerId, events, ym, opts) {
+    const el = document.getElementById(containerId);
+    if (!el) return;
+    opts = opts || {};
+    const list = Array.isArray(events) ? events : [];
+    const targetYm = ym || window.todayISO().slice(0, 7);
+    const parts = targetYm.split("-");
+    const year = parseInt(parts[0], 10), month = parseInt(parts[1], 10);
+    const firstDay = new Date(year, month - 1, 1).getDay(); // 0=Min
+    const daysInMonth = new Date(year, month, 0).getDate();
+    const todayStr = window.todayISO();
+
+    const katColor = (k) => {
+      if (/libur/i.test(k)) return { bg: "#fee2e2", fg: "#991b1b", badge: "badge-red" };
+      if (/asesmen|ujian/i.test(k)) return { bg: "#fef3c7", fg: "#92400e", badge: "badge-yellow" };
+      if (/rapor/i.test(k)) return { bg: "#dcfce7", fg: "#166534", badge: "badge-green" };
+      if (/rapat|internal/i.test(k)) return { bg: "#ede9fe", fg: "#5b21b6", badge: "badge-blue" };
+      return { bg: "#dbeafe", fg: "#1e3a8a", badge: "badge-blue" };
+    };
+
+    const getEventsOn = (iso) => list.filter(ev => {
+      const s = String(ev.tanggal_mulai || "").slice(0, 10);
+      const e = String(ev.tanggal_selesai || ev.tanggal_mulai || "").slice(0, 10);
+      return iso >= s && iso <= e;
+    });
+
+    const bulanNames = ["Januari","Februari","Maret","April","Mei","Juni","Juli","Agustus","September","Oktober","November","Desember"];
+    const dayHeaders = ["Min","Sen","Sel","Rab","Kam","Jum","Sab"].map((d, i) => `<div class="kal-head ${i===0?'sun':''}">${d}</div>`).join("");
+
+    let cells = "";
+    for (let i = 0; i < firstDay; i++) cells += `<div class="kal-cell empty"></div>`;
+    for (let d = 1; d <= daysInMonth; d++) {
+      const iso = `${targetYm}-${String(d).padStart(2, "0")}`;
+      const dow = new Date(year, month - 1, d).getDay();
+      const evs = getEventsOn(iso);
+      const dots = evs.slice(0, 3).map(ev => {
+        const c = katColor(ev.kategori);
+        return `<span class="kal-dot" style="background:${c.fg};" title="${_escHtml(ev.judul)}"></span>`;
+      }).join("");
+      const firstLabel = evs.length ? `<div class="kal-mini-lbl" style="background:${katColor(evs[0].kategori).bg};color:${katColor(evs[0].kategori).fg};">${_escHtml(evs[0].judul)}</div>` : "";
+      cells += `<div class="kal-cell ${dow===0?'sun':''} ${iso===todayStr?'today':''} ${evs.length?'has-ev':''}" title="${evs.map(x=>x.judul).join(' | ').replace(/"/g,'')}">
+        <div class="kal-num">${d}</div>
+        ${dots ? `<div class="kal-dots">${dots}</div>` : ""}
+        ${firstLabel}
+      </div>`;
+    }
+
+    const monthStart = `${targetYm}-01`, monthEnd = `${targetYm}-${String(daysInMonth).padStart(2, "0")}`;
+    const monthEvents = list.filter(ev => {
+      const s = String(ev.tanggal_mulai || "").slice(0, 10);
+      const e = String(ev.tanggal_selesai || ev.tanggal_mulai || "").slice(0, 10);
+      return !(e < monthStart || s > monthEnd);
+    }).sort((a, b) => String(a.tanggal_mulai).localeCompare(String(b.tanggal_mulai)));
+
+    const agendaHtml = monthEvents.length ? monthEvents.map(ev => {
+      const c = katColor(ev.kategori);
+      const tglDisp = ev.tanggal_selesai && ev.tanggal_selesai !== ev.tanggal_mulai
+        ? `${window.formatTanggalID(ev.tanggal_mulai)} s.d. ${window.formatTanggalID(ev.tanggal_selesai)}`
+        : window.formatTanggalID(ev.tanggal_mulai);
+      const scopeBadge = ev.sekolah_id ? `<span class="badge badge-green">Internal Sekolah</span>` : `<span class="badge badge-yellow">Default Pusat</span>`;
+      const canDel = opts.onDeleteFn && ((opts.allowDeleteGlobal && !ev.sekolah_id) || (opts.allowDeleteSekolah && !!ev.sekolah_id));
+      return `<div class="kal-agenda-item" style="border-left-color:${c.fg};">
+        <div class="flex-between">
+          <div>
+            <strong style="color:#1e3a8a;font-size:14px;">${_escHtml(ev.judul)}</strong>
+            <div style="font-size:12px;color:#475569;margin-top:2px;">${tglDisp}</div>
+          </div>
+          <div class="flex" style="gap:5px;flex-wrap:wrap;align-items:center;">
+            <span class="badge ${c.badge}">${_escHtml(ev.kategori)}</span>
+            ${scopeBadge}
+            ${canDel ? `<button type="button" class="btn btn-danger btn-sm" style="min-height:28px;padding:3px 8px;font-size:11.5px;" onclick="${opts.onDeleteFn}('${ev.id}')">Hapus</button>` : ""}
+          </div>
+        </div>
+        ${ev.keterangan ? `<div style="font-size:12.5px;color:#334155;margin-top:4px;">${_escHtml(ev.keterangan)}</div>` : ""}
+      </div>`;
+    }).join("") : `<p style="color:#64748b;font-size:13px;">Tidak ada agenda kalender pada bulan ${bulanNames[month - 1]} ${year}.</p>`;
+
+    el.innerHTML = `
+      <div style="font-weight:800;color:#1e3a8a;margin-bottom:8px;font-size:15px;">${bulanNames[month - 1]} ${year}</div>
+      <div class="kal-grid">${dayHeaders}${cells}</div>
+      <div style="margin-top:14px;">
+        <div style="font-weight:700;color:#1e3a8a;margin-bottom:8px;font-size:13.5px;">Daftar Agenda Bulan ${bulanNames[month - 1]} ${year} (${monthEvents.length})</div>
+        ${agendaHtml}
+      </div>`;
+  };
+
+  // ==================== MEJA SUPERVISI DIGITAL QR CODE (v8.0) ====================
+  window.buildMejaSupervisiUrl = function (guruId) {
+    const base = window.location.origin + window.location.pathname.replace(/[^/]+$/, "supervisi.html");
+    return base + "?guru=" + encodeURIComponent(guruId);
+  };
+
+  window.bukaModalQrSupervisi = function (guruId, namaGuru, namaSekolah) {
+    const url = window.buildMejaSupervisiUrl(guruId);
+    const qrSrc = "https://api.qrserver.com/v1/create-qr-code/?size=240x240&margin=10&data=" + encodeURIComponent(url);
+    let modal = document.getElementById("modalQrSupervisiGlobal");
+    if (!modal) {
+      modal = document.createElement("div");
+      modal.id = "modalQrSupervisiGlobal";
+      modal.className = "modal-backdrop hidden";
+      modal.innerHTML = `
+        <div class="modal-box" style="max-width:480px;text-align:center;">
+          <div class="flex-between" style="margin-bottom:10px;text-align:left;">
+            <h3 style="color:#1e3a8a;">Meja Supervisi Digital (QR Code)</h3>
+            <button type="button" class="btn btn-outline btn-sm" onclick="document.getElementById('modalQrSupervisiGlobal').classList.add('hidden')">Tutup</button>
+          </div>
+          <p id="qrSupMeta" style="font-size:13px;color:#475569;margin-bottom:12px;"></p>
+          <div style="background:#eff6ff;padding:16px;border-radius:14px;display:inline-block;border:2px solid #facc15;margin-bottom:12px;">
+            <img id="qrSupImg" alt="QR Meja Supervisi" style="width:220px;height:220px;display:block;border-radius:8px;background:#fff;" />
+          </div>
+          <div style="font-size:12px;color:#64748b;margin-bottom:10px;">
+            Scan QR Code di atas dengan HP Pengawas / Asesor Akreditasi untuk langsung melihat daftar kelengkapan administrasi &amp; membuka dokumen Google Drive.
+          </div>
+          <input id="qrSupLinkInput" class="input" readonly style="font-size:12px;text-align:center;margin-bottom:10px;background:#f8fafc;" />
+          <div class="flex" style="gap:8px;justify-content:center;flex-wrap:wrap;">
+            <button type="button" class="btn btn-blue btn-sm" onclick="navigator.clipboard?.writeText(document.getElementById('qrSupLinkInput').value);alert('Tautan Meja Supervisi disalin!');">Salin Tautan</button>
+            <a id="qrSupOpenBtn" href="#" target="_blank" class="btn btn-yellow btn-sm">Buka Halaman Supervisi</a>
+          </div>
+        </div>`;
+      document.body.appendChild(modal);
+    }
+    document.getElementById("qrSupMeta").innerHTML = `<strong>${_escHtml(namaGuru || "Pendidik")}</strong><br>${_escHtml(namaSekolah || "")}`;
+    document.getElementById("qrSupImg").src = qrSrc;
+    document.getElementById("qrSupLinkInput").value = url;
+    document.getElementById("qrSupOpenBtn").href = url;
+    modal.classList.remove("hidden");
+  };
+
+  // ==================== TEMPLATE BAKU: LAPORAN KEADAAN KELAS & BRIEFING SUPERVISI (v8.0) ====================
+  window.renderLaporanKeadaanKelasHtml = function (d, ctx) {
+    d = d || {}; ctx = ctx || {};
+    const sek = ctx.sekolah || {}, prof = ctx.profil || {};
+    const profilSiswa = Array.isArray(d.catatan_siswa_prioritas) ? d.catatan_siswa_prioritas : [];
+    const siswaRows = profilSiswa.map((s, i) => `<tr>
+      <td style="text-align:center;">${i + 1}</td>
+      <td><strong>${_escHtml(s.nama_atau_kelompok || "-")}</strong></td>
+      <td>${_escHtml(s.kekuatan_potensi || "-")}</td>
+      <td>${_escHtml(s.area_pendampingan || "-")}</td>
+      <td>${_escHtml(s.strategi_saran || "-")}</td>
+    </tr>`).join("") || `<tr><td colspan="5">Seluruh peserta didik berkembang dengan baik secara umum.</td></tr>`;
+
+    return `<div class="doc-formatted">
+      <div class="doc-h2">A. IDENTITAS LAPORAN KEADAAN KELAS</div>
+      ${_renderIdentitasTable([
+        ["Sekolah", sek.nama_sekolah || "-"],
+        ["Kelas / Fase", `Kelas ${ctx.kelas || "-"} / Fase ${ctx.fase || "-"}`],
+        ["Tahun Ajaran / Semester", `${sek.tahun_ajaran || "-"} / ${sek.semester || "-"}`],
+        ["Penyusun (Wali Kelas)", prof.nama_lengkap || "-"],
+        ["Tujuan Laporan", ctx.tujuanLaporan || "Laporan ke Kepala Sekolah"],
+        ["Ringkasan Data Riil", `Siswa Aktif: ${ctx.totalSiswa || 0} (L: ${ctx.jmlL || 0}, P: ${ctx.jmlP || 0}) | Rata Kehadiran: ${ctx.pctHadir || 0}% | Rata Nilai: ${ctx.rataNilai || "-"}`]
+      ])}
+
+      <div class="doc-h2">B. GAMBARAN UMUM &amp; IKLIM BELAJAR KELAS</div>
+      <p class="doc-p">${_escHtml(d.gambaran_umum || "-")}</p>
+
+      <div class="doc-h2">C. CAPAIAN AKADEMIK &amp; KETERCAPAIAN KURIKULUM</div>
+      <p class="doc-p">${_escHtml(d.capaian_akademik || "-")}</p>
+      <div class="doc-h3">Kekuatan &amp; Potensi Kelas</div>
+      ${_renderListHtml(d.kekuatan_kelas, false)}
+
+      <div class="doc-h2">D. KEDISIPLINAN, KEHADIRAN &amp; KARAKTER SOSIAL-EMOSIONAL</div>
+      <p class="doc-p">${_escHtml(d.kondisi_kedisiplinan_karakter || "-")}</p>
+
+      <div class="doc-h2">E. PEMETAAN PENDAMPINGAN PESERTA DIDIK (KONSTRUKTIF)</div>
+      <table class="doc-table">
+        <thead><tr><th style="width:5%;">No</th><th style="width:18%;">Siswa / Kelompok</th><th style="width:24%;">Kekuatan &amp; Potensi</th><th style="width:25%;">Kebutuhan Pendampingan</th><th>Strategi yang Disarankan</th></tr></thead>
+        <tbody>${siswaRows}</tbody>
+      </table>
+
+      <div class="doc-h2">F. REKOMENDASI &amp; TINDAK LANJUT (${_escHtml(ctx.tujuanLaporan || "")})</div>
+      ${_renderListHtml(d.rekomendasi_tindak_lanjut, true)}
+      <p class="doc-p"><strong>Pesan Penutup:</strong> ${_escHtml(d.pesan_penutup || "-")}</p>
+    </div>`;
+  };
+
+  window.renderBriefingSupervisiHtml = function (d, ctx) {
+    d = d || {}; ctx = ctx || {};
+    const temuan = Array.isArray(d.sorotan_prioritas) ? d.sorotan_prioritas : [];
+    const temuanRows = temuan.map((t, i) => `<tr>
+      <td style="text-align:center;">${i + 1}</td>
+      <td><strong>${_escHtml(t.aspek || "-")}</strong></td>
+      <td>${_escHtml(t.temuan || "-")}</td>
+      <td>${_escHtml(t.rekomendasi_pembinaan || "-")}</td>
+    </tr>`).join("") || `<tr><td colspan="4">-</td></tr>`;
+
+    return `<div class="doc-formatted">
+      <div class="doc-h2">A. IDENTITAS BRIEFING EKSEKUTIF SUPERVISI</div>
+      ${_renderIdentitasTable([
+        ["Unit / Wilayah", ctx.unitNama || "-"],
+        ["Disusun Untuk", ctx.pimpinan || "Kepala Sekolah / Pengawas"],
+        ["Periode Analisis", ctx.periode || window.formatTanggalID(window.todayISO())],
+        ["Ringkasan Data", ctx.ringkasanData || "-"]
+      ])}
+
+      <div class="doc-h2">B. RINGKASAN EKSEKUTIF</div>
+      <p class="doc-p">${_escHtml(d.ringkasan_eksekutif || "-")}</p>
+
+      <div class="doc-h2">C. ANALISIS KEHADIRAN, JURNAL &amp; CAPAIAN AKADEMIK</div>
+      <p class="doc-p"><strong>1. Kehadiran &amp; Kedisiplinan:</strong> ${_escHtml(d.analisis_kehadiran || "-")}</p>
+      <p class="doc-p"><strong>2. Kepatuhan Jurnal &amp; Kurikulum:</strong> ${_escHtml(d.analisis_jurnal_kurikulum || "-")}</p>
+      <p class="doc-p"><strong>3. Capaian Akademik &amp; Deteksi Dini:</strong> ${_escHtml(d.analisis_akademik_deteksi || "-")}</p>
+
+      <div class="doc-h2">D. SOROTAN PRIORITAS &amp; REKOMENDASI PEMBINAAN</div>
+      <table class="doc-table">
+        <thead><tr><th style="width:5%;">No</th><th style="width:20%;">Aspek / Unit</th><th style="width:35%;">Temuan Utama</th><th>Rekomendasi Pembinaan</th></tr></thead>
+        <tbody>${temuanRows}</tbody>
+      </table>
+
+      <div class="doc-h2">E. AGENDA TINDAK LANJUT RAPAT DINAS</div>
+      ${_renderListHtml(d.agenda_tindak_lanjut, true)}
+    </div>`;
   };
 
 })();
