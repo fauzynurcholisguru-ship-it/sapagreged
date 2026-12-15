@@ -4,12 +4,12 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <title>SAPA GREGED — Dashboard Super Admin Pusat</title>
-  <link rel="stylesheet" href="assets/style.css?v=7.4" />
+  <link rel="stylesheet" href="assets/style.css?v=7.5" />
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.4/dist/chart.umd.min.js"></script>
   <script src="https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js"></script>
   <script src="config.js"></script>
-  <script src="assets/app-core.js?v=7.4"></script>
+  <script src="assets/app-core.js?v=7.5"></script>
 </head>
 <body>
   <header class="topbar no-print">
@@ -208,11 +208,34 @@
             </div>
           </form>
         </div>
+        <div id="saAtpUploadProgress" class="alert-box hidden"></div>
         <div class="card">
-          <div class="card-header"><div class="card-title">Daftar Master Materi Global (<span id="totGlobalAtp">0</span>)</div></div>
+          <div class="card-header">
+            <div class="card-title">Daftar Master Materi Global (<span id="totGlobalAtp">0</span>)</div>
+            <button type="button" class="btn btn-outline btn-sm" onclick="resetFilterAtpSa()">Reset Filter</button>
+          </div>
+          <div class="grid-3" style="margin-bottom:12px;background:#eff6ff;padding:12px;border-radius:10px;">
+            <div class="form-group" style="margin:0;">
+              <label>Filter Kelas</label>
+              <select id="saAtpFltKelas" class="input" onchange="onSaAtpKelasFilterChange()">
+                <option value="">Semua Kelas</option>
+              </select>
+            </div>
+            <div class="form-group" style="margin:0;">
+              <label>Filter Pelajaran</label>
+              <select id="saAtpFltMapel" class="input" onchange="applyFilterAtpSa(1)">
+                <option value="">Semua Pelajaran</option>
+              </select>
+            </div>
+            <div class="form-group" style="margin:0;">
+              <label>Cari Topik / TP / Sub Topik</label>
+              <input type="text" id="saAtpFltCari" class="input" placeholder="Ketik kata kunci..." oninput="applyFilterAtpSa(1)" />
+            </div>
+          </div>
           <div class="table-wrap">
             <table><thead><tr><th>Kelas</th><th>Mapel</th><th>Topik</th><th>TP</th><th>Sub Topik</th><th>Aksi</th></tr></thead><tbody id="tbGlobalAtp"></tbody></table>
           </div>
+          <div id="saAtpPagination"></div>
         </div>
       </section>
 
@@ -366,7 +389,7 @@
         window.sb.from("presensi").select("id, sekolah_id, status").eq("tanggal", today).eq("mapel", "Tematik"),
         window.sb.from("jurnal_mengajar").select("id, sekolah_id").gte("tanggal", bulan+"-01"),
         window.sb.from("profil_pengguna").select("*, sekolah(nama_sekolah)").eq("role", "admin").order("created_at", { ascending: false }),
-        window.sb.from("master_atp").select("*").is("guru_id", null).eq("sumber_mode", "global").order("kelas").order("mata_pelajaran"),
+        window.fetchAllRows(() => window.sb.from("master_atp").select("*").is("guru_id", null).eq("sumber_mode", "global").order("kelas").order("mata_pelajaran").order("id")).then(data => ({ data })),
         window.sb.from("arsip_tahunan").select("id, created_at, tahun_ajaran, tipe_arsip, ringkasan, sekolah(nama_sekolah)").order("created_at", { ascending: false }),
         window.sb.from("pengumuman").select("*").eq("pembuat_role", "superadmin").order("created_at", { ascending: false }),
         window.sb.from("pengaturan_sistem").select("*").eq("id", 1).single()
@@ -441,8 +464,8 @@
       document.getElementById("adSekolah").innerHTML = SA.sekolahList.map(sk => `<option value="${sk.id}">${sk.nama_sekolah} (${sk.npsn})</option>`).join("");
       document.getElementById("tbSaAdmin").innerHTML = (admins || []).map(u => `<tr><td><strong>${u.nama_lengkap}</strong></td><td>${u.email}</td><td>${u.sekolah?.nama_sekolah||"-"}</td><td><span class="badge ${u.status==='Aktif'?'badge-green':'badge-red'}">${u.status}</span></td><td style="white-space:nowrap;"><button class="btn btn-yellow btn-sm" onclick="resetPassAdmin('${u.email}')">Reset</button> <button class="btn btn-outline btn-sm" onclick="toggleAdmin('${u.id}','${u.status}')">${u.status==='Aktif'?'Nonaktif':'Aktif'}</button> <button class="btn btn-danger btn-sm" onclick="hapusAdmin('${u.id}','${u.nama_lengkap.replace(/'/g,"")}')">Hapus</button></td></tr>`).join("") || `<tr><td colspan="5" style="text-align:center;">Belum ada Admin Sekolah.</td></tr>`;
 
-      document.getElementById("totGlobalAtp").textContent = (atps || []).length;
-      document.getElementById("tbGlobalAtp").innerHTML = (atps || []).map(a => `<tr><td><strong>Kelas ${a.kelas}</strong></td><td><strong>${a.mata_pelajaran}</strong></td><td>${a.topik || a.materi || "-"}</td><td>${a.tp}</td><td>${a.sub_topik || a.atp || "-"}</td><td style="white-space:nowrap;"><button class="btn btn-outline btn-sm" onclick='editGlobalAtp(${JSON.stringify(a).replace(/'/g,"&#39;")})'>Edit</button> <button class="btn btn-danger btn-sm" onclick="hapusGlobalAtp('${a.id}')">Hapus</button></td></tr>`).join("");
+      SA.globalAtpAll = atps || [];
+      initFilterAtpSa();
 
       document.getElementById("tbSaPengumuman").innerHTML = (pengumumans || []).map(p => `<tr><td>${window.formatTanggalID(p.created_at)}</td><td><strong>${p.judul}</strong></td><td>${p.isi}</td><td>${(p.target_roles||[]).map(t=>`<span class="badge badge-yellow" style="margin:2px;">${t}</span>`).join("")}</td><td><button class="btn btn-danger btn-sm" onclick="hapusPengumumanSa('${p.id}')">Hapus</button></td></tr>`).join("") || `<tr><td colspan="5" style="text-align:center;">Belum ada pengumuman pusat.</td></tr>`;
 
@@ -592,9 +615,105 @@
           return { sekolah_id: null, guru_id: null, sumber_mode: "global", kelas: kls, fase: window.getFaseByKelas(kls), mata_pelajaran: mapel, topik: topik, materi: topik, tp: tp, sub_topik: sub, atp: sub };
         }).filter(x => x.mata_pelajaran && x.tp && (x.topik || x.sub_topik));
         if (!payload.length) return alert("Tidak ada baris valid. Pastikan kolom: kelas, mapel, topik, tp, sub_topik.");
-        const { error } = await window.sb.from("master_atp").insert(payload); if (error) throw error;
-        alert(`Berhasil mengunggah ${payload.length} master materi global!`); await loadSemuaDataSuperAdmin();
-      } catch (err) { alert(err.message); } finally { input.value = ""; }
+        const prog = document.getElementById("saAtpUploadProgress");
+        prog.className = "alert-box";
+        prog.textContent = `Mengunggah 0 / ${payload.length} baris Master Materi Global...`;
+        prog.classList.remove("hidden");
+        await window.insertInBatches("master_atp", payload, 300, (done, total) => {
+          prog.textContent = `Mengunggah ${done} / ${total} baris Master Materi Global (${Math.round((done / total) * 100)}%)...`;
+        });
+        prog.className = "alert-box alert-success";
+        prog.textContent = `Berhasil mengunggah ${payload.length} baris Master Materi Global!`;
+        await loadSemuaDataSuperAdmin();
+      } catch (err) {
+        const prog = document.getElementById("saAtpUploadProgress");
+        if (prog) { prog.className = "alert-box alert-error"; prog.textContent = "Gagal upload: " + err.message; prog.classList.remove("hidden"); }
+        else alert(err.message);
+      } finally { input.value = ""; }
+    }
+
+    let SA_ATP_FILTERED = [];
+    let SA_ATP_PAGE = 1;
+    const SA_ATP_PAGE_SIZE = 20;
+
+    function initFilterAtpSa() {
+      const all = SA.globalAtpAll || [];
+      const selK = document.getElementById("saAtpFltKelas");
+      const curK = selK.value;
+      const kelasSet = [...new Set(["1","2","3","4","5","6", ...all.map(a => String(a.kelas || "").trim()).filter(Boolean)])].sort((a,b) => a.localeCompare(b, undefined, { numeric: true }));
+      selK.innerHTML = `<option value="">Semua Kelas</option>` + kelasSet.map(k => `<option value="${k}">Kelas ${k}</option>`).join("");
+      if (curK && kelasSet.includes(curK)) selK.value = curK;
+      populateSaAtpMapelFilter();
+      applyFilterAtpSa(1);
+    }
+
+    function populateSaAtpMapelFilter() {
+      const all = SA.globalAtpAll || [];
+      const kls = document.getElementById("saAtpFltKelas").value;
+      const selM = document.getElementById("saAtpFltMapel");
+      const curM = selM.value;
+      const subset = kls ? all.filter(a => String(a.kelas || "").trim() === kls) : all;
+      const mapelSet = [...new Set(subset.map(a => a.mata_pelajaran).filter(Boolean))].sort();
+      selM.innerHTML = `<option value="">Semua Pelajaran</option>` + mapelSet.map(m => `<option value="${m}">${m}</option>`).join("");
+      if (curM && mapelSet.includes(curM)) selM.value = curM;
+    }
+
+    function onSaAtpKelasFilterChange() {
+      populateSaAtpMapelFilter();
+      applyFilterAtpSa(1);
+    }
+
+    function resetFilterAtpSa() {
+      document.getElementById("saAtpFltKelas").value = "";
+      populateSaAtpMapelFilter();
+      document.getElementById("saAtpFltMapel").value = "";
+      document.getElementById("saAtpFltCari").value = "";
+      applyFilterAtpSa(1);
+    }
+
+    function applyFilterAtpSa(page) {
+      const all = SA.globalAtpAll || [];
+      const kls = document.getElementById("saAtpFltKelas").value;
+      const mapel = document.getElementById("saAtpFltMapel").value;
+      const cari = (document.getElementById("saAtpFltCari").value || "").toLowerCase().trim();
+
+      SA_ATP_FILTERED = all.filter(a => {
+        if (kls && String(a.kelas || "").trim() !== kls) return false;
+        if (mapel && a.mata_pelajaran !== mapel) return false;
+        if (cari) {
+          const hay = `${a.topik || a.materi || ""} ${a.tp || ""} ${a.sub_topik || a.atp || ""} ${a.mata_pelajaran || ""}`.toLowerCase();
+          if (!hay.includes(cari)) return false;
+        }
+        return true;
+      });
+
+      document.getElementById("totGlobalAtp").textContent = (kls || mapel || cari)
+        ? `${SA_ATP_FILTERED.length} dari ${all.length} data`
+        : `${all.length} data`;
+      renderSaAtpPage(page || 1);
+    }
+
+    function renderSaAtpPage(page) {
+      SA_ATP_PAGE = page || 1;
+      const total = SA_ATP_FILTERED.length;
+      const totalPages = Math.max(1, Math.ceil(total / SA_ATP_PAGE_SIZE));
+      if (SA_ATP_PAGE > totalPages) SA_ATP_PAGE = totalPages;
+      const start = (SA_ATP_PAGE - 1) * SA_ATP_PAGE_SIZE;
+      const rows = SA_ATP_FILTERED.slice(start, start + SA_ATP_PAGE_SIZE);
+
+      document.getElementById("tbGlobalAtp").innerHTML = rows.map(a => `<tr>
+        <td><strong>Kelas ${a.kelas}</strong></td>
+        <td><strong>${a.mata_pelajaran}</strong></td>
+        <td>${a.topik || a.materi || "-"}</td>
+        <td>${a.tp || "-"}</td>
+        <td>${a.sub_topik || a.atp || "-"}</td>
+        <td style="white-space:nowrap;">
+          <button class="btn btn-outline btn-sm" onclick='editGlobalAtp(${JSON.stringify(a).replace(/'/g,"&#39;")})'>Edit</button>
+          <button class="btn btn-danger btn-sm" onclick="hapusGlobalAtp('${a.id}')">Hapus</button>
+        </td>
+      </tr>`).join("") || `<tr><td colspan="6" style="text-align:center;">Tidak ada data Master Materi sesuai filter.</td></tr>`;
+
+      window.renderPaginationBar("saAtpPagination", total, SA_ATP_PAGE, SA_ATP_PAGE_SIZE, "renderSaAtpPage");
     }
 
     async function jalankanResetTahunBaru() {

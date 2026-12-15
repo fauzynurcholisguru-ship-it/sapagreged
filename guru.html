@@ -4,11 +4,11 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <title>SAPA GREGED — Dashboard Pendidik</title>
-  <link rel="stylesheet" href="assets/style.css?v=7.4" />
+  <link rel="stylesheet" href="assets/style.css?v=7.5" />
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <script src="https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js"></script>
   <script src="config.js"></script>
-  <script src="assets/app-core.js?v=7.4"></script>
+  <script src="assets/app-core.js?v=7.5"></script>
 </head>
 <body>
   <header class="topbar no-print">
@@ -252,14 +252,37 @@
           </form>
         </div>
 
+        <div id="guruAtpUploadProgress" class="alert-box hidden"></div>
         <div class="card">
-          <div class="card-header"><div class="card-title">Daftar Master Materi Aktif (Kelas <span class="lbl-kelas"></span>)</div></div>
+          <div class="card-header">
+            <div class="card-title">Daftar Master Materi Aktif (<span id="guruAtpCountLbl">0</span>)</div>
+            <button type="button" class="btn btn-outline btn-sm" onclick="resetFilterAtpGuru()">Reset Filter</button>
+          </div>
+          <div class="grid-3" style="margin-bottom:12px;background:#eff6ff;padding:12px;border-radius:10px;">
+            <div class="form-group" style="margin:0;">
+              <label>Filter Kelas</label>
+              <select id="gAtpFltKelas" class="input" onchange="onGuruAtpKelasFilterChange()">
+                <option value="">Semua Kelas</option>
+              </select>
+            </div>
+            <div class="form-group" style="margin:0;">
+              <label>Filter Pelajaran</label>
+              <select id="gAtpFltMapel" class="input" onchange="renderGuruAtpTable(1)">
+                <option value="">Semua Pelajaran</option>
+              </select>
+            </div>
+            <div class="form-group" style="margin:0;">
+              <label>Cari Topik / TP / Sub Topik</label>
+              <input type="text" id="gAtpFltCari" class="input" placeholder="Ketik kata kunci..." oninput="renderGuruAtpTable(1)" />
+            </div>
+          </div>
           <div class="table-wrap">
             <table>
               <thead><tr><th>Kelas</th><th>Mapel</th><th>Topik</th><th>TP</th><th>Sub Topik</th><th>Aksi</th></tr></thead>
               <tbody id="tbGuruAtp"></tbody>
             </table>
           </div>
+          <div id="gAtpPagination"></div>
         </div>
       </section>
 
@@ -606,7 +629,7 @@
       updateUiModeKurikulum();
       await loadMasterAtp();
       await loadMasterEskulGuru();
-      onJurMapelChange(); onAiMapelChange(); renderGuruAtpTable();
+      onJurMapelChange(); onAiMapelChange(); initFilterAtpGuru(false);
     }
 
     async function salinUlangDariSuperAdmin() {
@@ -616,7 +639,7 @@
       if (error) return alert(error.message);
       alert(data?.pesan || "Berhasil disalin ulang!");
       await loadMasterAtp();
-      await loadMasterEskulGuru(); onJurMapelChange(); onAiMapelChange(); renderGuruAtpTable();
+      await loadMasterEskulGuru(); onJurMapelChange(); onAiMapelChange(); initFilterAtpGuru(false);
     }
 
     function normMapelKey(m) {
@@ -693,14 +716,15 @@
     }
 
     async function loadMasterAtp() {
-      let query = window.sb.from("master_atp").select("*").order("kelas").order("mata_pelajaran");
-      if (STATE.modeKurikulum === "default") {
-        query = query.is("guru_id", null).eq("sumber_mode", "global");
-      } else {
-        query = query.eq("guru_id", STATE.profil.id).eq("sumber_mode", STATE.modeKurikulum);
-      }
-      const { data } = await query;
-      STATE.masterAtp = data || [];
+      STATE.masterAtp = await window.fetchAllRows(() => {
+        let q = window.sb.from("master_atp").select("*").order("kelas").order("mata_pelajaran").order("id");
+        if (STATE.modeKurikulum === "default") {
+          q = q.is("guru_id", null).eq("sumber_mode", "global");
+        } else {
+          q = q.eq("guru_id", STATE.profil.id).eq("sumber_mode", STATE.modeKurikulum);
+        }
+        return q;
+      });
       refreshMapelDropdowns();
     }
 
@@ -731,17 +755,93 @@
       document.getElementById("aiAtp").value = item.sub_topik || item.atp || "";
     }
 
-    function renderGuruAtpTable() {
-      const grade = (STATE.kelasAktif.match(/\d+/) || ["3"])[0];
-      let list = STATE.masterAtp.filter(x => String(x.kelas) === grade);
+    let GURU_ATP_PAGE = 1;
+    const GURU_ATP_PAGE_SIZE = 20;
+
+    function getAccessibleMasterAtp() {
+      let list = STATE.masterAtp || [];
       if (STATE.profil.peran_guru === "Guru Mapel" && STATE.mapelList.length) {
         const ampuKeys = STATE.mapelList.map(normMapelKey);
         list = list.filter(x => ampuKeys.includes(normMapelKey(x.mata_pelajaran)));
       } else {
         list = list.filter(x => !isMapelClaimedByGuruMapel(x.mata_pelajaran));
       }
+      return list;
+    }
+
+    function initFilterAtpGuru(syncDefaultGrade = false) {
+      const acc = getAccessibleMasterAtp();
+      const selK = document.getElementById("gAtpFltKelas");
+      const curK = selK.value;
+      const gradeAktif = (STATE.kelasAktif.match(/\d+/) || ["3"])[0];
+      const kelasSet = [...new Set(["1","2","3","4","5","6", ...acc.map(a => String(a.kelas || "").trim()).filter(Boolean)])].sort((a,b) => a.localeCompare(b, undefined, { numeric: true }));
+      selK.innerHTML = `<option value="">Semua Kelas</option>` + kelasSet.map(k => `<option value="${k}">Kelas ${k}</option>`).join("");
+      if (syncDefaultGrade) {
+        selK.value = kelasSet.includes(gradeAktif) ? gradeAktif : "";
+      } else if (curK && kelasSet.includes(curK)) {
+        selK.value = curK;
+      }
+      populateGuruAtpMapelFilter();
+      renderGuruAtpTable(1);
+    }
+
+    function populateGuruAtpMapelFilter() {
+      const acc = getAccessibleMasterAtp();
+      const kls = document.getElementById("gAtpFltKelas").value;
+      const selM = document.getElementById("gAtpFltMapel");
+      const curM = selM.value;
+      const subset = kls ? acc.filter(a => String(a.kelas || "").trim() === kls) : acc;
+      const mapelSet = [...new Set(subset.map(a => a.mata_pelajaran).filter(Boolean))].sort();
+      selM.innerHTML = `<option value="">Semua Pelajaran</option>` + mapelSet.map(m => `<option value="${m}">${m}</option>`).join("");
+      if (curM && mapelSet.includes(curM)) selM.value = curM;
+    }
+
+    function onGuruAtpKelasFilterChange() {
+      populateGuruAtpMapelFilter();
+      renderGuruAtpTable(1);
+    }
+
+    function resetFilterAtpGuru() {
+      const gradeAktif = (STATE.kelasAktif.match(/\d+/) || ["3"])[0];
+      document.getElementById("gAtpFltKelas").value = gradeAktif;
+      populateGuruAtpMapelFilter();
+      document.getElementById("gAtpFltMapel").value = "";
+      document.getElementById("gAtpFltCari").value = "";
+      renderGuruAtpTable(1);
+    }
+
+    function renderGuruAtpTable(page) {
+      GURU_ATP_PAGE = page || 1;
+      const acc = getAccessibleMasterAtp();
+      const kls = document.getElementById("gAtpFltKelas")?.value || "";
+      const mapel = document.getElementById("gAtpFltMapel")?.value || "";
+      const cari = (document.getElementById("gAtpFltCari")?.value || "").toLowerCase().trim();
+
+      const filtered = acc.filter(a => {
+        if (kls && String(a.kelas || "").trim() !== kls) return false;
+        if (mapel && a.mata_pelajaran !== mapel) return false;
+        if (cari) {
+          const hay = `${a.topik || a.materi || ""} ${a.tp || ""} ${a.sub_topik || a.atp || ""} ${a.mata_pelajaran || ""}`.toLowerCase();
+          if (!hay.includes(cari)) return false;
+        }
+        return true;
+      });
+
+      const lblEl = document.getElementById("guruAtpCountLbl");
+      if (lblEl) {
+        lblEl.textContent = (kls || mapel || cari)
+          ? `${filtered.length} dari ${acc.length} data`
+          : `${acc.length} data`;
+      }
+
+      const total = filtered.length;
+      const totalPages = Math.max(1, Math.ceil(total / GURU_ATP_PAGE_SIZE));
+      if (GURU_ATP_PAGE > totalPages) GURU_ATP_PAGE = totalPages;
+      const start = (GURU_ATP_PAGE - 1) * GURU_ATP_PAGE_SIZE;
+      const rows = filtered.slice(start, start + GURU_ATP_PAGE_SIZE);
+
       const canEdit = STATE.modeKurikulum !== "default";
-      document.getElementById("tbGuruAtp").innerHTML = list.map(a => `
+      document.getElementById("tbGuruAtp").innerHTML = rows.map(a => `
         <tr>
           <td><strong>Kelas ${a.kelas}</strong></td>
           <td><strong>${a.mata_pelajaran}</strong></td>
@@ -752,7 +852,9 @@
             ${canEdit ? `<button class="btn btn-outline btn-sm" onclick='editGuruAtp(${JSON.stringify(a).replace(/'/g,"&#39;")})'>Edit</button>
             <button class="btn btn-danger btn-sm" onclick="hapusGuruAtp('${a.id}')">Hapus</button>` : `<span class="badge badge-yellow">Default (Terkunci)</span>`}
           </td>
-        </tr>`).join("") || `<tr><td colspan="6" style="text-align:center;">Belum ada data Master Materi untuk kelas ${grade} pada mode ini.</td></tr>`;
+        </tr>`).join("") || `<tr><td colspan="6" style="text-align:center;">Tidak ada data Master Materi sesuai filter.</td></tr>`;
+
+      window.renderPaginationBar("gAtpPagination", total, GURU_ATP_PAGE, GURU_ATP_PAGE_SIZE, "renderGuruAtpTable");
     }
     function editGuruAtp(a) {
       document.getElementById("gAtpId").value = a.id;
@@ -780,16 +882,16 @@
       const res = id ? await window.sb.from("master_atp").update(payload).eq("id", id) : await window.sb.from("master_atp").insert(payload);
       if (res.error) return alert(res.error.message);
       resetGuruAtpForm(); await loadMasterAtp();
-      await loadMasterEskulGuru(); onJurMapelChange(); onAiMapelChange(); renderGuruAtpTable();
+      await loadMasterEskulGuru(); onJurMapelChange(); onAiMapelChange(); initFilterAtpGuru(false);
     });
     async function hapusGuruAtp(id) { if (STATE.sekolah?.kunci_administrasi) return alert("Fitur administrasi sedang dikunci oleh Super Admin."); if (!confirm("Hapus baris ini?")) return; await window.sb.from("master_atp").delete().eq("id", id); await loadMasterAtp();
-      await loadMasterEskulGuru(); onJurMapelChange(); onAiMapelChange(); renderGuruAtpTable(); }
+      await loadMasterEskulGuru(); onJurMapelChange(); onAiMapelChange(); initFilterAtpGuru(false); }
     async function hapusSemuaAtpGuru() {
       if (STATE.sekolah?.kunci_administrasi) return alert("Fitur administrasi sedang dikunci oleh Super Admin.");
       if (!confirm(`Hapus semua data Master Materi pada mode ${STATE.modeKurikulum} milik Anda?`)) return;
       await window.sb.from("master_atp").delete().eq("guru_id", STATE.profil.id).eq("sumber_mode", STATE.modeKurikulum);
       await loadMasterAtp();
-      await loadMasterEskulGuru(); onJurMapelChange(); onAiMapelChange(); renderGuruAtpTable();
+      await loadMasterEskulGuru(); onJurMapelChange(); onAiMapelChange(); initFilterAtpGuru(false);
     }
     function downloadFormatAtpXlsx() {
       window.exportToXlsx("format_master_materi.xlsx", {
@@ -810,12 +912,22 @@
           return { sekolah_id: STATE.sekolah.id, guru_id: STATE.profil.id, sumber_mode: STATE.modeKurikulum, kelas: kls, fase: window.getFaseByKelas(kls), mata_pelajaran: mapel, topik: topik, materi: topik, tp: tp, sub_topik: sub, atp: sub };
         }).filter(x => x.mata_pelajaran && x.tp && (x.topik || x.sub_topik));
         if (!payload.length) return alert("Tidak ada baris valid. Pastikan kolom: kelas, mapel, topik, tp, sub_topik.");
-        const { error } = await window.sb.from("master_atp").insert(payload);
-        if (error) throw error;
-        alert(`Berhasil mengunggah ${payload.length} master materi ke mode ${STATE.modeKurikulum}!`);
+        const prog = document.getElementById("guruAtpUploadProgress");
+        prog.className = "alert-box";
+        prog.textContent = `Mengunggah 0 / ${payload.length} baris Master Materi...`;
+        prog.classList.remove("hidden");
+        await window.insertInBatches("master_atp", payload, 300, (done, total) => {
+          prog.textContent = `Mengunggah ${done} / ${total} baris Master Materi (${Math.round((done / total) * 100)}%)...`;
+        });
+        prog.className = "alert-box alert-success";
+        prog.textContent = `Berhasil mengunggah ${payload.length} baris Master Materi ke mode ${STATE.modeKurikulum}!`;
         await loadMasterAtp();
-        await loadMasterEskulGuru(); onJurMapelChange(); onAiMapelChange(); renderGuruAtpTable();
-      } catch (err) { alert(err.message); } finally { input.value = ""; }
+        await loadMasterEskulGuru(); onJurMapelChange(); onAiMapelChange(); initFilterAtpGuru(false);
+      } catch (err) {
+        const prog = document.getElementById("guruAtpUploadProgress");
+        if (prog) { prog.className = "alert-box alert-error"; prog.textContent = "Gagal upload: " + err.message; prog.classList.remove("hidden"); }
+        else alert(err.message);
+      } finally { input.value = ""; }
     }
 
     async function onKelasChange() {
@@ -823,7 +935,7 @@
       document.querySelectorAll(".lbl-kelas").forEach(el => el.textContent = STATE.kelasAktif);
       await syncMapelGuruMapel();
       refreshMapelDropdowns();
-      onJurMapelChange(); onAiMapelChange(); renderGuruAtpTable();
+      onJurMapelChange(); onAiMapelChange(); initFilterAtpGuru(true);
       await loadSiswa();
       await Promise.all([loadDashboardEws(), loadPresensiHarian(), loadRekapPresensiBulanan(), loadJurnal(), loadBk(), loadNilai(), loadNilaiEskul()]);
     }
