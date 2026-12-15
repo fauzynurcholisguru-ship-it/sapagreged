@@ -4,10 +4,10 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <title>SAPA GREGED — Portal Orang Tua</title>
-  <link rel="stylesheet" href="assets/style.css?v=7.9" />
+  <link rel="stylesheet" href="assets/style.css?v=8.0" />
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <script src="config.js"></script>
-  <script src="assets/app-core.js?v=7.9"></script>
+  <script src="assets/app-core.js?v=8.0"></script>
 </head>
 <body>
   <header class="topbar no-print">
@@ -19,6 +19,9 @@
       </div>
     </div>
     <div class="flex" style="gap:6px;">
+      <button type="button" class="bell-btn" onclick="window.bukaModalNotifikasiLonceng()" title="Notifikasi Pengumuman">
+        &#128276;<span id="notifBellDot" class="bell-dot hidden"></span><span id="notifBellCount" class="bell-count hidden">0</span>
+      </button>
       <button id="btnRefreshOrtu" class="btn btn-yellow btn-sm" onclick="refreshDataOrtu(false)">Refresh</button>
       <button class="btn btn-outline btn-sm" onclick="cetakLaporanOrtu()">Cetak</button>
       <button class="btn btn-danger btn-sm" onclick="logoutOrtu()">Keluar</button>
@@ -125,6 +128,13 @@
         </table>
       </div>
     </div>
+    <div class="card">
+      <div class="card-header">
+        <div class="card-title">Kalender Pendidikan &amp; Agenda Sekolah</div>
+        <input type="month" id="ortuKalBulan" class="input" style="width:auto;min-height:36px;padding:4px 8px;" onchange="renderKalenderOrtu()" />
+      </div>
+      <div id="ortuKalenderWrap"></div>
+    </div>
   </main>
 
   <div id="print-area"></div>
@@ -133,7 +143,8 @@
     let ortuState = null;
 
     async function initOrtu() {
-      const raw = sessionStorage.getItem("ortu_session");
+      const raw = localStorage.getItem("ortu_session") || sessionStorage.getItem("ortu_session");
+      if (raw && !localStorage.getItem("ortu_session")) localStorage.setItem("ortu_session", raw);
       if (!raw) { window.location.href = "index.html"; return; }
       ortuState = JSON.parse(raw);
       document.getElementById("izTgl").value = window.todayISO();
@@ -166,7 +177,7 @@
           throw new Error(res.data?.pesan || "Gagal memperbarui data anak.");
         }
         ortuState.data = res.data;
-        sessionStorage.setItem("ortu_session", JSON.stringify(ortuState));
+        localStorage.setItem("ortu_session", JSON.stringify(ortuState));
         renderOrtu(res.data);
 
         const now = new Date();
@@ -219,16 +230,11 @@
       if (sek.logo_url) { const img = document.getElementById("logoSekolah"); img.src = sek.logo_url; img.classList.remove("hidden"); }
 
       const pgs = d.pengumuman || [];
-      document.getElementById("ortuPengumuman").innerHTML = pgs.length
-        ? `<div class="announce-wrap">` + pgs.map(p => `
-            <div class="announce-card ${p.pembuat_role==='superadmin'?'pusat':''}">
-              <div class="flex-between" style="margin-bottom:4px;">
-                <strong style="color:#1e3a8a;font-size:14px;">${p.judul}</strong>
-                <span class="badge ${p.pembuat_role==='superadmin'?'badge-yellow':'badge-blue'}">${p.pembuat_role==='superadmin'?'Info Pusat':'Info Sekolah'} • ${window.formatTanggalID(p.created_at)}</span>
-              </div>
-              <div style="font-size:13.5px;color:#334155;white-space:pre-wrap;">${p.isi}</div>
-            </div>`).join("") + `</div>`
-        : "";
+      window.renderPengumumanTerpisah("ortuPengumuman", pgs, "ortu_" + (s.nipd || "anak"));
+      window.ORTU_KALENDER = Array.isArray(d.kalender) ? d.kalender : [];
+      const kalBln = document.getElementById("ortuKalBulan");
+      if (kalBln && !kalBln.value) kalBln.value = window.todayISO().slice(0, 7);
+      renderKalenderOrtu();
 
       const pres = Array.isArray(d.presensi) ? d.presensi : [];
       const todayIso = window.todayISO();
@@ -344,7 +350,12 @@
       window.renderPaginationBar("ortuPresensiPagination", filtered.length, window.ORTU_PRES_PAGE, ORTU_PAGE_SIZE, "renderOrtuPresensiPaginated");
     }
 
-    function logoutOrtu() { sessionStorage.removeItem("ortu_session"); window.location.href = "index.html"; }
+    function renderKalenderOrtu() {
+      const ym = document.getElementById("ortuKalBulan")?.value || window.todayISO().slice(0, 7);
+      window.renderKalenderPendidikan("ortuKalenderWrap", window.ORTU_KALENDER || [], ym, {});
+    }
+
+    function logoutOrtu() { localStorage.removeItem("ortu_session"); sessionStorage.removeItem("ortu_session"); window.location.href = "index.html"; }
     initOrtu();
   </script>
 </body>

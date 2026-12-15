@@ -4,12 +4,12 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <title>SAPA GREGED — Dashboard Kepala Sekolah</title>
-  <link rel="stylesheet" href="assets/style.css?v=7.9" />
+  <link rel="stylesheet" href="assets/style.css?v=8.0" />
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.4/dist/chart.umd.min.js"></script>
   <script src="https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js"></script>
   <script src="config.js"></script>
-  <script src="assets/app-core.js?v=7.9"></script>
+  <script src="assets/app-core.js?v=8.0"></script>
 </head>
 <body>
   <header class="topbar no-print">
@@ -22,6 +22,9 @@
       </div>
     </div>
     <div class="flex" style="gap:6px;">
+      <button type="button" class="bell-btn" onclick="window.bukaModalNotifikasiLonceng()" title="Notifikasi Pengumuman">
+        &#128276;<span id="notifBellDot" class="bell-dot hidden"></span><span id="notifBellCount" class="bell-count hidden">0</span>
+      </button>
       <a id="btnKsBackAdmin" href="admin.html" class="btn btn-yellow btn-sm hidden">Panel Admin</a>
       <button class="btn btn-danger btn-sm" onclick="logout()">Keluar</button>
     </div>
@@ -35,7 +38,10 @@
       <button class="nav-item" onclick="switchTab('ks-presensi', this); loadDetailPresensiKepsek();">Detail Presensi &amp; Filter</button>
       <button class="nav-item" onclick="switchTab('ks-supervisi', this)">Supervisi Jurnal Guru</button>
       <button class="nav-item" onclick="switchTab('ks-akademik', this)">Capaian Nilai Per Kelas</button>
-      <button class="nav-item" onclick="switchTab('ks-ptk', this)">Daftar Pendidik</button>
+      <button class="nav-item" onclick="switchTab('ks-kurikulum', this); loadPetaKurikulumKepsek();">Peta Kurikulum &amp; Briefing AI</button>
+      <button class="nav-item" onclick="switchTab('ks-pengumuman', this); loadPengumumanKepsek();">Pengumuman Sekolah</button>
+      <button class="nav-item" onclick="switchTab('ks-kalender', this); loadKalenderKepsek();">Kalender Pendidikan</button>
+      <button class="nav-item" onclick="switchTab('ks-ptk', this)">Daftar Pendidik &amp; QR Supervisi</button>
     </aside>
 
     <main class="main-content">
@@ -279,8 +285,130 @@
         <div class="card">
           <div class="card-header"><div class="card-title">Daftar Pendidik &amp; Operator Sekolah</div></div>
           <div class="table-wrap">
-            <table><thead><tr><th>Nama</th><th>NIP</th><th>Peran</th><th>Kelas</th><th>Mapel</th><th>Status</th></tr></thead><tbody id="tbKsGuru"></tbody></table>
+            <table><thead><tr><th>Nama</th><th>NIP</th><th>Peran</th><th>Kelas</th><th>Mapel</th><th>Status</th><th>Meja Supervisi</th></tr></thead><tbody id="tbKsGuru"></tbody></table>
           </div>
+        </div>
+      </section>
+      <!-- PETA KETERCAPAIAN KURIKULUM & AI EXECUTIVE BRIEFING (KEPSEK v8.0) -->
+      <section id="ks-kurikulum" class="tab-panel hidden">
+        <div class="card" style="border-left:5px solid #1d4ed8;">
+          <div class="card-header">
+            <div class="card-title">Peta Ketercapaian Kurikulum Real-Time (Master Materi vs Jurnal Guru)</div>
+            <div class="flex" style="gap:8px;align-items:center;">
+              <select id="ksKurFltKelas" class="input" style="width:140px;min-height:36px;padding:4px 8px;" onchange="renderPetaKurikulumKepsek()">
+                <option value="">Semua Kelas</option>
+                <option value="1">Kelas 1</option><option value="2">Kelas 2</option><option value="3">Kelas 3</option>
+                <option value="4">Kelas 4</option><option value="5">Kelas 5</option><option value="6">Kelas 6</option>
+              </select>
+              <button type="button" class="btn btn-outline btn-sm" onclick="loadPetaKurikulumKepsek()">Refresh</button>
+            </div>
+          </div>
+          <p style="font-size:13px;color:#475569;margin-bottom:12px;">
+            Membandingkan jumlah Bab/Topik tuntas pada <strong>Jurnal Mengajar</strong> terhadap target <strong>Master Materi Global &amp; Struktur JP</strong>.
+          </p>
+          <div id="ksPetaKurikulumWrap"></div>
+        </div>
+
+        <div class="card" style="border-left:5px solid #facc15;">
+          <div class="card-header">
+            <div class="card-title">AI Executive Briefing &amp; Asisten Supervisi Kepala Sekolah</div>
+            <span class="badge badge-yellow">Bahan Rapat Dinas &amp; PKG</span>
+          </div>
+          <div class="grid-3" style="margin-bottom:10px;align-items:end;">
+            <div class="form-group" style="margin:0;grid-column:span 2;">
+              <label>Gemini API Key Kepala Sekolah (tersimpan di profil Anda)</label>
+              <input type="password" id="ksGeminiKey" class="input" placeholder="Tempelkan API Key Gemini (AIza...) untuk membuat analisis supervisi otomatis" />
+            </div>
+            <div class="flex" style="gap:6px;">
+              <button type="button" class="btn btn-outline btn-sm" onclick="simpanApiKeyKs()">Simpan Key</button>
+              <button type="button" id="btnGenBriefingKs" class="btn btn-blue btn-sm" style="flex:1;" onclick="generateBriefingKepsekAi()">Buat Analisis AI</button>
+            </div>
+          </div>
+          <div id="wrapKsBriefing" class="hidden" style="margin-top:12px;">
+            <div class="flex-between" style="margin-bottom:8px;">
+              <strong style="color:#1e3a8a;">Hasil Executive Briefing Supervisi Sekolah</strong>
+              <div class="flex" style="gap:6px;flex-wrap:wrap;">
+                <button type="button" class="btn btn-outline btn-sm" onclick="downloadBriefingKsDoc()">Download Word (.doc)</button>
+                <button type="button" class="btn btn-yellow btn-sm" onclick="cetakBriefingKs()">Cetak (F4)</button>
+              </div>
+            </div>
+            <div id="ksBriefingPreview" class="ai-preview-paper"></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- PENGUMUMAN SEKOLAH OLEH KEPALA SEKOLAH (v8.0) -->
+      <section id="ks-pengumuman" class="tab-panel hidden">
+        <div class="card">
+          <div class="card-header">
+            <div class="card-title">Buat Pengumuman Kepala Sekolah (ke Guru, Admin, atau Wali Siswa)</div>
+            <span class="badge badge-green">Pilih Banner / Lonceng</span>
+          </div>
+          <form id="formPengumumanKs">
+            <div class="form-group"><label>Judul Pengumuman *</label><input id="pgKsJudul" class="input" placeholder="Contoh: Undangan Rapat Dewan Guru / Info Pembagian Rapor" required /></div>
+            <div class="form-group"><label>Isi Pengumuman *</label><textarea id="pgKsIsi" class="input" rows="3" required></textarea></div>
+            <div class="form-group">
+              <label>Sasaran Penerima Pengumuman *</label>
+              <div class="flex" style="gap:16px;flex-wrap:wrap;padding:6px 0;">
+                <label style="display:flex;align-items:center;gap:6px;font-weight:600;cursor:pointer;"><input type="checkbox" id="chkKsAdmin" checked /> Admin Sekolah</label>
+                <label style="display:flex;align-items:center;gap:6px;font-weight:600;cursor:pointer;"><input type="checkbox" id="chkKsGuru" checked /> Seluruh Guru</label>
+                <label style="display:flex;align-items:center;gap:6px;font-weight:600;cursor:pointer;"><input type="checkbox" id="chkKsOrtu" checked /> Orang Tua / Wali Siswa</label>
+              </div>
+            </div>
+            <div class="form-group">
+              <label>Urgensi / Mode Tampil *</label>
+              <select id="pgKsMode" class="input">
+                <option value="banner">Banner Atas (Sangat Penting / Mendesak — tampil langsung di atas halaman)</option>
+                <option value="lonceng">Lonceng Notifikasi (Info Rutin — muncul di ikon lonceng bertitik merah)</option>
+              </select>
+            </div>
+            <button type="submit" class="btn btn-blue">Terbitkan Pengumuman</button>
+          </form>
+        </div>
+
+        <div class="card">
+          <div class="card-header"><div class="card-title">Riwayat Pengumuman Sekolah Ini</div></div>
+          <div class="table-wrap">
+            <table>
+              <thead><tr><th>Tanggal</th><th>Judul</th><th>Isi</th><th>Mode &amp; Target</th><th>Aksi</th></tr></thead>
+              <tbody id="tbKsPengumuman"></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <!-- KALENDER PENDIDIKAN (GLOBAL + AGENDA INTERNAL SEKOLAH — v8.0) -->
+      <section id="ks-kalender" class="tab-panel hidden">
+        <div class="card" style="border-left:5px solid #facc15;">
+          <div class="card-header">
+            <div class="card-title">Tambah Agenda Internal Sekolah (Hanya Tampil di Sekolah Ini)</div>
+            <span class="badge badge-green">Internal Sekolah</span>
+          </div>
+          <form id="formKalenderKs" class="grid-3">
+            <div class="form-group"><label>Tanggal Mulai *</label><input type="date" id="kalKsMulai" class="input" required /></div>
+            <div class="form-group"><label>Tanggal Selesai (Opsional)</label><input type="date" id="kalKsSelesai" class="input" /></div>
+            <div class="form-group"><label>Kategori *</label>
+              <select id="kalKsKat" class="input">
+                <option>Rapat / Internal</option>
+                <option>Kegiatan Sekolah</option>
+                <option>Asesmen / Ujian</option>
+                <option>Pembagian Rapor</option>
+                <option>Libur Nasional</option>
+                <option>Hari Efektif</option>
+              </select>
+            </div>
+            <div class="form-group" style="grid-column:span 2;"><label>Judul Agenda Internal *</label><input id="kalKsJudul" class="input" placeholder="Contoh: Rapat Komite / Supervisi Kelas / Classmeeting" required /></div>
+            <div class="form-group"><label>Keterangan</label><input id="kalKsKet" class="input" placeholder="Catatan singkat (opsional)" /></div>
+            <div style="grid-column:1/-1;"><button type="submit" class="btn btn-blue">Simpan Agenda Internal Sekolah</button></div>
+          </form>
+        </div>
+
+        <div class="card">
+          <div class="card-header">
+            <div class="card-title">Kalender Pendidikan (Default Pusat &amp; Internal Sekolah)</div>
+            <input type="month" id="kalKsBulan" class="input" style="width:auto;min-height:36px;padding:4px 8px;" onchange="renderKalenderKepsekView()" />
+          </div>
+          <div id="ksKalenderWrap"></div>
         </div>
       </section>
     </main>
@@ -304,6 +432,10 @@
       document.getElementById("ksFilterBulan").value = today.slice(0, 7);
       document.getElementById("ksPresBulan").value = today.slice(0, 7);
       syncTanggalDariBulanKs(today.slice(0, 7));
+      const savedKey = KS.profil.gemini_api_key || localStorage.getItem("ks_gemini_api_key") || "";
+      if (document.getElementById("ksGeminiKey")) document.getElementById("ksGeminiKey").value = savedKey;
+      if (document.getElementById("kalKsBulan")) document.getElementById("kalKsBulan").value = today.slice(0, 7);
+      if (document.getElementById("kalKsMulai")) document.getElementById("kalKsMulai").value = today;
       await Promise.all([loadRingkasanKepsek(), loadSupervisiJurnal(), loadAkademikKepsek()]);
     }
     function switchTab(id, btn) {
@@ -338,7 +470,7 @@
       }
       document.getElementById("ksJurnalBulan").textContent = jList.length;
 
-      document.getElementById("tbKsGuru").innerHTML = gList.map(g => `<tr><td><strong>${g.nama_lengkap}</strong></td><td>${g.nip||"-"}</td><td><span class="badge badge-blue">${g.peran_guru}</span></td><td>${(g.role==="kepsek"||g.role==="admin") ? '<span class="badge badge-yellow">Semua Kelas (Dashboard)</span>' : (g.kelas_pengampu||"-")}</td><td>${(g.role==="kepsek"||g.role==="admin") ? "-" : (g.mapel_pengampu||"Wali Kelas")}</td><td><span class="badge ${g.status==='Aktif'?'badge-green':'badge-red'}">${g.status}</span></td></tr>`).join("");
+      document.getElementById("tbKsGuru").innerHTML = gList.map(g => `<tr><td><strong>${g.nama_lengkap}</strong></td><td>${g.nip||"-"}</td><td><span class="badge badge-blue">${g.peran_guru}</span></td><td>${(g.role==="kepsek"||g.role==="admin") ? '<span class="badge badge-yellow">Semua Kelas (Dashboard)</span>' : (g.kelas_pengampu||"-")}</td><td>${(g.role==="kepsek"||g.role==="admin") ? "-" : (g.mapel_pengampu||"Wali Kelas")}</td><td><span class="badge ${g.status==='Aktif'?'badge-green':'badge-red'}">${g.status}</span></td><td>${g.role==='pendidik' ? `<button type="button" class="btn btn-blue btn-sm" onclick="window.bukaModalQrSupervisi('${g.id}','${g.nama_lengkap.replace(/'/g,"")}','${(KS.sekolah?.nama_sekolah||'').replace(/'/g,"")}')">QR Supervisi</button>` : '-'}</td></tr>`).join("");
 
       const kelasSet = [...new Set(sList.map(s => s.kelas))].sort(), labelsK = [], valsK = [], colorsK = [], alerts = []; let lowCount = 0;
       document.getElementById("tbKsRombel").innerHTML = kelasSet.map(k => {
@@ -796,6 +928,180 @@
         subJudul: `Periode: ${document.getElementById("ksPresDari").value || '-'} s.d. ${document.getElementById("ksPresSampai").value || '-'}${document.getElementById("ksPresKelas").value ? ' | Kelas ' + document.getElementById("ksPresKelas").value : ' | Semua Kelas'}`,
         kontenHTML: `<table><thead><tr><th>No</th><th>Tanggal</th><th>Kls</th><th>NIPD</th><th>Nama Siswa</th><th>St</th><th>Jam</th><th>Keterangan</th></tr></thead><tbody>${rows || '<tr><td colspan="8">Kosong</td></tr>'}</tbody></table>`
       });
+    }
+
+    // ==================== PETA KETERCAPAIAN KURIKULUM REAL-TIME (KEPSEK v8.0) ====================
+    let KS_KUR = { master: [], jurnal: [] };
+    async function loadPetaKurikulumKepsek() {
+      const wrap = document.getElementById("ksPetaKurikulumWrap");
+      if (wrap) wrap.innerHTML = `<div class="alert-box">Menghitung ketercapaian kurikulum sekolah...</div>`;
+      const [masterAll, { data: jurAll }] = await Promise.all([
+        window.fetchAllRows(() => window.sb.from("master_atp").select("kelas, mata_pelajaran, bab, topik").is("guru_id", null).eq("sumber_mode", "global")),
+        window.sb.from("jurnal_mengajar").select("kelas, mapel, bab, topik, materi, status_tuntas").eq("sekolah_id", KS.sekolah.id)
+      ]);
+      KS_KUR.master = masterAll || [];
+      KS_KUR.jurnal = jurAll || [];
+      renderPetaKurikulumKepsek();
+    }
+    function renderPetaKurikulumKepsek() {
+      const fltK = document.getElementById("ksKurFltKelas")?.value || "";
+      const wrap = document.getElementById("ksPetaKurikulumWrap");
+      if (!wrap) return;
+      const groups = {};
+      KS_KUR.master.forEach(m => {
+        const k = String(m.kelas || "").trim();
+        if (fltK && k !== fltK) return;
+        const mp = String(m.mata_pelajaran || "").trim();
+        if (!k || !mp) return;
+        const key = `${k}|${mp}`;
+        if (!groups[key]) groups[key] = { kelas: k, mapel: mp, totalTopik: 0, babs: new Set() };
+        groups[key].totalTopik++;
+        if (m.bab) groups[key].babs.add(String(m.bab).trim().toLowerCase());
+      });
+      const cards = Object.values(groups)
+        .sort((a, b) => Number(a.kelas) - Number(b.kelas) || a.mapel.localeCompare(b.mapel))
+        .map(g => {
+          const jList = KS_KUR.jurnal.filter(j => {
+            const jk = (String(j.kelas || "").match(/\d+/) || [""])[0];
+            return jk === g.kelas && String(j.mapel || "").trim().toLowerCase() === g.mapel.toLowerCase();
+          });
+          const tuntasTopik = new Set(jList.filter(j => j.status_tuntas === "Tuntas").map(j => String(j.topik || j.materi || "").trim().toLowerCase()).filter(Boolean)).size;
+          const pct = g.totalTopik ? Math.min(100, Math.round((tuntasTopik / g.totalTopik) * 100)) : 0;
+          const fillCls = pct >= 70 ? "ok" : (pct >= 35 ? "warn" : "danger");
+          return `<div style="border:1px solid #dbeafe;border-radius:10px;padding:11px 13px;background:#fff;">
+            <div class="flex-between">
+              <div><strong style="color:#1e3a8a;">Kelas ${g.kelas} — ${g.mapel}</strong></div>
+              <span class="badge ${pct>=70?'badge-green':(pct>=35?'badge-yellow':'badge-red')}">${pct}%</span>
+            </div>
+            <div class="prog-track"><div class="prog-fill ${fillCls}" style="width:${pct}%;"></div></div>
+            <div style="font-size:11.5px;color:#64748b;margin-top:5px;">${tuntasTopik} dari ${g.totalTopik} sub-materi tuntas • ${jList.length} entri jurnal tercatat</div>
+          </div>`;
+        });
+      wrap.innerHTML = cards.length
+        ? `<div class="grid-3">${cards.join("")}</div>`
+        : `<div class="alert-box">Belum ada data Master Materi Global untuk kelas ini.</div>`;
+    }
+
+    // ==================== AI EXECUTIVE BRIEFING KEPALA SEKOLAH (v8.0) ====================
+    let KS_BRIEFING_HTML = "";
+    async function simpanApiKeyKs() {
+      const key = document.getElementById("ksGeminiKey").value.trim();
+      localStorage.setItem("ks_gemini_api_key", key);
+      const { error } = await window.sb.from("profil_pengguna").update({ gemini_api_key: key }).eq("id", KS.profil.id);
+      if (error) return alert(error.message);
+      alert("Gemini API Key Kepala Sekolah tersimpan!");
+    }
+    async function generateBriefingKepsekAi() {
+      const key = document.getElementById("ksGeminiKey").value.trim() || localStorage.getItem("ks_gemini_api_key") || "";
+      if (!key) return alert("Tempelkan Gemini API Key terlebih dahulu.");
+      localStorage.setItem("ks_gemini_api_key", key);
+      const btn = document.getElementById("btnGenBriefingKs");
+      btn.disabled = true; btn.textContent = "Menganalisis...";
+      try {
+        const rombelRows = [...document.querySelectorAll("#tbKsRombel tr")].map(tr => [...tr.children].map(td => td.textContent.trim()).join(" | ")).join("\n");
+        const ringkas = `Siswa Aktif: ${document.getElementById("ksTotSiswa").textContent}, Kehadiran Hari Ini: ${document.getElementById("ksPctToday").textContent}, Jurnal Bulan Ini: ${document.getElementById("ksJurnalBulan").textContent}, Kelas Perlu Perhatian: ${document.getElementById("ksPerluPerhatian").textContent}, Rata Nilai Sekolah: ${document.getElementById("ksNilAvg")?.textContent || "-"}, Tuntas KKM: ${document.getElementById("ksNilPctTuntas")?.textContent || "-"}`;
+        const sys = "Anda adalah asisten supervisi Kepala Sekolah SD berpengalaman. Kembalikan HANYA JSON murni valid untuk Briefing Eksekutif Kepala Sekolah dengan bahasa konstruktif, profesional, dan solutif untuk rapat dinas & PKG.";
+        const prompt = `Analisis kondisi sekolah ${KS.sekolah.nama_sekolah} saat ini:\n${ringkas}\n\nData Kehadiran Per Rombel:\n${rombelRows}\n\nKembalikan HANYA JSON valid dengan skema PERSIS:\n{\n  "ringkasan_eksekutif": "string",\n  "analisis_kehadiran": "string",\n  "analisis_jurnal_kurikulum": "string",\n  "analisis_akademik_deteksi": "string",\n  "sorotan_prioritas": [{ "aspek": "string", "temuan": "string", "rekomendasi_pembinaan": "string" }],\n  "agenda_tindak_lanjut": ["agenda 1", "agenda 2", "agenda 3"]\n}`;
+        const json = await window.callGeminiJsonClient(key, sys, prompt);
+        KS_BRIEFING_HTML = window.renderBriefingSupervisiHtml(json, {
+          unitNama: KS.sekolah.nama_sekolah || "Sekolah",
+          pimpinan: `Kepala Sekolah (${KS.profil.nama_lengkap})`,
+          periode: window.formatTanggalID(window.todayISO()),
+          ringkasanData: ringkas
+        });
+        document.getElementById("ksBriefingPreview").innerHTML = KS_BRIEFING_HTML;
+        document.getElementById("wrapKsBriefing").classList.remove("hidden");
+      } catch (err) { alert(err.message); }
+      finally { btn.disabled = false; btn.textContent = "Buat Analisis AI"; }
+    }
+    function buildBriefingKsOpts() {
+      return {
+        sekolah: KS.sekolah, profil: KS.profil, jabatanKanan: "Kepala Sekolah",
+        judul: "EXECUTIVE BRIEFING & ANALISIS SUPERVISI SEKOLAH",
+        subJudul: `Periode ${window.formatTanggalID(window.todayISO())}`,
+        kontenHTML: KS_BRIEFING_HTML
+      };
+    }
+    function cetakBriefingKs() { if (KS_BRIEFING_HTML) window.cetakDokumenResmi(buildBriefingKsOpts()); }
+    function downloadBriefingKsDoc() { if (KS_BRIEFING_HTML) window.downloadAsDoc(`Briefing_Supervisi_${KS.sekolah.npsn || "Sekolah"}`, window.buildDokumenResmiHTML(buildBriefingKsOpts())); }
+
+    // ==================== PENGUMUMAN OLEH KEPALA SEKOLAH (v8.0) ====================
+    document.getElementById("formPengumumanKs").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const targets = [];
+      if (document.getElementById("chkKsAdmin").checked) targets.push("admin");
+      if (document.getElementById("chkKsGuru").checked) targets.push("pendidik");
+      if (document.getElementById("chkKsOrtu").checked) targets.push("ortu");
+      if (!targets.length) return alert("Pilih minimal 1 sasaran pengumuman.");
+      const roleBuat = KS.profil.role === "admin" ? "admin" : "kepsek";
+      const { error } = await window.sb.from("pengumuman").insert({
+        pembuat_id: KS.profil.id, pembuat_role: roleBuat, sekolah_id: KS.sekolah.id,
+        judul: document.getElementById("pgKsJudul").value.trim(),
+        isi: document.getElementById("pgKsIsi").value.trim(),
+        target_roles: targets,
+        mode_tampil: document.getElementById("pgKsMode").value
+      });
+      if (error) return alert(error.message);
+      e.target.reset();
+      document.getElementById("chkKsAdmin").checked = true;
+      document.getElementById("chkKsGuru").checked = true;
+      document.getElementById("chkKsOrtu").checked = true;
+      alert("Pengumuman berhasil diterbitkan!");
+      await loadPengumumanKepsek();
+    });
+    async function loadPengumumanKepsek() {
+      const { data } = await window.sb.from("pengumuman").select("*").eq("sekolah_id", KS.sekolah.id).order("created_at", { ascending: false });
+      document.getElementById("tbKsPengumuman").innerHTML = (data || []).map(p => `
+        <tr>
+          <td>${window.formatTanggalID(p.created_at)}</td>
+          <td><strong>${p.judul}</strong><br><small style="color:#64748b;">Oleh: ${p.pembuat_role}</small></td>
+          <td>${p.isi}</td>
+          <td>
+            <span class="badge ${p.mode_tampil==='lonceng'?'badge-blue':'badge-red'}" style="margin:2px;">${p.mode_tampil==='lonceng'?'Lonceng':'Banner'}</span>
+            ${(p.target_roles||[]).map(t => `<span class="badge badge-yellow" style="margin:2px;">${t==='pendidik'?'Guru':(t==='admin'?'Admin':'Ortu')}</span>`).join("")}
+          </td>
+          <td>${p.pembuat_id === KS.profil.id || KS.profil.role === "admin" ? `<button class="btn btn-danger btn-sm" onclick="hapusPengumumanKs('${p.id}')">Hapus</button>` : '-'}</td>
+        </tr>`).join("") || `<tr><td colspan="5" style="text-align:center;">Belum ada pengumuman sekolah.</td></tr>`;
+    }
+    async function hapusPengumumanKs(id) {
+      if (!confirm("Hapus pengumuman ini?")) return;
+      await window.sb.from("pengumuman").delete().eq("id", id);
+      await loadPengumumanKepsek();
+    }
+
+    // ==================== KALENDER PENDIDIKAN KEPALA SEKOLAH (v8.0) ====================
+    let KS_KALENDER = [];
+    async function loadKalenderKepsek() {
+      const { data } = await window.sb.from("kalender_pendidikan").select("*").or(`sekolah_id.is.null,sekolah_id.eq.${KS.sekolah.id}`).order("tanggal_mulai", { ascending: true });
+      KS_KALENDER = data || [];
+      renderKalenderKepsekView();
+    }
+    function renderKalenderKepsekView() {
+      const ym = document.getElementById("kalKsBulan")?.value || window.todayISO().slice(0, 7);
+      window.renderKalenderPendidikan("ksKalenderWrap", KS_KALENDER, ym, { allowDeleteSekolah: true, onDeleteFn: "hapusKalenderKs" });
+    }
+    document.getElementById("formKalenderKs").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const mulai = document.getElementById("kalKsMulai").value;
+      const selesai = document.getElementById("kalKsSelesai").value || mulai;
+      const roleBuat = KS.profil.role === "admin" ? "admin" : "kepsek";
+      const { error } = await window.sb.from("kalender_pendidikan").insert({
+        sekolah_id: KS.sekolah.id, tanggal_mulai: mulai, tanggal_selesai: selesai,
+        judul: document.getElementById("kalKsJudul").value.trim(),
+        kategori: document.getElementById("kalKsKat").value,
+        keterangan: document.getElementById("kalKsKet").value.trim(),
+        dibuat_oleh: KS.profil.id, pembuat_role: roleBuat
+      });
+      if (error) return alert(error.message);
+      document.getElementById("kalKsJudul").value = "";
+      document.getElementById("kalKsKet").value = "";
+      document.getElementById("kalKsSelesai").value = "";
+      await loadKalenderKepsek();
+    });
+    async function hapusKalenderKs(id) {
+      if (!confirm("Hapus agenda internal sekolah ini?")) return;
+      await window.sb.from("kalender_pendidikan").delete().eq("id", id);
+      await loadKalenderKepsek();
     }
 
     async function logout() { await window.sb.auth.signOut(); window.location.href = "index.html"; }

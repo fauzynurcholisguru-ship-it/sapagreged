@@ -4,11 +4,11 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <title>SAPA GREGED — Panel Admin Sekolah</title>
-  <link rel="stylesheet" href="assets/style.css?v=7.9" />
+  <link rel="stylesheet" href="assets/style.css?v=8.0" />
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <script src="https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js"></script>
   <script src="config.js"></script>
-  <script src="assets/app-core.js?v=7.9"></script>
+  <script src="assets/app-core.js?v=8.0"></script>
 </head>
 <body>
   <header class="topbar no-print">
@@ -21,6 +21,9 @@
       </div>
     </div>
     <div class="flex" style="gap:6px;">
+      <button type="button" class="bell-btn" onclick="window.bukaModalNotifikasiLonceng()" title="Notifikasi Pengumuman">
+        &#128276;<span id="notifBellDot" class="bell-dot hidden"></span><span id="notifBellCount" class="bell-count hidden">0</span>
+      </button>
       <a href="kepsek.html" class="btn btn-yellow btn-sm">Monitoring Sekolah</a>
       <button class="btn btn-danger btn-sm" onclick="logout()">Keluar</button>
     </div>
@@ -35,6 +38,7 @@
       <button class="nav-item" onclick="switchTab('adm-guru', this)">Kelola Akun Guru &amp; Kepsek</button>
       <button class="nav-item" onclick="switchTab('adm-eskul', this)">Eskul &amp; Kokurikuler</button>
       <button class="nav-item" onclick="switchTab('adm-libur', this); loadAdminLibur();">Hari Libur &amp; Matikan Absen</button>
+      <button class="nav-item" onclick="switchTab('adm-kalender', this); loadAdminKalender();">Kalender Pendidikan</button>
       <button class="nav-item" onclick="switchTab('adm-pengumuman', this)">Pengumuman Sekolah</button>
       <button class="nav-item" onclick="switchTab('adm-arsip', this)">Arsip &amp; Backup Tahunan</button>
     </aside>
@@ -265,6 +269,20 @@
         </div>
       </section>
 
+      <!-- 3D. KALENDER PENDIDIKAN (GLOBAL + INTERNAL SEKOLAH — v8.0) -->
+      <section id="adm-kalender" class="tab-panel hidden">
+        <div class="card">
+          <div class="card-header">
+            <div class="card-title">Kalender Pendidikan (Default Pusat &amp; Agenda Internal Sekolah)</div>
+            <input type="month" id="admKalBulan" class="input" style="width:auto;min-height:36px;padding:4px 8px;" onchange="renderAdminKalenderView()" />
+          </div>
+          <p style="font-size:13px;color:#64748b;margin-bottom:12px;">
+            Agenda bertanda <strong>Default Pusat</strong> berasal dari Super Admin, sedangkan <strong>Internal Sekolah</strong> ditambahkan oleh Kepala Sekolah khusus untuk sekolah ini.
+          </p>
+          <div id="admKalenderWrap"></div>
+        </div>
+      </section>
+
       <!-- 4. PENGUMUMAN SEKOLAH (TARGET: GURU / ORANG TUA) -->
       <section id="adm-pengumuman" class="tab-panel hidden">
         <div class="card">
@@ -278,6 +296,13 @@
                 <label style="display:flex;align-items:center;gap:6px;font-weight:600;cursor:pointer;"><input type="checkbox" id="chkAdmGuru" checked /> Guru &amp; Kepala Sekolah</label>
                 <label style="display:flex;align-items:center;gap:6px;font-weight:600;cursor:pointer;"><input type="checkbox" id="chkAdmOrtu" checked /> Orang Tua / Wali Murid</label>
               </div>
+            </div>
+            <div class="form-group">
+              <label>Urgensi / Mode Tampil Pengumuman *</label>
+              <select id="pgAdmMode" class="input">
+                <option value="banner">Banner Atas (Sangat Penting / Mendesak — langsung tampil di atas halaman)</option>
+                <option value="lonceng">Lonceng Notifikasi (Info Rutin — muncul di ikon lonceng bertitik merah)</option>
+              </select>
             </div>
             <button type="submit" class="btn btn-blue">Terbitkan Pengumuman Sekolah</button>
           </form>
@@ -568,7 +593,7 @@
       if (!targets.length) return alert("Pilih minimal satu sasaran pengumuman (Guru atau Orang Tua).");
       const { error } = await window.sb.from("pengumuman").insert({
         pembuat_id: ADM.profil.id, pembuat_role: "admin", sekolah_id: ADM.sekolah.id,
-        judul: document.getElementById("pgAdmJudul").value.trim(), isi: document.getElementById("pgAdmIsi").value.trim(), target_roles: targets
+        judul: document.getElementById("pgAdmJudul").value.trim(), isi: document.getElementById("pgAdmIsi").value.trim(), target_roles: targets, mode_tampil: document.getElementById("pgAdmMode").value
       });
       if (error) return alert(error.message);
       e.target.reset(); document.getElementById("chkAdmGuru").checked = true; document.getElementById("chkAdmOrtu").checked = true;
@@ -578,7 +603,7 @@
       const { data } = await window.sb.from("pengumuman").select("*").eq("sekolah_id", ADM.sekolah.id).order("created_at", { ascending: false });
       document.getElementById("tbAdmPengumuman").innerHTML = (data || []).map(p => `
         <tr><td>${window.formatTanggalID(p.created_at)}</td><td><strong>${p.judul}</strong></td><td>${p.isi}</td>
-        <td>${(p.target_roles||[]).map(t => `<span class="badge badge-blue" style="margin:2px;">${t==='pendidik'?'Guru':'Orang Tua'}</span>`).join("")}</td>
+        <td><span class="badge ${p.mode_tampil==='lonceng'?'badge-blue':'badge-red'}" style="margin:2px;">${p.mode_tampil==='lonceng'?'Lonceng':'Banner'}</span> ${(p.target_roles||[]).map(t => `<span class="badge badge-blue" style="margin:2px;">${t==='pendidik'?'Guru':(t==='admin'?'Admin':'Orang Tua')}</span>`).join("")}</td>
         <td><button class="btn btn-danger btn-sm" onclick="hapusPengumumanAdm('${p.id}')">Hapus</button></td></tr>`).join("") || `<tr><td colspan="5" style="text-align:center;">Belum ada pengumuman sekolah.</td></tr>`;
     }
     async function hapusPengumumanAdm(id) { if (!confirm("Hapus pengumuman ini?")) return; await window.sb.from("pengumuman").delete().eq("id", id); await loadAdminPengumuman(); }
@@ -746,6 +771,19 @@
       if (!confirm("Aktifkan kembali absensi pada tanggal tersebut?")) return;
       await window.sb.from("hari_libur_absensi").delete().eq("id", id);
       await loadAdminLibur();
+    }
+
+    let ADM_KALENDER = [];
+    async function loadAdminKalender() {
+      const inp = document.getElementById("admKalBulan");
+      if (inp && !inp.value) inp.value = window.todayISO().slice(0, 7);
+      const { data } = await window.sb.from("kalender_pendidikan").select("*").or(`sekolah_id.is.null,sekolah_id.eq.${ADM.sekolah.id}`).order("tanggal_mulai", { ascending: true });
+      ADM_KALENDER = data || [];
+      renderAdminKalenderView();
+    }
+    function renderAdminKalenderView() {
+      const ym = document.getElementById("admKalBulan")?.value || window.todayISO().slice(0, 7);
+      window.renderKalenderPendidikan("admKalenderWrap", ADM_KALENDER, ym, {});
     }
 
     async function logout() { await window.sb.auth.signOut(); window.location.href = "index.html"; }

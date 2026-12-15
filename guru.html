@@ -4,11 +4,11 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <title>SAPA GREGED — Dashboard Pendidik</title>
-  <link rel="stylesheet" href="assets/style.css?v=7.9" />
+  <link rel="stylesheet" href="assets/style.css?v=8.0" />
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <script src="https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js"></script>
   <script src="config.js"></script>
-  <script src="assets/app-core.js?v=7.9"></script>
+  <script src="assets/app-core.js?v=8.0"></script>
 </head>
 <body>
   <header class="topbar no-print">
@@ -21,6 +21,9 @@
       </div>
     </div>
     <div class="flex" style="gap:6px;align-items:center;flex-shrink:0;">
+      <button type="button" class="bell-btn" onclick="window.bukaModalNotifikasiLonceng()" title="Notifikasi Pengumuman">
+        &#128276;<span id="notifBellDot" class="bell-dot hidden"></span><span id="notifBellCount" class="bell-count hidden">0</span>
+      </button>
       <select id="globalKelas" class="input" style="width:auto;min-height:36px;padding:4px 8px;font-weight:700;font-size:13px;" onchange="onKelasChange()"></select>
       <button class="btn btn-danger btn-sm" onclick="logout()">Keluar</button>
     </div>
@@ -30,7 +33,7 @@
 
   <div class="app-layout no-print">
     <aside class="sidebar">
-      <button class="nav-item active" onclick="switchTab('tab-dashboard', this)">Dashboard &amp; EWS</button>
+      <button class="nav-item active" onclick="switchTab('tab-dashboard', this)">Dashboard &amp; Deteksi Dini</button>
       <button class="nav-item" onclick="switchTab('tab-siswa', this)">Data Siswa</button>
       <button class="nav-item" onclick="switchTab('tab-presensi', this)">Presensi Harian &amp; Rekap</button>
       <button class="nav-item" onclick="switchTab('tab-jurnal', this)">Jurnal Mengajar</button>
@@ -39,7 +42,8 @@
       <button class="nav-item" onclick="switchTab('tab-nilai', this)">Nilai Raport (UH 1-10)</button>
       <button class="nav-item" onclick="switchTab('tab-eskul', this)">Eskul &amp; Kokurikuler</button>
       <button class="nav-item" onclick="switchTab('tab-ai', this)">Administrasi Guru (AI)</button>
-      <button class="nav-item" onclick="switchTab('tab-arsip-drive', this)">Arsip Administrasi Saya</button>
+      <button class="nav-item" onclick="switchTab('tab-arsip-drive', this)">Arsip &amp; QR Meja Supervisi</button>
+      <button class="nav-item" onclick="switchTab('tab-kalender', this); loadKalenderGuru();">Kalender Pendidikan</button>
       <button class="nav-item" onclick="switchTab('tab-pengaturan', this)">Pengaturan &amp; API Key</button>
     </aside>
 
@@ -60,19 +64,28 @@
           <div class="stat-card"><div class="stat-label">Siswa Aktif</div><div class="stat-val" id="dashTotalSiswa">0</div></div>
           <div class="stat-card yellow"><div class="stat-label">Hadir Hari Ini</div><div class="stat-val" id="dashHadirToday">0</div></div>
           <div class="stat-card"><div class="stat-label">Total Jurnal</div><div class="stat-val" id="dashTotalJurnal">0</div></div>
-          <div class="stat-card yellow"><div class="stat-label">Peringatan Dini (EWS)</div><div class="stat-val" id="dashEwsCount">0</div></div>
+          <div class="stat-card yellow"><div class="stat-label">Deteksi Dini</div><div class="stat-val" id="dashEwsCount">0</div></div>
         </div>
         <div class="card">
           <div class="card-header">
-            <div class="card-title">Early Warning System (EWS) — Kelas <span class="lbl-kelas"></span> <span id="badgePeranGuru" class="badge badge-blue"></span></div>
-            <button class="btn btn-outline btn-sm" onclick="cetakEws()">Cetak EWS</button>
+            <div class="card-title">Deteksi Dini Peserta Didik — Kelas <span class="lbl-kelas"></span> <span id="badgePeranGuru" class="badge badge-blue"></span></div>
+            <div class="flex" style="gap:6px;flex-wrap:wrap;"><button class="btn btn-blue btn-sm" onclick="bukaLaporanKeadaanKelasShortcut()">Laporan Keadaan Kelas (AI)</button><button class="btn btn-outline btn-sm" onclick="cetakEws()">Cetak Deteksi Dini</button></div>
           </div>
           <div class="table-wrap">
             <table>
-              <thead><tr><th>Nama Siswa</th><th>Kehadiran</th><th>Rata Nilai</th><th>Catatan Negatif</th><th>Indikator EWS</th></tr></thead>
+              <thead><tr><th>Nama Siswa</th><th>Kehadiran</th><th>Rata Nilai</th><th>Catatan Negatif</th><th>Indikator Deteksi Dini</th></tr></thead>
               <tbody id="tbEws"></tbody>
             </table>
           </div>
+        </div>
+
+        <!-- PETA KETERCAPAIAN KURIKULUM REAL-TIME (IDE #4 — v8.0) -->
+        <div class="card" style="border-left:5px solid #1d4ed8;">
+          <div class="card-header">
+            <div class="card-title">Peta Ketercapaian Kurikulum Real-Time — Kelas <span class="lbl-kelas"></span></div>
+            <span class="badge badge-blue">Master Materi &amp; JP vs Jurnal</span>
+          </div>
+          <div id="guruPetaKurikulumWrap"></div>
         </div>
       </section>
 
@@ -471,7 +484,8 @@
                 <option value="RPM - Modul Ajar">RPM / Modul Ajar</option>
                 <option value="Prota & Promes">Program Tahunan &amp; Program Semester</option>
                 <option value="LKPD & Asesmen">LKPD &amp; Rubrik Asesmen</option>
-                <option value="Bank Soal & Kisi-Kisi">Bank Soal &amp; Kisi-Kisi (UH / STS / SAS)</option>
+                <option value="Bank Soal & Kisi-Kisi">Bank Soal &amp; Kisi-Kisi (UH / Asesmen)</option>
+                <option value="Laporan Keadaan Kelas">Laporan Keadaan Kelas (Kepsek / Guru Jenjang Lanjut)</option>
               </select>
             </div>
             <div class="form-group"><label>1. Mata Pelajaran</label><select id="aiMapel" class="input" onchange="onAiMapelChange()"></select></div>
@@ -511,13 +525,27 @@
         <div class="card">
           <div class="card-header">
             <div class="card-title">Arsip Administrasi Guru Tersimpan (Terkelompok Otomatis)</div>
-            <button class="btn btn-outline btn-sm" onclick="loadArsipDriveGuru()">Refresh</button>
+            <div class="flex" style="gap:8px;flex-wrap:wrap;">
+              <button type="button" class="btn btn-yellow btn-sm" onclick="window.bukaModalQrSupervisi(STATE.profil.id, STATE.profil.nama_lengkap, STATE.sekolah.nama_sekolah)">QR Meja Supervisi Digital</button>
+              <button type="button" class="btn btn-outline btn-sm" onclick="loadArsipDriveGuru()">Refresh</button>
+            </div>
           </div>
           <p style="font-size:13px;color:#64748b;margin-bottom:14px;">
             Seluruh dokumen administrasi yang Anda simpan otomatis tersusun rapi ke folder Google Drive sesuai <strong>Sekolah &rarr; Nama Guru &rarr; Jenis Administrasi</strong>. Klik judul untuk membuka dokumen atau hapus bila tidak diperlukan.
           </p>
           <div id="arsipFilterPills" class="flex" style="gap:6px;flex-wrap:wrap;margin-bottom:14px;"></div>
           <div id="containerArsipTerkelompok"></div>
+        </div>
+      </section>
+
+      <!-- 9B. KALENDER PENDIDIKAN (GLOBAL SUPER ADMIN + INTERNAL SEKOLAH — v8.0) -->
+      <section id="tab-kalender" class="tab-panel hidden">
+        <div class="card">
+          <div class="card-header">
+            <div class="card-title">Kalender Pendidikan (Default Pusat &amp; Agenda Internal Sekolah)</div>
+            <input type="month" id="guruKalBulan" class="input" style="width:auto;min-height:36px;padding:4px 8px;" onchange="renderKalenderGuruView()" />
+          </div>
+          <div id="guruKalenderWrap"></div>
         </div>
       </section>
 
@@ -665,7 +693,7 @@
     }
 
     async function salinUlangDariSuperAdmin() {
-      if (STATE.sekolah?.kunci_administrasi) return alert("Fitur administrasi sedang dikunci oleh Super Admin.");
+      if (isAdminLockedGuru()) return alert("Fitur administrasi sedang dikunci oleh Super Admin.");
       if (!confirm("Salin ulang seluruh bank Super Admin ke ruang Hibrid Anda? Perubahan lama di mode Hibrid akan diganti.")) return;
       const { data, error } = await window.sb.rpc("salin_global_ke_hibrid_guru");
       if (error) return alert(error.message);
@@ -944,7 +972,7 @@
     function resetGuruAtpForm() { document.getElementById("formGuruAtp").reset(); document.getElementById("gAtpId").value = ""; }
     document.getElementById("formGuruAtp").addEventListener("submit", async (e) => {
       e.preventDefault();
-      if (STATE.sekolah?.kunci_administrasi) return alert("Fitur administrasi sedang dikunci oleh Super Admin.");
+      if (isAdminLockedGuru()) return alert("Fitur administrasi sedang dikunci oleh Super Admin.");
       if (STATE.modeKurikulum === "default") return alert("Pindah ke mode Hibrid atau Sendiri untuk mengedit.");
       const id = document.getElementById("gAtpId").value, grade = (STATE.kelasAktif.match(/\d+/) || ["3"])[0];
       const bab = document.getElementById("gAtpBab").value.trim();
@@ -965,10 +993,10 @@
       resetGuruAtpForm(); await loadMasterAtp();
       await loadMasterEskulGuru(); onJurMapelChange(); onAiMapelChange(); initFilterAtpGuru(false);
     });
-    async function hapusGuruAtp(id) { if (STATE.sekolah?.kunci_administrasi) return alert("Fitur administrasi sedang dikunci oleh Super Admin."); if (!confirm("Hapus baris ini?")) return; await window.sb.from("master_atp").delete().eq("id", id); await loadMasterAtp();
+    async function hapusGuruAtp(id) { if (isAdminLockedGuru()) return alert("Fitur administrasi sedang dikunci oleh Super Admin."); if (!confirm("Hapus baris ini?")) return; await window.sb.from("master_atp").delete().eq("id", id); await loadMasterAtp();
       await loadMasterEskulGuru(); onJurMapelChange(); onAiMapelChange(); initFilterAtpGuru(false); }
     async function hapusSemuaAtpGuru() {
-      if (STATE.sekolah?.kunci_administrasi) return alert("Fitur administrasi sedang dikunci oleh Super Admin.");
+      if (isAdminLockedGuru()) return alert("Fitur administrasi sedang dikunci oleh Super Admin.");
       if (!confirm(`Hapus semua data Master Materi pada mode ${STATE.modeKurikulum} milik Anda?`)) return;
       await window.sb.from("master_atp").delete().eq("guru_id", STATE.profil.id).eq("sumber_mode", STATE.modeKurikulum);
       await loadMasterAtp();
@@ -980,7 +1008,7 @@
       });
     }
     async function uploadAtpGuruXlsx(input) {
-      if (STATE.sekolah?.kunci_administrasi) { input.value = ""; return alert("Fitur administrasi sedang dikunci oleh Super Admin."); }
+      if (isAdminLockedGuru()) { input.value = ""; return alert("Fitur administrasi sedang dikunci oleh Super Admin."); }
       const file = input.files[0]; if (!file) return;
       try {
         const rows = await window.readXlsxFile(file);
@@ -1073,7 +1101,7 @@
       document.getElementById("tbEws").innerHTML = rows || `<tr><td colspan="5" style="text-align:center;">Belum ada data siswa aktif.</td></tr>`;
     }
     function cetakEws() {
-      window.cetakDokumenResmi({ sekolah: STATE.sekolah, profil: STATE.profil, judul: `LAPORAN EWS KELAS ${STATE.kelasAktif}`, subJudul: `Dicetak ${window.formatTanggalID(window.todayISO())}`, kontenHTML: `<table><thead><tr><th>Nama Siswa</th><th>Kehadiran</th><th>Rata Nilai</th><th>Catatan Negatif</th><th>Indikator EWS</th></tr></thead><tbody>${document.getElementById("tbEws").innerHTML}</tbody></table>` });
+      window.cetakDokumenResmi({ sekolah: STATE.sekolah, profil: STATE.profil, judul: `LAPORAN DETEKSI DINI PESERTA DIDIK KELAS ${STATE.kelasAktif}`, subJudul: `Dicetak ${window.formatTanggalID(window.todayISO())}`, kontenHTML: `<table><thead><tr><th>Nama Siswa</th><th>Kehadiran</th><th>Rata Nilai</th><th>Catatan Negatif</th><th>Indikator Deteksi Dini</th></tr></thead><tbody>${document.getElementById("tbEws").innerHTML}</tbody></table>` });
     }
 
     // ==================== PRESENSI (BELUM TAP + HADIRKAN SEMUA + HARI MINGGU/LIBUR + REKAP 1-31) ====================
@@ -1081,7 +1109,7 @@
       const tgl = document.getElementById("presTanggal").value, mapel = document.getElementById("presMapel").value || "Tematik";
       const aktif = STATE.siswa.filter(s => s.status === "AKTIF");
       const stLibur = window.getStatusLiburTanggal(tgl, STATE.kelasAktif, STATE.hariLibur);
-      const isLocked = !!STATE.sekolah?.kunci_absensi || stLibur.libur;
+      const isLocked = !!isAbsensiLockedGuru() || stLibur.libur;
 
       const ban = document.getElementById("presLiburBanner");
       if (ban) {
@@ -1119,7 +1147,7 @@
       }).join("");
     }
     async function hadirkanSemuaSiswa() {
-      if (STATE.sekolah?.kunci_absensi) return alert("Fitur absensi sedang dikunci oleh Super Admin.");
+      if (isAbsensiLockedGuru()) return alert("Fitur absensi sedang dikunci oleh Super Admin.");
       const tgl = document.getElementById("presTanggal").value, mapel = document.getElementById("presMapel").value || "Tematik";
       const stLibur = window.getStatusLiburTanggal(tgl, STATE.kelasAktif, STATE.hariLibur);
       if (stLibur.libur) return alert("Absensi dimatikan pada tanggal ini: " + stLibur.alasan);
@@ -1153,7 +1181,7 @@
       await loadPresensiHarian(); await loadRekapPresensiBulanan(); await loadDashboardEws();
     }
     async function simpanPresensiHarian() {
-      if (STATE.sekolah?.kunci_absensi) return alert('Fitur absensi sedang dikunci oleh Super Admin.');
+      if (isAbsensiLockedGuru()) return alert('Fitur absensi sedang dikunci oleh Super Admin.');
       const tgl = document.getElementById("presTanggal").value, mapel = document.getElementById("presMapel").value || "Tematik";
       const stLibur = window.getStatusLiburTanggal(tgl, STATE.kelasAktif, STATE.hariLibur);
       if (stLibur.libur) return alert("Absensi tidak dapat disimpan pada hari libur/Minggu: " + stLibur.alasan);
@@ -1228,7 +1256,7 @@
     // ==================== JURNAL ====================
     document.getElementById("formJurnal").addEventListener("submit", async (e) => {
       e.preventDefault();
-      if (STATE.sekolah?.kunci_administrasi) return alert('Fitur administrasi sedang dikunci oleh Super Admin.');
+      if (isAdminLockedGuru()) return alert('Fitur administrasi sedang dikunci oleh Super Admin.');
       const babVal = document.getElementById("wrapJurBab").classList.contains("hidden") ? "" : document.getElementById("jurBab").value.trim();
       const topikVal = document.getElementById("jurMateri").value.trim();
       const subTopikVal = document.getElementById("jurAtp").value.trim();
@@ -1255,6 +1283,7 @@
       const { data } = await q;
       JURNAL_ALL = data || [];
       renderJurnalPaginated(1);
+      renderPetaKurikulumGuru();
     }
     function getFilteredJurnal() {
       const bln = document.getElementById("fltJurBulan")?.value || "";
@@ -1267,7 +1296,7 @@
       if (JURNAL_PAGE > totalPages) JURNAL_PAGE = totalPages;
       const start = (JURNAL_PAGE - 1) * JURNAL_PAGE_SIZE;
       const rows = filtered.slice(start, start + JURNAL_PAGE_SIZE);
-      const isLocked = !!STATE.sekolah?.kunci_administrasi;
+      const isLocked = !!isAdminLockedGuru();
       document.getElementById("tbJurnal").innerHTML = rows.map(j => `
         <tr><td>${window.formatTanggalID(j.tanggal)}</td><td>${j.jam_ke}</td><td><strong>${j.mapel}</strong><br><small>${j.kategori}</small></td>
         <td>${j.bab ? `<span class="badge badge-blue" style="margin-right:4px;">${j.bab}</span>` : ""}${j.topik||j.materi||"-"}</td><td>${j.tp||"-"}</td><td>${j.sub_topik||j.atp||"-"}</td>
@@ -1276,7 +1305,7 @@
       window.renderPaginationBar("guruJurnalPagination", filtered.length, JURNAL_PAGE, JURNAL_PAGE_SIZE, "renderJurnalPaginated");
     }
     async function hapusJurnal(id) {
-      if (STATE.sekolah?.kunci_administrasi) return alert("Fitur administrasi sedang dikunci oleh Super Admin.");
+      if (isAdminLockedGuru()) return alert("Fitur administrasi sedang dikunci oleh Super Admin.");
       if (!confirm("Hapus jurnal?")) return;
       await window.sb.from("jurnal_mengajar").delete().eq("id", id);
       await loadJurnal();
@@ -1292,7 +1321,7 @@
     // ==================== CATATAN BK ====================
     document.getElementById("formBk").addEventListener("submit", async (e) => {
       e.preventDefault();
-      if (STATE.sekolah?.kunci_administrasi) return alert("Fitur administrasi sedang dikunci oleh Super Admin.");
+      if (isAdminLockedGuru()) return alert("Fitur administrasi sedang dikunci oleh Super Admin.");
       const { error } = await window.sb.from("catatan_siswa").insert({
         sekolah_id: STATE.sekolah.id, siswa_id: document.getElementById("bkSiswa").value, kelas: STATE.kelasAktif,
         tanggal: document.getElementById("bkTgl").value, kategori: document.getElementById("bkKategori").value,
@@ -1359,7 +1388,7 @@
       if (BK_PAGE > totalPages) BK_PAGE = totalPages;
       const start = (BK_PAGE - 1) * BK_PAGE_SIZE;
       const rows = list.slice(start, start + BK_PAGE_SIZE);
-      const isLocked = !!STATE.sekolah?.kunci_administrasi;
+      const isLocked = !!isAdminLockedGuru();
       document.getElementById("tbBk").innerHTML = rows.map(c => `
         <tr><td>${window.formatTanggalID(c.tanggal)}</td><td><strong>${c.siswa?.nama_siswa || "-"}</strong></td>
         <td><span class="badge ${c.kategori==='POSITIF'?'badge-green':(c.kategori==='NEGATIF'?'badge-red':'badge-blue')}">${c.kategori}</span></td>
@@ -1424,11 +1453,12 @@
     }
     function downloadAiDoc() {
       if (!document.getElementById("aiOutput").value) return;
-      const jenis = document.getElementById("aiJenis").value, mapel = document.getElementById("aiMapel").value;
+      const jenis = document.getElementById("aiJenis").value;
+      const mapel = jenis === "Laporan Keadaan Kelas" ? "Wali_Kelas" : (document.getElementById("aiMapel").value || "");
       window.downloadAsDoc(`${jenis}_${mapel}_Kls_${STATE.kelasAktif}`, window.buildDokumenResmiHTML(buildAiDocOpts()));
     }
 
-    async function hapusBk(id) { if (STATE.sekolah?.kunci_administrasi) return alert("Fitur administrasi sedang dikunci oleh Super Admin."); if (!confirm("Hapus catatan?")) return; await window.sb.from("catatan_siswa").delete().eq("id", id); await loadBk(); }
+    async function hapusBk(id) { if (isAdminLockedGuru()) return alert("Fitur administrasi sedang dikunci oleh Super Admin."); if (!confirm("Hapus catatan?")) return; await window.sb.from("catatan_siswa").delete().eq("id", id); await loadBk(); }
     function buildBkOpts() {
       const bln = document.getElementById("fltBkBulan")?.value || "";
       const rows = getFilteredBk().map(c => `<tr><td>${window.formatTanggalID(c.tanggal)}</td><td>${c.siswa?.nama_siswa || "-"}</td><td>${c.kategori}</td><td>${c.bidang_bk}</td><td>${c.catatan}</td></tr>`).join("") || `<tr><td colspan="5">Belum ada catatan BK</td></tr>`;
@@ -1517,7 +1547,7 @@
       }
     }
     async function simpanNilaiBulk() {
-      if (STATE.sekolah?.kunci_administrasi) return alert('Fitur administrasi sedang dikunci oleh Super Admin.');
+      if (isAdminLockedGuru()) return alert('Fitur administrasi sedang dikunci oleh Super Admin.');
       const bUh = Number(document.getElementById("cfgUh").value), bUts = Number(document.getElementById("cfgUts").value), bUas = Number(document.getElementById("cfgUas").value), kkm = Number(document.getElementById("cfgKkm").value) || 75;
       if (Math.abs((bUh + bUts + bUas) - 100) > 0.01) return alert("Bobot UH + UTS + UAS harus tepat 100%!");
       const mapel = document.getElementById("nilaiMapel").value, rows = [];
@@ -1548,14 +1578,41 @@
       await prosesSimpanDrive("Leger Nilai", `Leger_Nilai_${mapel}_Kls_${STATE.kelasAktif}`, mapel, "", buildLegerOpts());
     }
 
-    // ==================== GENERATOR ADMINISTRASI DINAMIS (RPM CUSTOM/DEFAULT) ====================
+    // ==================== GENERATOR ADMINISTRASI DINAMIS & TEMPLATE BAKU (v8.0) ====================
+    function getUniqueBabsForActiveMapel(mapel) {
+      const list = getAtpByGradeAndMapel(mapel);
+      const babs = [];
+      const seen = new Set();
+      list.forEach(item => {
+        const b = String(item.bab || "").trim() || "Materi Umum";
+        const k = b.toLowerCase();
+        if (!seen.has(k)) { seen.add(k); babs.push(b); }
+      });
+      return babs;
+    }
+
+    function onDynUjianChange() {
+      const mode = document.getElementById("dynUjian")?.value || "Ulangan Harian (1 Bab)";
+      const isUh = mode.startsWith("Ulangan Harian");
+      document.getElementById("wrapDynBabSingle")?.classList.toggle("hidden", !isUh);
+      document.getElementById("wrapDynBabMulti")?.classList.toggle("hidden", isUh);
+    }
+
+    function toggleAllDynBabs(el) {
+      document.querySelectorAll(".chk-dyn-bab").forEach(c => c.checked = el.checked);
+    }
+
     function renderDynamicAiFields() {
       const jenis = document.getElementById("aiJenis").value;
       const box = document.getElementById("dynamicAiFields");
       const isProta = jenis === "Prota & Promes";
+      const isBankSoal = jenis === "Bank Soal & Kisi-Kisi";
+      const isLapKelas = jenis === "Laporan Keadaan Kelas";
+
+      document.getElementById("aiMapel").closest(".form-group").classList.toggle("hidden", isLapKelas);
       ["wrapAiBank", "wrapAiMateri", "wrapAiTp", "wrapAiAtp"].forEach(id => {
         const el = document.getElementById(id);
-        if (el) el.classList.toggle("hidden", isProta);
+        if (el) el.classList.toggle("hidden", isProta || isBankSoal || isLapKelas);
       });
 
       const curMapel = document.getElementById("aiMapel")?.value || "";
@@ -1579,10 +1636,10 @@
             <div class="form-group"><label>Dimensi Profil Lulusan</label><input id="dynDimensi" class="input" value="Bernalar Kritis, Kreatif, Bergotong Royong" /></div>
             <div class="form-group" style="grid-column:1/-1;margin-bottom:0;">
               <label>Permintaan Khusus / Custom dari Guru (Opsional — jika dikosongkan dibuat RPM Default)</label>
-              <textarea id="dynCustomReq" class="input" rows="2" placeholder="Contoh: Gunakan permainan kelompok tanpa gawai, kaitkan dengan lingkungan sekitar Cirebon, dan tambahkan diferensiasi untuk siswa yang masih lambat membaca..."></textarea>
+              <textarea id="dynCustomReq" class="input" rows="2" placeholder="Contoh: Gunakan permainan kelompok tanpa gawai, kaitkan dengan lingkungan sekitar Cirebon, dan tambahkan diferensiasi..."></textarea>
             </div>
           </div>`;
-      } else if (jenis === "Prota & Promes") {
+      } else if (isProta) {
         const intra = strInfo ? strInfo.jp_intrakurikuler : 0;
         const koku = strInfo ? strInfo.jp_kokurikuler : 0;
         const totMgg = intra + koku;
@@ -1610,25 +1667,96 @@
             <div class="form-group" style="margin-bottom:0;"><label>Jumlah Aktivitas / Soal</label><input id="dynJmlSoal" type="number" class="input" value="5" /></div>
             <div class="form-group" style="margin-bottom:0;"><label>Jenis Rubrik</label><select id="dynRubrik" class="input"><option>Skala 1-4 (Perlu Bimbingan s.d. Mahir)</option><option>Checklist Observasi</option><option>Skor Angka 0-100</option></select></div>
           </div>`;
-      } else {
+      } else if (isBankSoal) {
+        const babs = getUniqueBabsForActiveMapel(curMapel);
+        const babOpts = babs.length
+          ? babs.map(b => `<option value="${b.replace(/"/g,'&quot;')}">${b}</option>`).join("")
+          : `<option value="">-- Belum ada Bab di Master Materi --</option>`;
+        const babChecks = babs.length
+          ? babs.map(b => `<label class="chip-check-item"><input type="checkbox" class="chk-dyn-bab" value="${b.replace(/"/g,'&quot;')}" checked /><span>${b}</span></label>`).join("")
+          : `<span style="font-size:12.5px;color:#64748b;">Belum ada Bab untuk mapel ${curMapel}. Anda dapat mengisi Topik/Bab manual di bawah.</span>`;
+
+        const pgOpts = [0, 5, 10, 15, 20, 25, 30, 35, 40].map(n => `<option value="${n}" ${n===10?'selected':''}>${n} Soal</option>`).join("");
+        const isianOpts = [0, 1, 2, 3, 4, 5, 10, 15].map(n => `<option value="${n}" ${n===5?'selected':''}>${n} Soal</option>`).join("");
+        const uraianOpts = [0, 1, 2, 3, 4, 5, 10].map(n => `<option value="${n}" ${n===5?'selected':''}>${n} Soal</option>`).join("");
+
         box.innerHTML = `
-          <div style="font-weight:700;color:#1e3a8a;margin-bottom:10px;font-size:13.5px;">Opsi Khusus Bank Soal &amp; Kisi-Kisi</div>
+          <div style="font-weight:700;color:#1e3a8a;margin-bottom:10px;font-size:13.5px;">Opsi Khusus Bank Soal &amp; Kisi-Kisi (Jumlah Presisi)</div>
+          <div class="grid-2" style="margin-bottom:10px;">
+            <div class="form-group" style="margin-bottom:0;">
+              <label>Jenis Evaluasi *</label>
+              <select id="dynUjian" class="input" onchange="onDynUjianChange()">
+                <option value="Ulangan Harian (1 Bab)">Ulangan Harian (Menguji 1 Bab)</option>
+                <option value="Asesmen (Pilih Bab)">Asesmen (Bebas Pilih Bab yang Diujikan)</option>
+              </select>
+            </div>
+            <div class="form-group" style="margin-bottom:0;">
+              <label>Proporsi Kognitif</label>
+              <input id="dynKognitif" class="input" value="30% LOTS, 50% MOTS, 20% HOTS" />
+            </div>
+          </div>
+
+          <div id="wrapDynBabSingle" class="form-group" style="margin-bottom:10px;">
+            <label>Pilih 1 Bab untuk Ulangan Harian *</label>
+            <select id="dynBabSingle" class="input">${babOpts}</select>
+          </div>
+
+          <div id="wrapDynBabMulti" class="form-group hidden" style="margin-bottom:10px;">
+            <div class="flex-between" style="margin-bottom:5px;">
+              <label style="margin:0;">Pilih Bab yang Akan Ditampilkan pada Asesmen *</label>
+              <label style="display:inline-flex;align-items:center;gap:5px;font-size:12.5px;font-weight:700;color:#1d4ed8;cursor:pointer;">
+                <input type="checkbox" checked onchange="toggleAllDynBabs(this)" /> Pilih Semua Bab
+              </label>
+            </div>
+            <div id="dynBabMultiWrap" class="chip-check-grid">${babChecks}</div>
+          </div>
+
           <div class="grid-3">
-            <div class="form-group" style="margin-bottom:0;"><label>Jenis Asesmen</label><select id="dynUjian" class="input"><option>Ulangan Harian (UH)</option><option>Sumatif Tengah Semester (STS)</option><option>Sumatif Akhir Semester (SAS)</option></select></div>
-            <div class="form-group" style="margin-bottom:0;"><label>Jumlah Pilihan Ganda / Isian</label><input id="dynKomposisi" class="input" value="10 PG, 5 Isian, 5 Uraian" /></div>
-            <div class="form-group" style="margin-bottom:0;"><label>Proporsi Kognitif</label><input id="dynKognitif" class="input" value="30% LOTS, 50% MOTS, 20% HOTS" /></div>
+            <div class="form-group" style="margin-bottom:0;"><label>Jumlah Pilihan Ganda (PG) *</label><select id="dynJmlPg" class="input">${pgOpts}</select></div>
+            <div class="form-group" style="margin-bottom:0;"><label>Jumlah Essai / Isian Singkat *</label><select id="dynJmlIsian" class="input">${isianOpts}</select></div>
+            <div class="form-group" style="margin-bottom:0;"><label>Jumlah Uraian *</label><select id="dynJmlUraian" class="input">${uraianOpts}</select></div>
+          </div>`;
+      } else {
+        // Laporan Keadaan Kelas (AI)
+        box.innerHTML = `
+          <div style="font-weight:700;color:#1e3a8a;margin-bottom:8px;font-size:13.5px;">Laporan Keadaan Kelas Otomatis (Bahasa Konstruktif &amp; Profesional)</div>
+          <div class="alert-box alert-success" style="margin-bottom:10px;padding:10px 12px;font-size:12.5px;">
+            Sistem otomatis merangkum data riil <strong>Kelas ${STATE.kelasAktif}</strong> (jumlah siswa L/P, kehadiran, Deteksi Dini, capaian nilai, catatan BK, dan jurnal mengajar) lalu menyusunnya menjadi laporan resmi dengan bahasa konstruktif.
+          </div>
+          <div class="grid-2">
+            <div class="form-group" style="margin-bottom:0;">
+              <label>Tujuan Penyampaian Laporan *</label>
+              <select id="dynTujuanLaporan" class="input">
+                <option value="Laporan Keadaan Kelas ke Kepala Sekolah">Disampaikan ke Kepala Sekolah</option>
+                <option value="Catatan Serah Terima untuk Guru Jenjang Selanjutnya">Serah Terima untuk Guru Jenjang Selanjutnya</option>
+              </select>
+            </div>
+            <div class="form-group" style="margin-bottom:0;">
+              <label>Catatan Tambahan Wali Kelas (Opsional)</label>
+              <input id="dynCatatanKelas" class="input" placeholder="Misal: Kelas sangat antusias saat kerja kelompok, perlu penguatan literasi..." />
+            </div>
           </div>`;
       }
     }
 
+    function bukaLaporanKeadaanKelasShortcut() {
+      const navAi = document.querySelector(".nav-item[onclick*='tab-ai']");
+      switchTab("tab-ai", navAi);
+      document.getElementById("aiJenis").value = "Laporan Keadaan Kelas";
+      renderDynamicAiFields();
+    }
+
     async function generatePerangkatAi() {
-      if (STATE.sekolah?.kunci_administrasi) return alert("Fitur administrasi sedang dikunci oleh Super Admin.");
+      if (isAdminLockedGuru()) return alert("Fitur administrasi sedang dikunci oleh Super Admin.");
       const apiKey = getActiveApiKey(); if (!apiKey) return alert("Tempelkan Gemini API Key di Pengaturan.");
       const jenis = document.getElementById("aiJenis").value, mapel = document.getElementById("aiMapel").value;
       const isProta = jenis === "Prota & Promes";
+      const isBankSoal = jenis === "Bank Soal & Kisi-Kisi";
+      const isLapKelas = jenis === "Laporan Keadaan Kelas";
+
       const materi = document.getElementById("aiMateri").value.trim(), tp = document.getElementById("aiTp").value.trim(), atp = document.getElementById("aiAtp").value.trim();
-      if (!mapel) return alert("Pilih Mata Pelajaran terlebih dahulu.");
-      if (!isProta && (!materi || !tp)) return alert("Isi minimal Topik dan Tujuan Pembelajaran (TP).");
+      if (!isLapKelas && !mapel) return alert("Pilih Mata Pelajaran terlebih dahulu.");
+      if (!isProta && !isBankSoal && !isLapKelas && (!materi || !tp)) return alert("Isi minimal Topik dan Tujuan Pembelajaran (TP).");
 
       const fase = window.getFaseByKelas(STATE.kelasAktif);
       const strInfo = getStrukturMapelAktif(mapel);
@@ -1648,13 +1776,93 @@
         ta: document.getElementById("dynTa")?.value || STATE.sekolah.tahun_ajaran || "2026/2027"
       };
 
-      let schemaPrompt = "";
-      if (jenis === "RPM - Modul Ajar") {
-        const custom = (document.getElementById("dynCustomReq")?.value || "").trim();
-        ctx.model = document.getElementById("dynModel").value;
-        ctx.alokasi = document.getElementById("dynAlokasi").value;
-        ctx.dimensi = document.getElementById("dynDimensi").value;
-        schemaPrompt = `Susun data JSON untuk RPM / Modul Ajar SD.
+      const btn = document.getElementById("btnGenerateAi");
+      btn.disabled = true; btn.textContent = "Menyusun dokumen baku...";
+      try {
+        // KHUSUS LAPORAN KEADAAN KELAS (OTOMATIS TARIK DATA RIIL KELAS)
+        if (isLapKelas) {
+          const aktif = STATE.siswa.filter(s => s.status === "AKTIF");
+          const jmlL = aktif.filter(s => s.jk === "L").length;
+          const jmlP = aktif.filter(s => s.jk === "P").length;
+          const [{ data: presAll }, { data: nilaiAll }, { data: bkAll }, { data: jurAll }] = await Promise.all([
+            window.sb.from("presensi").select("siswa_id, status").eq("sekolah_id", STATE.sekolah.id).eq("kelas", STATE.kelasAktif),
+            window.sb.from("nilai_rapor").select("siswa_id, mapel, nilai_raport_1, nilai_raport_2").eq("sekolah_id", STATE.sekolah.id).eq("kelas", STATE.kelasAktif),
+            window.sb.from("catatan_siswa").select("siswa_id, kategori, bidang_bk, catatan").eq("sekolah_id", STATE.sekolah.id).eq("kelas", STATE.kelasAktif),
+            window.sb.from("jurnal_mengajar").select("mapel, status_tuntas").eq("sekolah_id", STATE.sekolah.id).eq("kelas", STATE.kelasAktif)
+          ]);
+          const pAll = presAll || [], nAll = nilaiAll || [], bAll = bkAll || [], jAll = jurAll || [];
+          const hTot = pAll.filter(p => p.status === "H").length;
+          const pctHadir = pAll.length ? Math.round((hTot / pAll.length) * 100) : 100;
+          const nVals = [];
+          nAll.forEach(n => { if (n.nilai_raport_1 != null) nVals.push(Number(n.nilai_raport_1)); if (n.nilai_raport_2 != null) nVals.push(Number(n.nilai_raport_2)); });
+          const rataNilai = nVals.length ? (nVals.reduce((a, b) => a + b, 0) / nVals.length).toFixed(1) : "-";
+          const posBk = bAll.filter(b => b.kategori === "POSITIF").length;
+          const negBk = bAll.filter(b => b.kategori === "NEGATIF").length;
+
+          const deteksiRingkas = aktif.map(s => {
+            const ps = pAll.filter(p => p.siswa_id === s.id);
+            const pct = ps.length ? Math.round((ps.filter(p => p.status === "H").length / ps.length) * 100) : 100;
+            const ns = nAll.filter(n => n.siswa_id === s.id);
+            const vs = []; ns.forEach(n => { if (n.nilai_raport_1 != null) vs.push(Number(n.nilai_raport_1)); if (n.nilai_raport_2 != null) vs.push(Number(n.nilai_raport_2)); });
+            const avg = vs.length ? (vs.reduce((a, b) => a + b, 0) / vs.length).toFixed(1) : null;
+            const neg = bAll.filter(b => b.siswa_id === s.id && b.kategori === "NEGATIF").length;
+            if ((ps.length && pct < 90) || (avg !== null && Number(avg) < 75) || neg > 0) {
+              return `- ${s.nama_siswa}: Hadir ${pct}%, Rata Nilai ${avg ?? "-"}, Catatan perlu perhatian: ${neg}`;
+            }
+            return null;
+          }).filter(Boolean).slice(0, 15).join("\n") || "- Tidak ada siswa dengan indikator deteksi dini berat.";
+
+          ctx.tujuanLaporan = document.getElementById("dynTujuanLaporan").value;
+          ctx.totalSiswa = aktif.length; ctx.jmlL = jmlL; ctx.jmlP = jmlP;
+          ctx.pctHadir = pctHadir; ctx.rataNilai = rataNilai;
+          const catatanTambahan = (document.getElementById("dynCatatanKelas")?.value || "").trim();
+
+          const sys = "Anda adalah guru kelas SD senior dan konselor pendidikan yang bijak. Susun Laporan Keadaan Kelas dengan bahasa yang SANGAT KONSTRUKTIF, empatik, objektif, bebas stigma/label negatif terhadap anak, menonjolkan potensi sekaligus memberi strategi pendampingan praktis. Kembalikan HANYA JSON murni valid.";
+          const prompt = `Susun Laporan Keadaan Kelas ${STATE.kelasAktif} (${STATE.sekolah.nama_sekolah}) untuk tujuan: ${ctx.tujuanLaporan}.
+Data Riil Kelas:
+- Jumlah Siswa Aktif: ${aktif.length} (Laki-laki: ${jmlL}, Perempuan: ${jmlP})
+- Rata-rata Kehadiran: ${pctHadir}% (${pAll.length} log presensi)
+- Rata-rata Nilai Raport: ${rataNilai}
+- Total Jurnal Mengajar: ${jAll.length} (${jAll.filter(x => x.status_tuntas === "Tuntas").length} tuntas)
+- Catatan BK: ${posBk} Positif, ${negBk} Perlu Pembinaan
+- Siswa Terdeteksi Perlu Pendampingan (Deteksi Dini):
+${deteksiRingkas}
+${catatanTambahan ? "- Catatan Tambahan Wali Kelas: " + catatanTambahan : ""}
+
+WAJIB kembalikan HANYA JSON valid dengan skema PERSIS:
+{
+  "gambaran_umum": "string (2 paragraf konstruktif tentang iklim belajar kelas)",
+  "capaian_akademik": "string",
+  "kekuatan_kelas": ["kekuatan 1", "kekuatan 2", "kekuatan 3"],
+  "kondisi_kedisiplinan_karakter": "string",
+  "catatan_siswa_prioritas": [
+    { "nama_atau_kelompok": "string", "kekuatan_potensi": "string", "area_pendampingan": "string", "strategi_saran": "string" }
+  ],
+  "rekomendasi_tindak_lanjut": ["rekomendasi 1", "rekomendasi 2", "rekomendasi 3", "rekomendasi 4"],
+  "pesan_penutup": "string"
+}`;
+          const jsonHasil = await window.callGeminiJsonClient(apiKey, sys, prompt);
+          const lockedHtml = window.renderLaporanKeadaanKelasHtml(jsonHasil, ctx);
+          STATE.aiHtmlLocked = lockedHtml;
+          STATE.aiUserEdited = false;
+          document.getElementById("aiOutput").value = `## LAPORAN KEADAAN KELAS ${STATE.kelasAktif}\n\n${jsonHasil.gambaran_umum || ""}\n\n### Capaian Akademik\n${jsonHasil.capaian_akademik || ""}\n\n### Kedisiplinan & Karakter\n${jsonHasil.kondisi_kedisiplinan_karakter || ""}\n\n### Penutup\n${jsonHasil.pesan_penutup || ""}`;
+          document.getElementById("aiPreviewPaper").innerHTML = lockedHtml;
+          setAiViewMode("preview");
+          document.getElementById("btnCetakAi").disabled = false;
+          document.getElementById("btnSimpanDriveAi").disabled = false;
+          document.getElementById("btnDocAi").disabled = false;
+          return;
+        }
+
+        let schemaPrompt = "";
+        let reqPg = 0, reqIsian = 0, reqUraian = 0;
+
+        if (jenis === "RPM - Modul Ajar") {
+          const custom = (document.getElementById("dynCustomReq")?.value || "").trim();
+          ctx.model = document.getElementById("dynModel").value;
+          ctx.alokasi = document.getElementById("dynAlokasi").value;
+          ctx.dimensi = document.getElementById("dynDimensi").value;
+          schemaPrompt = `Susun data JSON untuk RPM / Modul Ajar SD.
 Model Pembelajaran: ${ctx.model}
 Alokasi Waktu: ${ctx.alokasi}
 Dimensi Profil Lulusan: ${ctx.dimensi}
@@ -1689,16 +1897,16 @@ WAJIB kembalikan HANYA objek JSON valid dengan skema PERSIS berikut (jangan ubah
     "aktivitas_soal": ["soal/aktivitas 1", "soal/aktivitas 2", "soal/aktivitas 3", "soal/aktivitas 4", "soal/aktivitas 5"]
   }
 }`;
-      } else if (isProta) {
-        const bankList = getAtpByGradeAndMapel(mapel);
-        ctx.smtPil = document.getElementById("dynSmt").value;
-        const jpStr = strInfo
-          ? `Struktur JP Baku Super Admin: JP Intrakurikuler = ${strInfo.jp_intrakurikuler} JP/minggu, JP Kokurikuler = ${strInfo.jp_kokurikuler} JP/minggu, Total = ${strInfo.jp_intrakurikuler + strInfo.jp_kokurikuler} JP/minggu. Target Semester 1 (${m1} minggu) = ${(strInfo.jp_intrakurikuler + strInfo.jp_kokurikuler) * m1} JP (Intra ${strInfo.jp_intrakurikuler * m1} JP + Kokurikuler ${strInfo.jp_kokurikuler * m1} JP). Target Semester 2 (${m2} minggu) = ${(strInfo.jp_intrakurikuler + strInfo.jp_kokurikuler) * m2} JP (Intra ${strInfo.jp_intrakurikuler * m2} JP + Kokurikuler ${strInfo.jp_kokurikuler * m2} JP).`
-          : `Minggu Efektif Baku: Semester 1 = ${m1} minggu, Semester 2 = ${m2} minggu.`;
-        const daftarMateri = bankList.length
-          ? "\nReferensi Master Materi (tersusun sesuai urutan Bab & Excel) untuk kelas & mapel ini:\n" + bankList.slice(0, 80).map((x, idx) => `${idx + 1}. ${x.bab ? "[" + x.bab + "] " : ""}${x.topik || x.materi || "-"} | TP: ${x.tp || "-"} | Sub Topik: ${x.sub_topik || x.atp || "-"}`).join("\n")
-          : "";
-        schemaPrompt = `Susun data JSON untuk Program Tahunan (Prota) & Program Semester (Promes).
+        } else if (isProta) {
+          const bankList = getAtpByGradeAndMapel(mapel);
+          ctx.smtPil = document.getElementById("dynSmt").value;
+          const jpStr = strInfo
+            ? `Struktur JP Baku Super Admin: JP Intrakurikuler = ${strInfo.jp_intrakurikuler} JP/minggu, JP Kokurikuler = ${strInfo.jp_kokurikuler} JP/minggu, Total = ${strInfo.jp_intrakurikuler + strInfo.jp_kokurikuler} JP/minggu. Target Semester 1 (${m1} minggu) = ${(strInfo.jp_intrakurikuler + strInfo.jp_kokurikuler) * m1} JP (Intra ${strInfo.jp_intrakurikuler * m1} JP + Kokurikuler ${strInfo.jp_kokurikuler * m1} JP). Target Semester 2 (${m2} minggu) = ${(strInfo.jp_intrakurikuler + strInfo.jp_kokurikuler) * m2} JP (Intra ${strInfo.jp_intrakurikuler * m2} JP + Kokurikuler ${strInfo.jp_kokurikuler * m2} JP).`
+            : `Minggu Efektif Baku: Semester 1 = ${m1} minggu, Semester 2 = ${m2} minggu.`;
+          const daftarMateri = bankList.length
+            ? "\nReferensi Master Materi (tersusun sesuai urutan Bab & Excel) untuk kelas & mapel ini:\n" + bankList.slice(0, 80).map((x, idx) => `${idx + 1}. ${x.bab ? "[" + x.bab + "] " : ""}${x.topik || x.materi || "-"} | TP: ${x.tp || "-"} | Sub Topik: ${x.sub_topik || x.atp || "-"}`).join("\n")
+            : "";
+          schemaPrompt = `Susun data JSON untuk Program Tahunan (Prota) & Program Semester (Promes).
 Tahun Ajaran: ${ctx.ta}, Fokus Semester: ${ctx.smtPil}.
 ${jpStr}
 Ikuti urutan Bab secara berurutan dari Bab 1 ke Bab selanjutnya dan pastikan jumlah total JP tepat sama dengan target JP baku di atas.${daftarMateri}
@@ -1712,11 +1920,11 @@ WAJIB kembalikan HANYA objek JSON valid dengan skema PERSIS berikut:
     { "bab_topik": "Bab 1 - Nama Topik", "sub_topik": "Sub Topik", "jp": 6, "semester": "Ganjil", "waktu_pelaksanaan": "Juli Minggu ke-3 & 4" }
   ]
 }`;
-      } else if (jenis === "LKPD & Asesmen") {
-        ctx.bentuk = document.getElementById("dynBentuk").value;
-        ctx.jmlSoal = document.getElementById("dynJmlSoal").value;
-        ctx.rubrik = document.getElementById("dynRubrik").value;
-        schemaPrompt = `Susun data JSON untuk LKPD & Rubrik Asesmen SD.
+        } else if (jenis === "LKPD & Asesmen") {
+          ctx.bentuk = document.getElementById("dynBentuk").value;
+          ctx.jmlSoal = document.getElementById("dynJmlSoal").value;
+          ctx.rubrik = document.getElementById("dynRubrik").value;
+          schemaPrompt = `Susun data JSON untuk LKPD & Rubrik Asesmen SD.
 Bentuk LKPD: ${ctx.bentuk}, Jumlah Aktivitas/Soal: ${ctx.jmlSoal}, Jenis Rubrik: ${ctx.rubrik}.
 
 WAJIB kembalikan HANYA objek JSON valid dengan skema PERSIS berikut:
@@ -1732,12 +1940,54 @@ WAJIB kembalikan HANYA objek JSON valid dengan skema PERSIS berikut:
     { "aspek": "string", "perlu_bimbingan": "string", "cukup": "string", "baik": "string", "sangat_baik": "string" }
   ]
 }`;
-      } else {
-        ctx.ujian = document.getElementById("dynUjian").value;
-        ctx.komposisi = document.getElementById("dynKomposisi").value;
-        ctx.kognitif = document.getElementById("dynKognitif").value;
-        schemaPrompt = `Susun data JSON untuk Bank Soal & Kisi-Kisi Asesmen SD.
-Jenis Ujian: ${ctx.ujian}, Komposisi: ${ctx.komposisi}, Proporsi Kognitif: ${ctx.kognitif}.
+        } else {
+          // BANK SOAL & KISI-KISI (UH 1 BAB / ASESMEN PILIH BAB + DROPDOWN JUMLAH PRESISI)
+          ctx.ujian = document.getElementById("dynUjian").value;
+          const isUh = ctx.ujian.startsWith("Ulangan Harian");
+          let selectedBabs = [];
+          if (isUh) {
+            const b1 = document.getElementById("dynBabSingle")?.value || "";
+            if (b1) selectedBabs = [b1];
+          } else {
+            selectedBabs = [...document.querySelectorAll(".chk-dyn-bab:checked")].map(c => c.value);
+          }
+
+          reqPg = parseInt(document.getElementById("dynJmlPg").value, 10) || 0;
+          reqIsian = parseInt(document.getElementById("dynJmlIsian").value, 10) || 0;
+          reqUraian = parseInt(document.getElementById("dynJmlUraian").value, 10) || 0;
+          if ((reqPg + reqIsian + reqUraian) <= 0) {
+            throw new Error("Pilih minimal 1 soal (Pilihan Ganda, Essai/Isian, atau Uraian > 0).");
+          }
+
+          const allMapelBank = getAtpByGradeAndMapel(mapel);
+          if (allMapelBank.length && !selectedBabs.length) {
+            throw new Error(isUh ? "Pilih 1 Bab untuk Ulangan Harian." : "Centang minimal 1 Bab untuk Asesmen.");
+          }
+
+          const chosenRows = selectedBabs.length
+            ? allMapelBank.filter(x => selectedBabs.some(b => b.toLowerCase() === (String(x.bab || "").trim() || "Materi Umum").toLowerCase()))
+            : allMapelBank;
+
+          ctx.topik = selectedBabs.length ? selectedBabs.join(", ") : (materi || mapel);
+          ctx.subTopik = chosenRows.length ? `${chosenRows.length} sub-topik cakupan` : "-";
+          ctx.komposisi = `${reqPg} PG, ${reqIsian} Essai/Isian, ${reqUraian} Uraian (Total ${reqPg + reqIsian + reqUraian} Soal)`;
+          ctx.kognitif = document.getElementById("dynKognitif").value;
+
+          const materiRef = chosenRows.length
+            ? "\nCakupan Materi / Bab / TP / Sub Topik yang WAJIB diujikan:\n" + chosenRows.slice(0, 60).map((x, i) => `${i + 1}. [${x.bab || "Umum"}] ${x.topik || x.materi || "-"} | TP: ${x.tp || "-"} | Sub Topik: ${x.sub_topik || x.atp || "-"}`).join("\n")
+            : "";
+
+          schemaPrompt = `Susun data JSON untuk Bank Soal & Kisi-Kisi SD.
+Jenis Evaluasi: ${ctx.ujian}
+Bab yang Diujikan: ${ctx.topik}
+Proporsi Kognitif: ${ctx.kognitif}${materiRef}
+
+ATURAN JUMLAH SOAL WAJIB MUTLAK (TIDAK BOLEH KURANG ATAU LEBIH SATU PUN):
+- Array "soal_pg" WAJIB berisi TEPAT ${reqPg} objek soal${reqPg === 0 ? " (karena 0, wajib array kosong [])" : ""}.
+- Array "soal_isian" WAJIB berisi TEPAT ${reqIsian} string soal${reqIsian === 0 ? " (karena 0, wajib array kosong [])" : ""}.
+- Array "soal_uraian" WAJIB berisi TEPAT ${reqUraian} string soal${reqUraian === 0 ? " (karena 0, wajib array kosong [])" : ""}.
+- Array "kunci_jawaban" WAJIB berisi kunci untuk seluruh ${reqPg + reqIsian + reqUraian} soal secara berurutan (PG dulu, lalu Isian, lalu Uraian).
+- Array "kisi_kisi" mencakup seluruh materi & nomor soal tersebut.
 
 WAJIB kembalikan HANYA objek JSON valid dengan skema PERSIS berikut:
 {
@@ -1747,28 +1997,37 @@ WAJIB kembalikan HANYA objek JSON valid dengan skema PERSIS berikut:
   "soal_pg": [
     { "pertanyaan": "string", "opsi_a": "string", "opsi_b": "string", "opsi_c": "string", "opsi_d": "string" }
   ],
-  "soal_isian": ["soal isian 1", "soal isian 2"],
-  "soal_uraian": ["soal uraian 1", "soal uraian 2"],
+  "soal_isian": ["soal isian 1"],
+  "soal_uraian": ["soal uraian 1"],
   "kunci_jawaban": [
     { "nomor": "1", "bentuk": "PG", "jawaban": "A. ...", "skor": 1 }
   ],
   "pedoman_penskoran": "Nilai Akhir = (Skor Perolehan / Skor Maksimal) x 100"
 }`;
-      }
+        }
 
-      const btn = document.getElementById("btnGenerateAi");
-      btn.disabled = true; btn.textContent = "Menyusun dokumen baku...";
-      try {
-        const sys = "Anda adalah konsultan Kurikulum Merdeka SD berpengalaman. Kembalikan HANYA JSON murni valid sesuai skema yang diminta tanpa teks pembuka, tanpa teks penutup, dan tanpa simbol markdown di luar JSON. Gunakan bahasa Indonesia baku, jelas, dan aplikatif untuk siswa SD.";
-        const prompt = isProta
+        const sys = "Anda adalah konsultan Kurikulum Merdeka SD berpengalaman. Kembalikan HANYA JSON murni valid sesuai skema yang diminta tanpa teks pembuka, tanpa teks penutup, dan tanpa simbol markdown di luar JSON. Patuhi jumlah item array secara mutlak.";
+        const prompt = (isProta || isBankSoal)
           ? `Buatkan ${jenis} untuk:\nSekolah: ${STATE.sekolah.nama_sekolah}\nKelas/Fase: ${STATE.kelasAktif} / Fase ${fase}\nMata Pelajaran: ${mapel}\n\n${schemaPrompt}`
           : `Buatkan ${jenis} untuk:\nSekolah: ${STATE.sekolah.nama_sekolah}\nKelas/Fase: ${STATE.kelasAktif} / Fase ${fase}\nMata Pelajaran: ${mapel}\nTopik: ${materi}\nTujuan Pembelajaran (TP): ${tp}\nSub Topik: ${atp}\n\n${schemaPrompt}`;
         const jsonHasil = await window.callGeminiJsonClient(apiKey, sys, prompt);
+
+        // Penegasan jumlah soal eksak pada Bank Soal
+        if (isBankSoal) {
+          jsonHasil.soal_pg = Array.isArray(jsonHasil.soal_pg) ? jsonHasil.soal_pg.slice(0, reqPg) : [];
+          jsonHasil.soal_isian = Array.isArray(jsonHasil.soal_isian) ? jsonHasil.soal_isian.slice(0, reqIsian) : [];
+          jsonHasil.soal_uraian = Array.isArray(jsonHasil.soal_uraian) ? jsonHasil.soal_uraian.slice(0, reqUraian) : [];
+          if (reqPg === 0) jsonHasil.soal_pg = [];
+          if (reqIsian === 0) jsonHasil.soal_isian = [];
+          if (reqUraian === 0) jsonHasil.soal_uraian = [];
+        }
+
         const lockedHtml = window.renderAiTemplateToHtml(jenis, jsonHasil, ctx);
         const editableMd = window.renderAiJsonToMarkdown(jenis, jsonHasil, ctx);
 
         STATE.aiHtmlLocked = lockedHtml;
         STATE.aiUserEdited = false;
+        STATE.aiLastCtx = ctx;
         document.getElementById("aiOutput").value = editableMd;
         document.getElementById("aiPreviewPaper").innerHTML = lockedHtml;
         setAiViewMode("preview");
@@ -1810,10 +2069,15 @@ WAJIB kembalikan HANYA objek JSON valid dengan skema PERSIS berikut:
       const teks = document.getElementById("aiOutput").value;
       const jenis = document.getElementById("aiJenis").value;
       const mapel = document.getElementById("aiMapel").value;
-      const topik = document.getElementById("aiMateri").value.trim();
-      const subJudul = jenis === "Prota & Promes"
-        ? `Mapel: ${mapel} | Kelas ${STATE.kelasAktif} | TA ${document.getElementById("dynTa")?.value || STATE.sekolah.tahun_ajaran || "-"}`
-        : `Mapel: ${mapel} | Topik: ${topik} | Kelas ${STATE.kelasAktif}`;
+      const topik = STATE.aiLastCtx?.topik || document.getElementById("aiMateri").value.trim();
+      let subJudul = `Mapel: ${mapel} | Topik: ${topik} | Kelas ${STATE.kelasAktif}`;
+      if (jenis === "Prota & Promes") {
+        subJudul = `Mapel: ${mapel} | Kelas ${STATE.kelasAktif} | TA ${document.getElementById("dynTa")?.value || STATE.sekolah.tahun_ajaran || "-"}`;
+      } else if (jenis === "Laporan Keadaan Kelas") {
+        subJudul = `Kelas ${STATE.kelasAktif} | ${document.getElementById("dynTujuanLaporan")?.value || ""} | TA ${STATE.sekolah.tahun_ajaran || "-"}`;
+      } else if (jenis === "Bank Soal & Kisi-Kisi") {
+        subJudul = `${document.getElementById("dynUjian")?.value || "Asesmen"} | Mapel: ${mapel} | Cakupan: ${topik} | Kelas ${STATE.kelasAktif}`;
+      }
       const kontenHTML = (!STATE.aiUserEdited && STATE.aiHtmlLocked)
         ? STATE.aiHtmlLocked
         : window.formatAiMarkdownToHtml(teks);
@@ -1826,11 +2090,13 @@ WAJIB kembalikan HANYA objek JSON valid dengan skema PERSIS berikut:
     }
     function cetakPerangkatAi() { if (document.getElementById("aiOutput").value) window.cetakDokumenResmi(buildAiDocOpts()); }
     async function simpanAiKeDrive() {
-      const jenis = document.getElementById("aiJenis").value, mapel = document.getElementById("aiMapel").value, materi = document.getElementById("aiMateri").value.trim();
-      const judulFile = jenis === "Prota & Promes"
-        ? `${jenis}_${mapel}_Kls_${STATE.kelasAktif}`
-        : `${jenis}_${mapel}_${materi.slice(0,25)}_Kls_${STATE.kelasAktif}`;
-      await prosesSimpanDrive(jenis, judulFile, mapel, jenis === "Prota & Promes" ? "" : materi, buildAiDocOpts());
+      const jenis = document.getElementById("aiJenis").value;
+      const mapel = jenis === "Laporan Keadaan Kelas" ? "Wali Kelas" : (document.getElementById("aiMapel").value || "");
+      const materi = STATE.aiLastCtx?.topik || document.getElementById("aiMateri").value.trim();
+      let judulFile = `${jenis}_${mapel}_${materi.slice(0,25)}_Kls_${STATE.kelasAktif}`;
+      if (jenis === "Prota & Promes") judulFile = `${jenis}_${mapel}_Kls_${STATE.kelasAktif}`;
+      else if (jenis === "Laporan Keadaan Kelas") judulFile = `Laporan_Keadaan_Kelas_${STATE.kelasAktif}_${window.todayISO()}`;
+      await prosesSimpanDrive(jenis, judulFile, mapel, (jenis === "Prota & Promes" || jenis === "Laporan Keadaan Kelas") ? "" : materi, buildAiDocOpts());
     }
 
     // ==================== SIMPAN & KELOLA ARSIP DRIVE TERKELOMPOK ====================
@@ -1921,7 +2187,7 @@ WAJIB kembalikan HANYA objek JSON valid dengan skema PERSIS berikut:
       setTimeout(() => window.print(), 200);
     }
     async function hapusArsipItem(id) {
-      if (STATE.sekolah?.kunci_administrasi) return alert("Fitur administrasi sedang dikunci oleh Super Admin.");
+      if (isAdminLockedGuru()) return alert("Fitur administrasi sedang dikunci oleh Super Admin.");
       const item = STATE.arsipList.find(x => x.id === id); if (!item) return;
       if (!confirm(`Hapus administrasi "${item.judul}"? File di Google Drive juga akan dipindahkan ke sampah.`)) return;
       try {
@@ -1986,7 +2252,7 @@ WAJIB kembalikan HANYA objek JSON valid dengan skema PERSIS berikut:
     }
 
     async function prosesScanNfcGuru(rawUid) {
-      if (STATE.sekolah?.kunci_absensi) return alert("Fitur absensi sedang dikunci oleh Super Admin.");
+      if (isAbsensiLockedGuru()) return alert("Fitur absensi sedang dikunci oleh Super Admin.");
       const uid = window.normalizeNfcUid(rawUid);
       if (!uid) return;
       const resBox = document.getElementById("guruNfcResult");
@@ -2090,7 +2356,7 @@ WAJIB kembalikan HANYA objek JSON valid dengan skema PERSIS berikut:
     }
 
     async function simpanNilaiEskulBulk() {
-      if (STATE.sekolah?.kunci_administrasi) return alert('Fitur administrasi sedang dikunci oleh Super Admin.');
+      if (isAdminLockedGuru()) return alert('Fitur administrasi sedang dikunci oleh Super Admin.');
       const kegId = document.getElementById("eskulSelect").value;
       const smt = document.getElementById("eskulSemester").value || "Ganjil";
       if (!kegId) return alert("Pilih kegiatan Eskul / Kokurikuler terlebih dahulu.");
@@ -2150,11 +2416,27 @@ WAJIB kembalikan HANYA objek JSON valid dengan skema PERSIS berikut:
 
     
     // ==================== ENFORCEMENT KUNCI FITUR DARI SUPER ADMIN (v7.2) ====================
+    function isAbsensiLockedGuru() {
+      return !!(STATE.sekolah?.kunci_absensi || STATE.profil?.kunci_absensi);
+    }
+    function isAdminLockedGuru() {
+      return !!(STATE.sekolah?.kunci_administrasi || STATE.profil?.kunci_administrasi);
+    }
     function terapkanKunciFiturGuru() {
-      const lockAbs = !!STATE.sekolah?.kunci_absensi;
-      const lockAdm = !!STATE.sekolah?.kunci_administrasi;
-      document.getElementById("guruLockAbsensiBanner").classList.toggle("hidden", !lockAbs);
-      document.getElementById("guruLockAdminBanner").classList.toggle("hidden", !lockAdm);
+      const lockAbs = isAbsensiLockedGuru();
+      const lockAdm = isAdminLockedGuru();
+      const banAbs = document.getElementById("guruLockAbsensiBanner");
+      const banAdm = document.getElementById("guruLockAdminBanner");
+      if (banAbs) {
+        const asal = STATE.profil?.kunci_absensi && !STATE.sekolah?.kunci_absensi ? " (Kunci Personal Akun Anda)" : "";
+        banAbs.innerHTML = `<strong>Fitur Absensi Dikunci oleh Super Admin${asal}:</strong> Input/ubah presensi harian dan scan kartu sedang dinonaktifkan sementara. Anda tetap dapat melihat dan mencetak rekap.`;
+        banAbs.classList.toggle("hidden", !lockAbs);
+      }
+      if (banAdm) {
+        const asal = STATE.profil?.kunci_administrasi && !STATE.sekolah?.kunci_administrasi ? " (Kunci Personal Akun Anda)" : "";
+        banAdm.innerHTML = `<strong>Fitur Administrasi Dikunci oleh Super Admin${asal}:</strong> Pengisian Jurnal, Master Materi, Catatan BK, Nilai Raport, Eskul/Kokurikuler, dan Generator AI sedang dinonaktifkan sementara.`;
+        banAdm.classList.toggle("hidden", !lockAdm);
+      }
 
       if (lockAbs) {
         const tabP = document.getElementById("tab-presensi");
@@ -2242,6 +2524,51 @@ WAJIB kembalikan HANYA objek JSON valid dengan skema PERSIS berikut:
     function syncGuruSetMapel() {
       const picked = [...document.querySelectorAll(".chk-guru-set-mapel:checked")].map(c => c.value);
       document.getElementById("setMapelAmpu").value = picked.join(", ");
+    }
+
+    // ==================== PETA KETERCAPAIAN KURIKULUM REAL-TIME (GURU v8.0) ====================
+    function renderPetaKurikulumGuru() {
+      const wrap = document.getElementById("guruPetaKurikulumWrap");
+      if (!wrap) return;
+      const grade = (STATE.kelasAktif.match(/\d+/) || ["3"])[0];
+      const mapels = STATE.mapelList || [];
+      if (!mapels.length) {
+        wrap.innerHTML = `<p style="color:#64748b;font-size:13px;">Belum ada mata pelajaran pada kelas ini.</p>`;
+        return;
+      }
+      const cards = mapels.map(mp => {
+        const materiList = getAtpByGradeAndMapel(mp);
+        const totalSub = materiList.length;
+        const jMapel = (JURNAL_ALL || []).filter(j => normMapelKey(j.mapel) === normMapelKey(mp));
+        const tuntasSet = new Set(jMapel.filter(j => j.status_tuntas === "Tuntas").map(j => String(j.topik || j.materi || "").trim().toLowerCase()).filter(Boolean));
+        const pct = totalSub ? Math.min(100, Math.round((tuntasSet.size / totalSub) * 100)) : 0;
+        const str = getStrukturMapelAktif(mp);
+        const jpLbl = str ? `${str.jp_intrakurikuler + str.jp_kokurikuler} JP/mgg` : "JP belum diatur";
+        const fillCls = pct >= 70 ? "ok" : (pct >= 35 ? "warn" : "danger");
+        return `<div style="border:1px solid #dbeafe;border-radius:10px;padding:11px 13px;background:#fff;">
+          <div class="flex-between">
+            <strong style="color:#1e3a8a;font-size:13.5px;">${mp}</strong>
+            <span class="badge ${pct>=70?'badge-green':(pct>=35?'badge-yellow':'badge-red')}">${pct}%</span>
+          </div>
+          <div class="prog-track"><div class="prog-fill ${fillCls}" style="width:${pct}%;"></div></div>
+          <div style="font-size:11.5px;color:#64748b;margin-top:5px;">${tuntasSet.size}/${totalSub} topik tuntas • ${jMapel.length} jurnal • ${jpLbl}</div>
+        </div>`;
+      });
+      wrap.innerHTML = `<div class="grid-3">${cards.join("")}</div>`;
+    }
+
+    // ==================== KALENDER PENDIDIKAN (GURU v8.0) ====================
+    let GURU_KALENDER = [];
+    async function loadKalenderGuru() {
+      const inp = document.getElementById("guruKalBulan");
+      if (inp && !inp.value) inp.value = window.todayISO().slice(0, 7);
+      const { data } = await window.sb.from("kalender_pendidikan").select("*").or(`sekolah_id.is.null,sekolah_id.eq.${STATE.sekolah.id}`).order("tanggal_mulai", { ascending: true });
+      GURU_KALENDER = data || [];
+      renderKalenderGuruView();
+    }
+    function renderKalenderGuruView() {
+      const ym = document.getElementById("guruKalBulan")?.value || window.todayISO().slice(0, 7);
+      window.renderKalenderPendidikan("guruKalenderWrap", GURU_KALENDER, ym, {});
     }
 
     async function logout() { await window.sb.auth.signOut(); window.location.href = "index.html"; }

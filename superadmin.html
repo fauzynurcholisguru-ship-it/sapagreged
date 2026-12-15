@@ -4,12 +4,12 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <title>SAPA GREGED — Dashboard Super Admin Pusat</title>
-  <link rel="stylesheet" href="assets/style.css?v=7.9" />
+  <link rel="stylesheet" href="assets/style.css?v=8.0" />
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.4/dist/chart.umd.min.js"></script>
   <script src="https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js"></script>
   <script src="config.js"></script>
-  <script src="assets/app-core.js?v=7.9"></script>
+  <script src="assets/app-core.js?v=8.0"></script>
 </head>
 <body>
   <header class="topbar no-print">
@@ -38,6 +38,7 @@
       <button class="nav-item" onclick="switchTab('sa-nfc', this); loadNfcSiswaSuperAdmin();">Daftar Kartu NFC Siswa</button>
       <button class="nav-item" onclick="switchTab('sa-atp', this)">Master Materi Global (Bab &amp; Topik)</button>
       <button class="nav-item" onclick="switchTab('sa-struktur', this); loadStrukturMapelSa();">Struktur Mapel &amp; Minggu Efektif</button>
+      <button class="nav-item" onclick="switchTab('sa-kalender', this); loadKalenderSa();">Kalender Pendidikan (Global)</button>
       <button class="nav-item" onclick="switchTab('sa-pengumuman', this)">Pengumuman Pusat</button>
       <button class="nav-item" onclick="switchTab('sa-tampilan', this)">Tampilan, Logo &amp; Google Drive</button>
       <button class="nav-item" onclick="switchTab('sa-arsip', this)">Arsip &amp; Reset Tahun Ajaran</button>
@@ -64,6 +65,33 @@
           <div class="card-header"><div class="card-title">Tabel Peringkat &amp; Performa Sekolah</div></div>
           <div class="table-wrap">
             <table><thead><tr><th>NPSN</th><th>Nama Sekolah</th><th>Siswa</th><th>Hadir</th><th>% Hadir</th><th>Jurnal</th><th>Kategori</th></tr></thead><tbody id="tbSaMonitoring"></tbody></table>
+          </div>
+        </div>
+
+        <div class="card" style="border-left:5px solid #facc15;">
+          <div class="card-header">
+            <div class="card-title">AI Executive Briefing &amp; Asisten Supervisi Kecamatan</div>
+            <span class="badge badge-yellow">1-Klik Laporan Rapat Dinas</span>
+          </div>
+          <div class="grid-3" style="margin-bottom:10px;align-items:end;">
+            <div class="form-group" style="margin:0;grid-column:span 2;">
+              <label>Gemini API Key Super Admin (tersimpan aman)</label>
+              <input type="password" id="saGeminiKey" class="input" placeholder="Tempelkan API Key Gemini (AIza...) lalu klik Simpan / Generate" />
+            </div>
+            <div class="flex" style="gap:6px;">
+              <button type="button" class="btn btn-outline btn-sm" onclick="simpanApiKeySa()">Simpan Key</button>
+              <button type="button" id="btnGenBriefingSa" class="btn btn-blue btn-sm" style="flex:1;" onclick="generateBriefingKecamatanAi()">Buat Briefing AI</button>
+            </div>
+          </div>
+          <div id="wrapSaBriefing" class="hidden" style="margin-top:12px;">
+            <div class="flex-between" style="margin-bottom:8px;">
+              <strong style="color:#1e3a8a;">Hasil Executive Briefing Kecamatan</strong>
+              <div class="flex" style="gap:6px;flex-wrap:wrap;">
+                <button type="button" class="btn btn-outline btn-sm" onclick="downloadBriefingSaDoc()">Download Word (.doc)</button>
+                <button type="button" class="btn btn-yellow btn-sm" onclick="cetakBriefingSa()">Cetak (F4)</button>
+              </div>
+            </div>
+            <div id="saBriefingPreview" class="ai-preview-paper"></div>
           </div>
         </div>
       </section>
@@ -125,7 +153,7 @@
           </p>
           <div class="table-wrap">
             <table>
-              <thead><tr><th>Nama Lengkap</th><th>Email</th><th>Role / Peran</th><th>Kelas Ampu</th><th>Mapel Ampu</th><th>Status</th><th>Aksi</th></tr></thead>
+              <thead><tr><th>Nama Lengkap</th><th>Email</th><th>Role / Peran</th><th>Kelas Ampu</th><th>Mapel Ampu</th><th>Kunci Absensi</th><th>Kunci Admin</th><th>Status</th><th>Aksi</th></tr></thead>
               <tbody id="tbSaGuru"></tbody>
             </table>
           </div>
@@ -334,6 +362,40 @@
         </div>
       </section>
 
+      <!-- 4C. KALENDER PENDIDIKAN GLOBAL (SUPER ADMIN v8.0) -->
+      <section id="sa-kalender" class="tab-panel hidden">
+        <div class="card" style="border-left:5px solid #facc15;">
+          <div class="card-header">
+            <div class="card-title">Kalender Pendidikan Default (Tampil di Seluruh Sekolah)</div>
+            <span class="badge badge-yellow">Global Kecamatan</span>
+          </div>
+          <form id="formKalenderSa" class="grid-3">
+            <div class="form-group"><label>Tanggal Mulai *</label><input type="date" id="kalSaMulai" class="input" required /></div>
+            <div class="form-group"><label>Tanggal Selesai (Opsional)</label><input type="date" id="kalSaSelesai" class="input" /></div>
+            <div class="form-group"><label>Kategori *</label>
+              <select id="kalSaKat" class="input">
+                <option>Hari Efektif</option>
+                <option>Libur Nasional</option>
+                <option>Asesmen / Ujian</option>
+                <option>Pembagian Rapor</option>
+                <option>Kegiatan Sekolah</option>
+                <option>Rapat / Internal</option>
+              </select>
+            </div>
+            <div class="form-group" style="grid-column:span 2;"><label>Judul Agenda *</label><input id="kalSaJudul" class="input" placeholder="Contoh: Libur Awal Ramadhan / Asesmen Akhir Semester" required /></div>
+            <div class="form-group"><label>Keterangan</label><input id="kalSaKet" class="input" placeholder="Catatan singkat (opsional)" /></div>
+            <div style="grid-column:1/-1;"><button type="submit" class="btn btn-blue">Simpan ke Kalender Pendidikan Global</button></div>
+          </form>
+        </div>
+        <div class="card">
+          <div class="card-header">
+            <div class="card-title">Tampilan Kalender Pendidikan Global</div>
+            <input type="month" id="kalSaBulan" class="input" style="width:auto;min-height:36px;padding:4px 8px;" onchange="renderKalenderSaView()" />
+          </div>
+          <div id="saKalenderWrap"></div>
+        </div>
+      </section>
+
       <!-- 5. PENGUMUMAN PUSAT (KE SEMUA / PILIH ADMIN, GURU, ORANG TUA) -->
       <section id="sa-pengumuman" class="tab-panel hidden">
         <div class="card">
@@ -350,13 +412,20 @@
                 <label style="display:flex;align-items:center;gap:6px;cursor:pointer;"><input type="checkbox" class="chk-sa-role" value="ortu" checked /> Orang Tua</label>
               </div>
             </div>
+            <div class="form-group">
+              <label>Urgensi / Mode Tampil Pengumuman *</label>
+              <select id="pgSaMode" class="input">
+                <option value="banner">Banner Atas (Sangat Penting / Mendesak — langsung tampil di atas halaman)</option>
+                <option value="lonceng">Lonceng Notifikasi (Info Rutin — muncul di ikon lonceng bertitik merah)</option>
+              </select>
+            </div>
             <button type="submit" class="btn btn-blue">Terbitkan Pengumuman Pusat</button>
           </form>
         </div>
         <div class="card">
           <div class="card-header"><div class="card-title">Riwayat Pengumuman Pusat</div></div>
           <div class="table-wrap">
-            <table><thead><tr><th>Tanggal</th><th>Judul</th><th>Isi</th><th>Target</th><th>Aksi</th></tr></thead><tbody id="tbSaPengumuman"></tbody></table>
+            <table><thead><tr><th>Tanggal</th><th>Judul</th><th>Isi</th><th>Mode &amp; Target</th><th>Aksi</th></tr></thead><tbody id="tbSaPengumuman"></tbody></table>
           </div>
         </div>
       </section>
@@ -451,6 +520,8 @@
     </main>
   </div>
 
+  <div id="print-area"></div>
+
   <script>
     let SA = { profil: null, sekolahList: [], logoList: [], charts: {} };
 
@@ -459,6 +530,10 @@
       if (!auth) return;
       SA.profil = auth.profil;
       document.getElementById("saUser").textContent = `${SA.profil.nama_lengkap} — Super Admin Independen`;
+      const savedKey = SA.profil.gemini_api_key || localStorage.getItem("sa_gemini_api_key") || "";
+      if (document.getElementById("saGeminiKey")) document.getElementById("saGeminiKey").value = savedKey;
+      if (document.getElementById("kalSaBulan")) document.getElementById("kalSaBulan").value = window.todayISO().slice(0, 7);
+      if (document.getElementById("kalSaMulai")) document.getElementById("kalSaMulai").value = window.todayISO();
       await loadSemuaDataSuperAdmin();
     }
 
@@ -575,7 +650,7 @@
       SA.globalAtpAll = atps || [];
       initFilterAtpSa();
 
-      document.getElementById("tbSaPengumuman").innerHTML = (pengumumans || []).map(p => `<tr><td>${window.formatTanggalID(p.created_at)}</td><td><strong>${p.judul}</strong></td><td>${p.isi}</td><td>${(p.target_roles||[]).map(t=>`<span class="badge badge-yellow" style="margin:2px;">${t}</span>`).join("")}</td><td><button class="btn btn-danger btn-sm" onclick="hapusPengumumanSa('${p.id}')">Hapus</button></td></tr>`).join("") || `<tr><td colspan="5" style="text-align:center;">Belum ada pengumuman pusat.</td></tr>`;
+      document.getElementById("tbSaPengumuman").innerHTML = (pengumumans || []).map(p => `<tr><td>${window.formatTanggalID(p.created_at)}</td><td><strong>${p.judul}</strong></td><td>${p.isi}</td><td><span class="badge ${p.mode_tampil==='lonceng'?'badge-blue':'badge-red'}" style="margin:2px;">${p.mode_tampil==='lonceng'?'Lonceng':'Banner'}</span> ${(p.target_roles||[]).map(t=>`<span class="badge badge-yellow" style="margin:2px;">${t}</span>`).join("")}</td><td><button class="btn btn-danger btn-sm" onclick="hapusPengumumanSa('${p.id}')">Hapus</button></td></tr>`).join("") || `<tr><td colspan="5" style="text-align:center;">Belum ada pengumuman pusat.</td></tr>`;
 
       renderTabelBackupDrive();
       SA.arsipAll = arsips || [];
@@ -635,7 +710,7 @@
       if (!targets.length) return alert("Pilih minimal 1 target pengumuman.");
       const { error } = await window.sb.from("pengumuman").insert({
         pembuat_id: SA.profil.id, pembuat_role: "superadmin", sekolah_id: null,
-        judul: document.getElementById("pgSaJudul").value.trim(), isi: document.getElementById("pgSaIsi").value.trim(), target_roles: targets
+        judul: document.getElementById("pgSaJudul").value.trim(), isi: document.getElementById("pgSaIsi").value.trim(), target_roles: targets, mode_tampil: document.getElementById("pgSaMode").value
       });
       if (error) return alert(error.message);
       e.target.reset(); document.getElementById("chkSaSemua").checked = true; toggleSemuaTargetSa({ checked: true });
@@ -866,13 +941,20 @@
           <td><span class="badge badge-blue">${g.role}</span><br><small>${g.peran_guru}</small></td>
           <td>${g.role === 'kepsek' ? '<span class="badge badge-yellow">Semua Kelas (Dashboard)</span>' : `<input class="input" style="width:90px;min-height:36px;padding:4px;" value="${g.kelas_pengampu || ''}" onchange="updateGuruSa('${g.id}', {kelas_pengampu: this.value.trim()})" />`}</td>
           <td>${g.role === 'kepsek' ? '-' : `<input class="input" style="width:120px;min-height:36px;padding:4px;" placeholder="Wali Kelas" value="${g.mapel_pengampu || ''}" onchange="updateGuruSa('${g.id}', {mapel_pengampu: this.value.trim()})" />`}</td>
+          <td>
+            ${g.role === 'pendidik' ? `<button type="button" class="btn btn-sm ${g.kunci_absensi?'btn-danger':'btn-outline'}" onclick="toggleKunciPersonalGuru('${g.id}','kunci_absensi',${!!g.kunci_absensi})">${g.kunci_absensi?'Terkunci':'Terbuka'}</button>` : '-'}
+          </td>
+          <td>
+            ${g.role === 'pendidik' ? `<button type="button" class="btn btn-sm ${g.kunci_administrasi?'btn-danger':'btn-outline'}" onclick="toggleKunciPersonalGuru('${g.id}','kunci_administrasi',${!!g.kunci_administrasi})">${g.kunci_administrasi?'Terkunci':'Terbuka'}</button>` : '-'}
+          </td>
           <td><span class="badge ${g.status==='Aktif'?'badge-green':'badge-red'}">${g.status}</span></td>
           <td style="white-space:nowrap;">
+            ${g.role === 'pendidik' ? `<button class="btn btn-blue btn-sm" onclick="window.bukaModalQrSupervisi('${g.id}','${g.nama_lengkap.replace(/'/g,"")}','${(g.sekolah?.nama_sekolah||'').replace(/'/g,"")}')">QR</button>` : ''}
             <button class="btn btn-yellow btn-sm" onclick="resetPassAdmin('${g.email}')">Reset Pass</button>
             <button class="btn btn-outline btn-sm" onclick="toggleGuruSa('${g.id}','${g.status}')">${g.status==='Aktif'?'Nonaktif':'Aktifkan'}</button>
             <button class="btn btn-danger btn-sm" onclick="hapusGuruSa('${g.id}','${g.nama_lengkap.replace(/'/g,"")}')">Hapus</button>
           </td>
-        </tr>`).join("") || `<tr><td colspan="7" style="text-align:center;">Belum ada akun guru pada sekolah ini.</td></tr>`;
+        </tr>`).join("") || `<tr><td colspan="9" style="text-align:center;">Belum ada akun guru pada sekolah ini.</td></tr>`;
     }
 
     async function updateGuruSa(id, fields) {
@@ -1333,6 +1415,96 @@
       alert("Struktur Mapel Default Kurikulum Merdeka SD (Kelas 1–6) berhasil diisi!");
       await loadStrukturMapelSa();
     }
+
+    // ==================== KUNCI PERSONAL PER GURU (SUPER ADMIN v8.0) ====================
+    async function toggleKunciPersonalGuru(guruId, kolom, curVal) {
+      const label = kolom === "kunci_absensi" ? "Absensi (Personal)" : "Administrasi (Personal)";
+      const aksi = curVal ? "BUKA KUNCI" : "KUNCI";
+      if (!confirm(`${aksi} fitur ${label} khusus untuk guru ini?`)) return;
+      const payload = {};
+      payload[kolom] = !curVal;
+      const { error } = await window.sb.from("profil_pengguna").update(payload).eq("id", guruId);
+      if (error) return alert("Gagal mengubah kunci personal guru: " + error.message);
+      await loadGuruPerSekolahSa();
+    }
+
+    // ==================== KALENDER PENDIDIKAN GLOBAL (SUPER ADMIN v8.0) ====================
+    let SA_KALENDER = [];
+    async function loadKalenderSa() {
+      const { data } = await window.sb.from("kalender_pendidikan").select("*").is("sekolah_id", null).order("tanggal_mulai", { ascending: true });
+      SA_KALENDER = data || [];
+      renderKalenderSaView();
+    }
+    function renderKalenderSaView() {
+      const ym = document.getElementById("kalSaBulan")?.value || window.todayISO().slice(0, 7);
+      window.renderKalenderPendidikan("saKalenderWrap", SA_KALENDER, ym, { allowDeleteGlobal: true, onDeleteFn: "hapusKalenderSa" });
+    }
+    document.getElementById("formKalenderSa").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const mulai = document.getElementById("kalSaMulai").value;
+      const selesai = document.getElementById("kalSaSelesai").value || mulai;
+      const { error } = await window.sb.from("kalender_pendidikan").insert({
+        sekolah_id: null, tanggal_mulai: mulai, tanggal_selesai: selesai,
+        judul: document.getElementById("kalSaJudul").value.trim(),
+        kategori: document.getElementById("kalSaKat").value,
+        keterangan: document.getElementById("kalSaKet").value.trim(),
+        dibuat_oleh: SA.profil.id, pembuat_role: "superadmin"
+      });
+      if (error) return alert(error.message);
+      document.getElementById("kalSaJudul").value = "";
+      document.getElementById("kalSaKet").value = "";
+      document.getElementById("kalSaSelesai").value = "";
+      await loadKalenderSa();
+    });
+    async function hapusKalenderSa(id) {
+      if (!confirm("Hapus agenda kalender pendidikan global ini?")) return;
+      await window.sb.from("kalender_pendidikan").delete().eq("id", id);
+      await loadKalenderSa();
+    }
+
+    // ==================== AI EXECUTIVE BRIEFING KECAMATAN (SUPER ADMIN v8.0) ====================
+    let SA_BRIEFING_HTML = "";
+    async function simpanApiKeySa() {
+      const key = document.getElementById("saGeminiKey").value.trim();
+      localStorage.setItem("sa_gemini_api_key", key);
+      const { error } = await window.sb.from("profil_pengguna").update({ gemini_api_key: key }).eq("id", SA.profil.id);
+      if (error) return alert(error.message);
+      alert("Gemini API Key Super Admin tersimpan!");
+    }
+    async function generateBriefingKecamatanAi() {
+      const key = document.getElementById("saGeminiKey").value.trim() || localStorage.getItem("sa_gemini_api_key") || "";
+      if (!key) return alert("Tempelkan Gemini API Key terlebih dahulu.");
+      localStorage.setItem("sa_gemini_api_key", key);
+      const btn = document.getElementById("btnGenBriefingSa");
+      btn.disabled = true; btn.textContent = "Menganalisis...";
+      try {
+        const rows = [...document.querySelectorAll("#tbSaMonitoring tr")].map(tr => [...tr.children].map(td => td.textContent.trim()).join(" | ")).join("\n");
+        const ringkas = `Sekolah Aktif: ${document.getElementById("saTotSekolah").textContent}, Total Siswa: ${document.getElementById("saTotSiswa").textContent}, Rata Kehadiran: ${document.getElementById("saPctHadir").textContent}, Sekolah Performa Kurang: ${document.getElementById("saLowPerf").textContent}`;
+        const sys = "Anda adalah konsultan manajemen pendidikan tingkat kecamatan. Kembalikan HANYA JSON murni valid untuk Briefing Eksekutif Supervisi dengan bahasa profesional, objektif, dan konstruktif.";
+        const prompt = `Analisis data monitoring sekolah Kecamatan Greged hari ini:\n${ringkas}\n\nData Per Sekolah (NPSN | Nama | Siswa | Hadir | % | Jurnal | Kategori):\n${rows}\n\nKembalikan HANYA JSON valid dengan skema PERSIS:\n{\n  "ringkasan_eksekutif": "string",\n  "analisis_kehadiran": "string",\n  "analisis_jurnal_kurikulum": "string",\n  "analisis_akademik_deteksi": "string",\n  "sorotan_prioritas": [{ "aspek": "string", "temuan": "string", "rekomendasi_pembinaan": "string" }],\n  "agenda_tindak_lanjut": ["agenda 1", "agenda 2", "agenda 3"]\n}`;
+        const json = await window.callGeminiJsonClient(key, sys, prompt);
+        SA_BRIEFING_HTML = window.renderBriefingSupervisiHtml(json, {
+          unitNama: "Kecamatan Greged — Monitoring Seluruh Sekolah",
+          pimpinan: "Koordinator Wilayah / Pengawas & Super Admin",
+          periode: window.formatTanggalID(window.todayISO()),
+          ringkasanData: ringkas
+        });
+        document.getElementById("saBriefingPreview").innerHTML = SA_BRIEFING_HTML;
+        document.getElementById("wrapSaBriefing").classList.remove("hidden");
+      } catch (err) { alert(err.message); }
+      finally { btn.disabled = false; btn.textContent = "Buat Briefing AI"; }
+    }
+    function buildBriefingSaOpts() {
+      return {
+        sekolah: { nama_sekolah: "KOORDINATOR WILAYAH PENDIDIKAN KECAMATAN GREGED", kecamatan: "Kecamatan Greged", kabupaten: "Kabupaten Cirebon" },
+        profil: SA.profil, jabatanKanan: "Super Admin / Koordinator",
+        judul: "EXECUTIVE BRIEFING & ANALISIS SUPERVISI KECAMATAN",
+        subJudul: `Dicetak ${window.formatTanggalID(window.todayISO())}`,
+        kontenHTML: SA_BRIEFING_HTML
+      };
+    }
+    function cetakBriefingSa() { if (SA_BRIEFING_HTML) window.cetakDokumenResmi(buildBriefingSaOpts()); }
+    function downloadBriefingSaDoc() { if (SA_BRIEFING_HTML) window.downloadAsDoc(`Briefing_Kecamatan_${window.todayISO()}`, window.buildDokumenResmiHTML(buildBriefingSaOpts())); }
 
     async function logout() { await window.sb.auth.signOut(); window.location.href = "index.html"; }
     initSuperAdmin();

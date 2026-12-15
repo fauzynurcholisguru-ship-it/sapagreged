@@ -4,10 +4,10 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <title>SAPA GREGED — Sistem Absensi dan Pengelolaan Administrasi Guru</title>
-  <link rel="stylesheet" href="assets/style.css?v=7.9" />
+  <link rel="stylesheet" href="assets/style.css?v=8.0" />
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <script src="config.js"></script>
-  <script src="assets/app-core.js?v=7.9"></script>
+  <script src="assets/app-core.js?v=8.0"></script>
 </head>
 <body class="portal-page">
   <header class="portal-header">
@@ -252,7 +252,7 @@
         const { data, error } = resOrtu;
         if (error) throw error;
         if (!data || !data.sukses) throw new Error(data?.pesan || "NIPD atau PIN tidak sesuai.");
-        sessionStorage.setItem("ortu_session", JSON.stringify({ nipd: nisn, pin, data }));
+        localStorage.setItem("ortu_session", JSON.stringify({ nipd: nisn, pin, data }));
         window.location.href = "ortu.html";
       } catch (err) { errBox.textContent = err.message; errBox.classList.remove("hidden"); }
       finally { btn.disabled = false; btn.textContent = "Masuk sebagai Orang Tua"; }
@@ -284,6 +284,29 @@
     window.addEventListener("pageshow", () => { bersihkanFormLogin(); setTimeout(bersihkanFormLogin, 120); });
     document.addEventListener("DOMContentLoaded", () => { bersihkanFormLogin(); setTimeout(bersihkanFormLogin, 120); });
 
+    // Cek sesi login tersimpan (hanya keluar jika user klik Keluar)
+    async function cekSesiTersimpan() {
+      try {
+        if (window.location.hash && window.location.hash.includes("type=recovery")) return;
+        const { data: { session } } = await window.sb.auth.getSession();
+        if (session && session.user) {
+          const { data: profil } = await window.sb.from("profil_pengguna").select("role, status").eq("id", session.user.id).maybeSingle();
+          if (profil && profil.status === "Aktif") {
+            window.location.replace(window.getDefaultRouteByRole(profil.role));
+            return;
+          }
+        }
+        const rawOrtu = localStorage.getItem("ortu_session");
+        if (rawOrtu) {
+          const parsed = JSON.parse(rawOrtu);
+          if (parsed && (parsed.nipd || parsed.nisn) && parsed.pin) {
+            window.location.replace("ortu.html");
+            return;
+          }
+        }
+      } catch (e) { console.warn("Skip cek sesi:", e); }
+    }
+    cekSesiTersimpan();
     muatTampilanPublik();
   </script>
 </body>

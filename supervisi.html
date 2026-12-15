@@ -1,0 +1,187 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <title>SAPA GREGED — Meja Supervisi Digital</title>
+  <link rel="stylesheet" href="assets/style.css?v=8.0" />
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script src="config.js"></script>
+  <script src="assets/app-core.js?v=8.0"></script>
+</head>
+<body>
+  <header class="topbar no-print">
+    <div class="brand-wrap">
+      <img id="supLogo" class="brand-logo hidden" alt="Logo" />
+      <div style="min-width:0;">
+        <div id="supSekolah" style="font-weight:800;font-size:15px;">SAPA GREGED — Meja Supervisi Digital</div>
+        <div id="supSubTop" style="font-size:11.5px;color:#dbeafe;">Verifikasi Kelengkapan Administrasi Guru (Pengawas &amp; Akreditasi)</div>
+      </div>
+    </div>
+    <div class="flex" style="gap:6px;">
+      <button class="btn btn-yellow btn-sm" onclick="cetakMejaSupervisi()">Cetak (F4)</button>
+      <a href="index.html" class="btn btn-outline btn-sm" style="background:#fff;">Portal Utama</a>
+    </div>
+  </header>
+
+  <main class="main-content no-print" style="max-width:980px;margin:0 auto;">
+    <div id="supErr" class="alert-box alert-error hidden"></div>
+    <div id="supLoading" class="alert-box">Memuat data Meja Supervisi Digital...</div>
+
+    <div id="supContent" class="hidden">
+      <div class="card" style="border-left:5px solid #facc15;">
+        <div class="flex-between">
+          <div>
+            <div style="font-size:11.5px;font-weight:700;color:#64748b;text-transform:uppercase;">Identitas Pendidik Tersupervisi</div>
+            <h2 id="supGuruNama" style="color:#1e3a8a;font-size:20px;margin-top:2px;">-</h2>
+            <div id="supGuruMeta" style="font-size:13px;color:#334155;margin-top:3px;">-</div>
+          </div>
+          <div style="text-align:right;">
+            <span id="supBadgeTa" class="badge badge-blue">TA -</span>
+            <div id="supBadgeSkor" style="font-size:13px;font-weight:800;color:#166534;margin-top:6px;">Kelengkapan: 0%</div>
+          </div>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-header">
+          <div class="card-title">Checklist Kelengkapan Administrasi Pembelajaran</div>
+          <span class="badge badge-green">Sinkron Real-Time</span>
+        </div>
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th>No</th><th>Komponen Administrasi</th><th>Status</th><th>Jumlah Dokumen / Catatan</th></tr></thead>
+            <tbody id="tbSupChecklist"></tbody>
+          </table>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-header">
+          <div class="card-title">Daftar Dokumen Fisik Google Drive (Klik untuk Membuka)</div>
+          <span id="supTotalArsip" class="badge badge-blue">0 Dokumen</span>
+        </div>
+        <div id="supArsipList"></div>
+      </div>
+    </div>
+  </main>
+
+  <div id="print-area"></div>
+
+  <script>
+    let SUP_DATA = null;
+
+    async function initSupervisi() {
+      const params = new URLSearchParams(window.location.search);
+      const guruId = params.get("guru");
+      const errEl = document.getElementById("supErr");
+      const loadEl = document.getElementById("supLoading");
+
+      if (!guruId) {
+        loadEl.classList.add("hidden");
+        errEl.textContent = "Parameter ID Guru tidak ditemukan. Scan QR Code dari Dashboard Guru atau Kepala Sekolah.";
+        errEl.classList.remove("hidden");
+        return;
+      }
+
+      try {
+        const { data, error } = await window.sb.rpc("get_meja_supervisi_guru", { p_guru_id: guruId });
+        if (error) throw error;
+        if (!data || !data.sukses) throw new Error(data?.pesan || "Data supervisi tidak ditemukan.");
+        SUP_DATA = data;
+        renderSupervisi(data);
+        loadEl.classList.add("hidden");
+        document.getElementById("supContent").classList.remove("hidden");
+      } catch (err) {
+        loadEl.classList.add("hidden");
+        errEl.textContent = "Gagal memuat Meja Supervisi Digital: " + err.message;
+        errEl.classList.remove("hidden");
+      }
+    }
+
+    function renderSupervisi(d) {
+      const sek = d.sekolah || {}, g = d.guru || {}, st = d.statistik || {}, arsip = Array.isArray(d.arsip) ? d.arsip : [];
+      document.getElementById("supSekolah").textContent = "MEJA SUPERVISI — " + (sek.nama_sekolah || "Sekolah");
+      document.getElementById("supSubTop").textContent = `${sek.kecamatan || ""} • ${sek.kabupaten || ""}`;
+      if (sek.logo_url) { const img = document.getElementById("supLogo"); img.src = sek.logo_url; img.classList.remove("hidden"); }
+
+      document.getElementById("supGuruNama").textContent = g.nama_lengkap || "-";
+      document.getElementById("supGuruMeta").textContent = `NIP: ${g.nip || "-"} • ${g.peran_guru || "Pendidik"} • Kelas ${g.kelas_pengampu || "-"}${g.mapel_pengampu ? " • Mapel: " + g.mapel_pengampu : ""}`;
+      document.getElementById("supBadgeTa").textContent = `TA ${sek.tahun_ajaran || "-"} (${sek.semester || "-"})`;
+
+      const countKel = (rx) => arsip.filter(a => rx.test(a.kelompok || "")).length;
+      const items = [
+        { nama: "Program Tahunan & Program Semester (Prota / Promes)", ada: countKel(/prota|promes/i) > 0, info: `${countKel(/prota|promes/i)} dokumen arsip` },
+        { nama: "RPM / Modul Ajar", ada: countKel(/rpm|modul/i) > 0, info: `${countKel(/rpm|modul/i)} dokumen arsip` },
+        { nama: "LKPD, Bank Soal & Kisi-Kisi Asesmen", ada: countKel(/lkpd|soal|asesmen/i) > 0, info: `${countKel(/lkpd|soal|asesmen/i)} dokumen arsip` },
+        { nama: "Jurnal Mengajar Harian", ada: (st.jurnal || 0) > 0 || countKel(/jurnal/i) > 0, info: `${st.jurnal || 0} entri jurnal • ${countKel(/jurnal/i)} arsip PDF` },
+        { nama: "Daftar Hadir / Presensi Peserta Didik", ada: (st.presensi || 0) > 0 || countKel(/presensi/i) > 0, info: `${st.presensi || 0} log presensi • ${countKel(/presensi/i)} arsip PDF` },
+        { nama: "Daftar Nilai Raport (UH / UTS / UAS)", ada: (st.nilai || 0) > 0 || countKel(/leger|nilai/i) > 0, info: `${st.nilai || 0} baris nilai • ${countKel(/leger|nilai/i)} arsip PDF` },
+        { nama: "Catatan Siswa & Layanan BK", ada: (st.bk || 0) > 0 || countKel(/bk/i) > 0, info: `${st.bk || 0} catatan BK • ${countKel(/bk/i)} arsip PDF` },
+        { nama: "Penilaian Ekstrakurikuler & Kokurikuler", ada: (st.eskul || 0) > 0 || countKel(/eskul/i) > 0, info: `${st.eskul || 0} nilai kegiatan • ${countKel(/eskul/i)} arsip PDF` }
+      ];
+
+      const terpenuhi = items.filter(x => x.ada).length;
+      const pct = Math.round((terpenuhi / items.length) * 100);
+      document.getElementById("supBadgeSkor").textContent = `Kelengkapan: ${terpenuhi}/${items.length} (${pct}%)`;
+
+      document.getElementById("tbSupChecklist").innerHTML = items.map((it, idx) => `
+        <tr>
+          <td>${idx + 1}</td>
+          <td><strong>${it.nama}</strong></td>
+          <td><span class="badge ${it.ada ? 'badge-green' : 'badge-yellow'}">${it.ada ? 'Tersedia' : 'Belum Diarsipkan'}</span></td>
+          <td>${it.info}</td>
+        </tr>`).join("");
+
+      document.getElementById("supTotalArsip").textContent = `${arsip.length} Dokumen`;
+      const wrap = document.getElementById("supArsipList");
+      if (!arsip.length) {
+        wrap.innerHTML = `<div class="alert-box" style="margin:0;">Guru belum menyimpan dokumen PDF ke Google Drive.</div>`;
+        return;
+      }
+
+      const grouped = {};
+      arsip.forEach(a => {
+        const k = a.kelompok || "Lainnya";
+        if (!grouped[k]) grouped[k] = [];
+        grouped[k].push(a);
+      });
+      wrap.innerHTML = Object.keys(grouped).sort().map(kel => `
+        <div class="folder-group">
+          <div class="folder-group-head">
+            <span>${kel}</span>
+            <span class="badge badge-blue">${grouped[kel].length} File</span>
+          </div>
+          <div>
+            ${grouped[kel].map(f => `
+              <div class="folder-file-row">
+                <div>
+                  <strong style="color:#1e3a8a;font-size:13.5px;">${f.judul}</strong>
+                  <div style="font-size:12px;color:#64748b;">Kelas ${f.kelas || "-"} ${f.mapel ? "• " + f.mapel : ""} • ${window.formatTanggalID(f.created_at)}</div>
+                </div>
+                <div>
+                  ${f.drive_web_url
+                    ? `<a href="${f.drive_web_url}" target="_blank" class="btn btn-blue btn-sm">Buka PDF Drive</a>`
+                    : `<span class="badge badge-yellow">Arsip Web</span>`}
+                </div>
+              </div>`).join("")}
+          </div>
+        </div>`).join("");
+    }
+
+    function cetakMejaSupervisi() {
+      if (!SUP_DATA) return;
+      const g = SUP_DATA.guru || {};
+      window.cetakDokumenResmi({
+        sekolah: SUP_DATA.sekolah,
+        profil: { nama_lengkap: g.nama_lengkap, nip: g.nip },
+        judul: "LEMBAR VERIFIKASI KELENGKAPAN ADMINISTRASI GURU",
+        subJudul: `${g.nama_lengkap} (${g.peran_guru} — Kelas ${g.kelas_pengampu}) | ${document.getElementById("supBadgeSkor").textContent}`,
+        kontenHTML: `<table><thead><tr><th>No</th><th>Komponen Administrasi</th><th>Status</th><th>Keterangan</th></tr></thead><tbody>${document.getElementById("tbSupChecklist").innerHTML}</tbody></table>`
+      });
+    }
+
+    initSupervisi();
+  </script>
+</body>
+</html>
