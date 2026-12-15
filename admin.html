@@ -4,11 +4,11 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <title>SAPA GREGED — Panel Admin Sekolah</title>
-  <link rel="stylesheet" href="assets/style.css?v=7.8" />
+  <link rel="stylesheet" href="assets/style.css?v=7.8.1" />
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <script src="https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js"></script>
   <script src="config.js"></script>
-  <script src="assets/app-core.js?v=7.8"></script>
+  <script src="assets/app-core.js?v=7.8.1"></script>
 </head>
 <body>
   <header class="topbar no-print">
@@ -400,6 +400,7 @@
       document.getElementById("admTotalSiswa").textContent = ADM.siswaAll.length;
       document.getElementById("mutSiswaId").innerHTML = ADM.siswaAll.filter(s => s.status === "AKTIF").map(s => `<option value="${s.id}">[${s.kelas}] ${s.nama_siswa} (${s.nipd})</option>`).join("");
       renderTabelAdminSiswa();
+      renderLiburKelasChecks();
     }
     function renderTabelAdminSiswa() {
       const q = (document.getElementById("admCariSiswa").value || "").toLowerCase(), st = document.getElementById("admFilterStatus").value;
@@ -519,7 +520,7 @@
         selRole.value = "pendidik";
         document.getElementById("wrapNgKelas").classList.remove("hidden");
         document.getElementById("wrapNgMapel").classList.toggle("hidden", peran !== "Guru Mapel");
-        if (peran !== "Guru Mapel") document.getElementById("ngMapel").value = "";
+        if (peran !== "Guru Mapel") { document.getElementById("ngMapel").value = ""; document.querySelectorAll(".chk-adm-mapel").forEach(c => c.checked = false); }
       }
     }
     document.getElementById("formTambahGuru").addEventListener("submit", async (e) => {

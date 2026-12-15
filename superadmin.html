@@ -4,12 +4,12 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <title>SAPA GREGED — Dashboard Super Admin Pusat</title>
-  <link rel="stylesheet" href="assets/style.css?v=7.8" />
+  <link rel="stylesheet" href="assets/style.css?v=7.8.1" />
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.4/dist/chart.umd.min.js"></script>
   <script src="https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js"></script>
   <script src="config.js"></script>
-  <script src="assets/app-core.js?v=7.8"></script>
+  <script src="assets/app-core.js?v=7.8.1"></script>
 </head>
 <body>
   <header class="topbar no-print">
@@ -478,7 +478,7 @@
 
     async function loadSemuaDataSuperAdmin() {
       const today = window.todayISO(), bulan = today.slice(0, 7);
-      const [{ data: sekolahs }, { data: siswas }, { data: presToday }, { data: jurBulan }, { data: admins }, { data: atps }, { data: arsips }, { data: pengumumans }, { data: sys }] = await Promise.all([
+      const [{ data: sekolahs }, { data: siswas }, { data: presToday }, { data: jurBulan }, { data: admins }, { data: atps }, { data: arsips }, { data: pengumumans }, { data: sys }, { data: liburTodayAll }] = await Promise.all([
         window.sb.from("sekolah").select("*").order("nama_sekolah"),
         window.sb.from("siswa").select("id, sekolah_id, status").eq("status", "AKTIF"),
         window.sb.from("presensi").select("id, sekolah_id, status").eq("tanggal", today).eq("mapel", "Tematik"),
@@ -487,8 +487,10 @@
         window.fetchAllRows(() => window.sb.from("master_atp").select("*").is("guru_id", null).eq("sumber_mode", "global").order("urutan", { ascending: true }).order("created_at", { ascending: true }).order("id", { ascending: true })).then(data => ({ data: window.sortMasterMateri(data) })),
         window.sb.from("arsip_tahunan").select("id, created_at, tahun_ajaran, tipe_arsip, ringkasan, sekolah(nama_sekolah)").order("created_at", { ascending: false }),
         window.sb.from("pengumuman").select("*").eq("pembuat_role", "superadmin").order("created_at", { ascending: false }),
-        window.sb.from("pengaturan_sistem").select("*").eq("id", 1).single()
+        window.sb.from("pengaturan_sistem").select("*").eq("id", 1).single(),
+        window.sb.from("hari_libur_absensi").select("*").eq("tanggal", today)
       ]);
+      const liburTodayList = liburTodayAll || [];
 
       // Pengaturan Sistem (Footer, Drive, Logos)
       if (sys) {
@@ -523,15 +525,21 @@
         const j = jList.filter(x => x.sekolah_id === sk.id).length;
         const pct = tot ? Math.round((h / tot) * 100) : 0;
         const isMingguToday = window.isHariMingguISO(today);
-        const isLow = (tot === 0 || (!isMingguToday && pct < 80) || j === 0);
+        const libSek = liburTodayList.find(l => l.sekolah_id === sk.id);
+        const isLiburSek = isMingguToday || !!(libSek && libSek.semua_kelas);
+        const isLow = (tot === 0 || (!isLiburSek && pct < 80) || j === 0);
         if (isLow) {
           lowPerfCount++;
-          const r = []; if (tot === 0) r.push("0 Siswa"); else if (!isMingguToday && pct < 80) r.push(`Hadir ${pct}%`); if (j === 0) r.push("0 Jurnal");
+          const r = []; if (tot === 0) r.push("0 Siswa"); else if (!isLiburSek && pct < 80) r.push(`Hadir ${pct}%`); if (j === 0) r.push("0 Jurnal");
           alerts.push(`<strong>${sk.nama_sekolah}</strong>: ${r.join(" • ")}`);
         }
         labelsS.push(sk.nama_sekolah.replace(/^SD\s*Negeri\s*/i, "SDN ").slice(0, 18));
-        valsHadir.push(pct); colsHadir.push(pct >= 85 ? "#1d4ed8" : (pct >= 70 ? "#facc15" : "#dc2626")); valsJur.push(j);
-        return `<tr><td>${sk.npsn}</td><td><strong>${sk.nama_sekolah}</strong></td><td>${tot}</td><td>${h}</td><td><strong>${pct}%</strong></td><td>${j}</td><td><span class="badge ${!isLow?'badge-green':(pct>=70?'badge-yellow':'badge-red')}">${!isLow?'Baik':'Kurang'}</span></td></tr>`;
+        valsHadir.push(pct); colsHadir.push(isLiburSek ? "#94a3b8" : (pct >= 85 ? "#1d4ed8" : (pct >= 70 ? "#facc15" : "#dc2626"))); valsJur.push(j);
+        const pctDisp = isLiburSek ? `<span class="badge badge-yellow">${isMingguToday ? 'Minggu' : 'Libur'}</span>` : `<strong>${pct}%</strong>`;
+        const katDisp = isLiburSek && !isLow
+          ? `<span class="badge badge-yellow">Libur / Nonaktif</span>`
+          : `<span class="badge ${!isLow?'badge-green':(pct>=70?'badge-yellow':'badge-red')}">${!isLow?'Baik':'Kurang'}</span>`;
+        return `<tr><td>${sk.npsn}</td><td><strong>${sk.nama_sekolah}</strong></td><td>${tot}</td><td>${h}</td><td>${pctDisp}</td><td>${j}</td><td>${katDisp}</td></tr>`;
       }).join("") || `<tr><td colspan="7" style="text-align:center;">Belum ada sekolah.</td></tr>`;
 
       document.getElementById("saLowPerf").textContent = lowPerfCount;

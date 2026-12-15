@@ -4,11 +4,11 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <title>SAPA GREGED — Dashboard Pendidik</title>
-  <link rel="stylesheet" href="assets/style.css?v=7.8" />
+  <link rel="stylesheet" href="assets/style.css?v=7.8.1" />
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <script src="https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js"></script>
   <script src="config.js"></script>
-  <script src="assets/app-core.js?v=7.8"></script>
+  <script src="assets/app-core.js?v=7.8.1"></script>
 </head>
 <body>
   <header class="topbar no-print">
@@ -1284,7 +1284,7 @@
     function buildJurnalOpts() {
       const bln = document.getElementById("fltJurBulan")?.value || "";
       const rows = getFilteredJurnal().map(j => `<tr><td>${window.formatTanggalID(j.tanggal)}</td><td>${j.jam_ke}</td><td>${j.mapel} (${j.kategori})</td><td>${j.bab ? `<span class="badge badge-blue" style="margin-right:4px;">${j.bab}</span>` : ""}${j.topik||j.materi||"-"}</td><td>${j.tp||"-"}</td><td>${j.sub_topik||j.atp||"-"}</td><td>${j.status_tuntas}</td><td>${j.refleksi||"-"}</td></tr>`).join("") || `<tr><td colspan="8">Belum ada jurnal</td></tr>`;
-      return { sekolah: STATE.sekolah, profil: STATE.profil, judul: `JURNAL MENGAJAR KELAS ${STATE.kelasAktif}`, subJudul: `Tahun Ajaran ${STATE.sekolah.tahun_ajaran || "-"}${bln ? ' | Bulan: ' + bln : ''}`, kontenHTML: `<table><thead><tr><th>Tanggal</th><th>Jam</th><th>Mapel</th><th>Materi</th><th>TP</th><th>ATP</th><th>Status</th><th>Refleksi</th></tr></thead><tbody>${rows}</tbody></table>` };
+      return { sekolah: STATE.sekolah, profil: STATE.profil, judul: `JURNAL MENGAJAR KELAS ${STATE.kelasAktif}`, subJudul: `Tahun Ajaran ${STATE.sekolah.tahun_ajaran || "-"}${bln ? ' | Bulan: ' + bln : ''}`, kontenHTML: `<table><thead><tr><th>Tanggal</th><th>Jam</th><th>Mapel</th><th>Topik</th><th>TP</th><th>Sub Topik</th><th>Status</th><th>Refleksi</th></tr></thead><tbody>${rows}</tbody></table>` };
     }
     function cetakJurnal() { window.cetakDokumenResmi(buildJurnalOpts()); }
     async function simpanJurnalKeDrive() { await prosesSimpanDrive("Jurnal Mengajar", `Jurnal_Mengajar_Kls_${STATE.kelasAktif}_${window.todayISO()}`, "", "", buildJurnalOpts()); }
@@ -1935,8 +1935,11 @@ WAJIB susun rapi menggunakan heading ## untuk:
           await Promise.all([loadPresensiHarian(), loadRekapPresensiBulanan(), loadDashboardEws()]);
         } else {
           window.playNfcBeep("err");
-          resBox.className = "alert-box alert-error";
-          resBox.innerHTML = `<strong>Kartu Belum Terdaftar</strong> (UID: <code>${uid}</code>). Minta Super Admin / Admin mendaftarkan kartu ini terlebih dahulu.`;
+          const jdl = data?.judul || "Kartu Tidak Dikenal";
+          const psn = data?.pesan || "Kartu belum terdaftar. Minta Super Admin / Admin mendaftarkan kartu ini terlebih dahulu.";
+          const isLiburErr = /libur|nonaktif|minggu/i.test(jdl + " " + psn);
+          resBox.className = isLiburErr ? "alert-box" : "alert-box alert-error";
+          resBox.innerHTML = `<strong>${jdl}</strong> — ${psn} (UID: <code>${uid}</code>)`;
         }
       } catch (err) {
         window.playNfcBeep("err");
@@ -2080,7 +2083,7 @@ WAJIB susun rapi menggunakan heading ## untuk:
 
       if (lockAbs) {
         const tabP = document.getElementById("tab-presensi");
-        tabP.querySelectorAll("#btnGuruNfcToggle, #guruUsbNfcInput, button[onclick='simpanPresensiHarian()']").forEach(el => el.disabled = true);
+        tabP.querySelectorAll("#btnGuruNfcToggle, #guruUsbNfcInput, #btnHadirkanSemua, #btnSimpanPresensi, button[onclick='simpanPresensiHarian()']").forEach(el => el.disabled = true);
       }
       if (lockAdm) {
         ["tab-jurnal", "tab-atp", "tab-bk", "tab-nilai", "tab-eskul", "tab-ai"].forEach(tid => {

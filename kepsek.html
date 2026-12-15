@@ -4,12 +4,12 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <title>SAPA GREGED — Dashboard Kepala Sekolah</title>
-  <link rel="stylesheet" href="assets/style.css?v=7.8" />
+  <link rel="stylesheet" href="assets/style.css?v=7.8.1" />
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.4/dist/chart.umd.min.js"></script>
   <script src="https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js"></script>
   <script src="config.js"></script>
-  <script src="assets/app-core.js?v=7.8"></script>
+  <script src="assets/app-core.js?v=7.8.1"></script>
 </head>
 <body>
   <header class="topbar no-print">
@@ -327,9 +327,15 @@
       KS.hariLibur = liburList || [];
       const sList = siswa || [], pAll = pres7 || [], gList = guru || [], jList = jurBulan || [];
       const pToday = pAll.filter(p => p.tanggal === today), hadirToday = pToday.filter(p => p.status === "H").length;
+      const stLibTodayAll = window.getStatusLiburTanggal(today, "", KS.hariLibur || []);
       document.getElementById("ksTotSiswa").textContent = sList.length;
-      document.getElementById("ksPctToday").textContent = (sList.length ? Math.round((hadirToday / sList.length) * 100) : 0) + "%";
-      document.getElementById("ksHadirSub").textContent = `${hadirToday}/${sList.length} hadir`;
+      if (stLibTodayAll.libur && hadirToday === 0) {
+        document.getElementById("ksPctToday").textContent = stLibTodayAll.jenis === "minggu" ? "Minggu" : "Libur";
+        document.getElementById("ksHadirSub").textContent = stLibTodayAll.alasan || "Absensi tidak dihitung";
+      } else {
+        document.getElementById("ksPctToday").textContent = (sList.length ? Math.round((hadirToday / sList.length) * 100) : 0) + "%";
+        document.getElementById("ksHadirSub").textContent = `${hadirToday}/${sList.length} hadir`;
+      }
       document.getElementById("ksJurnalBulan").textContent = jList.length;
 
       document.getElementById("tbKsGuru").innerHTML = gList.map(g => `<tr><td><strong>${g.nama_lengkap}</strong></td><td>${g.nip||"-"}</td><td><span class="badge badge-blue">${g.peran_guru}</span></td><td>${(g.role==="kepsek"||g.role==="admin") ? '<span class="badge badge-yellow">Semua Kelas (Dashboard)</span>' : (g.kelas_pengampu||"-")}</td><td>${(g.role==="kepsek"||g.role==="admin") ? "-" : (g.mapel_pengampu||"Wali Kelas")}</td><td><span class="badge ${g.status==='Aktif'?'badge-green':'badge-red'}">${g.status}</span></td></tr>`).join("");
@@ -351,8 +357,21 @@
 
       renderChart("rombel", "chartKsRombel", { type: "bar", data: { labels: labelsK, datasets: [{ label: "% Hadir", data: valsK, backgroundColor: colorsK, borderRadius: 6 }] }, options: { responsive: true, maintainAspectRatio: false, scales: { y: { beginAtZero: true, max: 100 } }, plugins: { legend: { display: false } } } });
       const days = [], dayVals = [];
-      for (let i = 6; i >= 0; i--) { const dt = new Date(); dt.setDate(dt.getDate() - i); const iso = dt.toISOString().slice(0, 10); days.push(iso.slice(5)); dayVals.push(sList.length ? Math.round((pAll.filter(p => p.tanggal === iso && p.status === "H").length / sList.length) * 100) : 0); }
-      renderChart("tren", "chartKsTren", { type: "line", data: { labels: days, datasets: [{ label: "% Kehadiran", data: dayVals, borderColor: "#1d4ed8", backgroundColor: "rgba(29,78,216,0.12)", fill: true, tension: 0.35 }] }, options: { responsive: true, maintainAspectRatio: false, scales: { y: { beginAtZero: true, max: 100 } } } });
+      for (let i = 6; i >= 0; i--) {
+        const dt = new Date(); dt.setDate(dt.getDate() - i);
+        const offset = dt.getTimezoneOffset() * 60000;
+        const iso = new Date(dt.getTime() - offset).toISOString().slice(0, 10);
+        const stL = window.getStatusLiburTanggal(iso, "", KS.hariLibur || []);
+        const hDay = pAll.filter(p => p.tanggal === iso && p.status === "H").length;
+        if (stL.libur && hDay === 0) {
+          days.push(iso.slice(5) + (stL.jenis === "minggu" ? " (M)" : " (L)"));
+          dayVals.push(null);
+        } else {
+          days.push(iso.slice(5));
+          dayVals.push(sList.length ? Math.round((hDay / sList.length) * 100) : 0);
+        }
+      }
+      renderChart("tren", "chartKsTren", { type: "line", data: { labels: days, datasets: [{ label: "% Kehadiran", data: dayVals, spanGaps: true, borderColor: "#1d4ed8", backgroundColor: "rgba(29,78,216,0.12)", fill: true, tension: 0.35 }] }, options: { responsive: true, maintainAspectRatio: false, scales: { y: { beginAtZero: true, max: 100 } } } });
       const pendidikOnly = gList.filter(g => g.role === "pendidik"), gLabels = [], gVals = [], gCols = [];
       pendidikOnly.forEach(g => { const cnt = jList.filter(j => j.guru_id === g.id).length; gLabels.push(g.nama_lengkap.split(",")[0].slice(0,18)); gVals.push(cnt); gCols.push(cnt===0?"#dc2626":"#2563eb"); if (cnt===0) alerts.push(`<strong>${g.nama_lengkap}</strong>: 0 Jurnal bulan ini.`); });
       renderChart("jurnal", "chartKsJurnalGuru", { type: "bar", data: { labels: gLabels, datasets: [{ label: "Jurnal", data: gVals, backgroundColor: gCols, borderRadius: 6 }] }, options: { indexAxis: "y", responsive: true, maintainAspectRatio: false, plugins: { legend: { display: false } } } });
