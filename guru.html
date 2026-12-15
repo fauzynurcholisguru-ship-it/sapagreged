@@ -4,11 +4,11 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <title>SAPA GREGED — Dashboard Pendidik</title>
-  <link rel="stylesheet" href="assets/style.css?v=7.6" />
+  <link rel="stylesheet" href="assets/style.css?v=7.7" />
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <script src="https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js"></script>
   <script src="config.js"></script>
-  <script src="assets/app-core.js?v=7.6"></script>
+  <script src="assets/app-core.js?v=7.7"></script>
 </head>
 <body>
   <header class="topbar no-print">
@@ -476,9 +476,18 @@
             <button id="btnDocAi" class="btn btn-outline" onclick="downloadAiDoc()" disabled>Download Word (.doc)</button>
             <button id="btnCetakAi" class="btn btn-yellow" onclick="cetakPerangkatAi()" disabled>Cetak Dokumen (F4)</button>
           </div>
-          <div class="form-group" style="margin-top:14px;">
-            <label>Hasil Dokumen (Dapat diedit sebelum disimpan ke Drive / dicetak):</label>
-            <textarea id="aiOutput" class="input" rows="12" placeholder="Hasil administrasi guru akan muncul di sini..."></textarea>
+          <div class="form-group" style="margin-top:16px;">
+            <div class="flex-between" style="margin-bottom:8px;">
+              <label style="margin:0;">Hasil Dokumen (Format Rapi Siap Cetak F4 / Word / PDF Drive):</label>
+              <div class="flex" style="gap:6px;">
+                <button type="button" id="btnModeAiPreview" class="btn btn-blue btn-sm" onclick="setAiViewMode('preview')">Pratinjau Rapi</button>
+                <button type="button" id="btnModeAiEdit" class="btn btn-outline btn-sm" onclick="setAiViewMode('edit')">Edit Teks</button>
+              </div>
+            </div>
+            <div id="aiPreviewPaper" class="ai-preview-paper">
+              <p style="color:#64748b;font-family:Inter,sans-serif;font-size:13.5px;margin:0;">Hasil Modul Ajar / Administrasi Guru yang tersusun rapi dengan tabel &amp; format resmi akan tampil di sini setelah Anda klik <strong>Generate Administrasi (AI)</strong>.</p>
+            </div>
+            <textarea id="aiOutput" class="input hidden" rows="16" placeholder="Hasil administrasi guru akan muncul di sini..." oninput="syncAiPreview()"></textarea>
           </div>
         </div>
       </section>
@@ -718,8 +727,8 @@
     }
 
     async function loadMasterAtp() {
-      STATE.masterAtp = await window.fetchAllRows(() => {
-        let q = window.sb.from("master_atp").select("*").order("kelas").order("mata_pelajaran").order("id");
+      const raw = await window.fetchAllRows(() => {
+        let q = window.sb.from("master_atp").select("*").order("urutan", { ascending: true }).order("created_at", { ascending: true }).order("id", { ascending: true });
         if (STATE.modeKurikulum === "default") {
           q = q.is("guru_id", null).eq("sumber_mode", "global");
         } else {
@@ -727,16 +736,42 @@
         }
         return q;
       });
+      STATE.masterAtp = window.sortMasterMateri(raw);
       refreshMapelDropdowns();
     }
 
     function getAtpByGradeAndMapel(mapel) {
       const grade = (STATE.kelasAktif.match(/\d+/) || ["3"])[0];
-      return STATE.masterAtp.filter(x => String(x.kelas) === grade && normMapelKey(x.mata_pelajaran) === normMapelKey(mapel));
+      return window.sortMasterMateri(
+        STATE.masterAtp.filter(x => String(x.kelas) === grade && normMapelKey(x.mata_pelajaran) === normMapelKey(mapel))
+      );
+    }
+    function buildGroupedBankOptionsHtml(list) {
+      let html = `<option value="">-- Pilih Bab / Topik / TP / Sub Topik --</option>`;
+      if (!list.length) return html;
+      const groups = [];
+      const groupMap = {};
+      list.forEach((item, idx) => {
+        const babLabel = String(item.bab || "").trim() || "Materi Umum";
+        if (!groupMap[babLabel]) {
+          groupMap[babLabel] = { label: babLabel, items: [] };
+          groups.push(groupMap[babLabel]);
+        }
+        groupMap[babLabel].items.push({ item, idx });
+      });
+      groups.forEach(g => {
+        const opts = g.items.map(({ item, idx }) => {
+          const top = item.topik || item.materi || "Topik";
+          const sub = (item.sub_topik || item.atp || item.tp || "").slice(0, 46);
+          return `<option value="${idx}">${top}${sub ? " — " + sub : ""}</option>`;
+        }).join("");
+        html += `<optgroup label="${g.label.replace(/"/g, "&quot;")}">${opts}</optgroup>`;
+      });
+      return html;
     }
     function onJurMapelChange() {
       const list = getAtpByGradeAndMapel(document.getElementById("jurMapel").value);
-      document.getElementById("jurBankSelect").innerHTML = `<option value="">-- Pilih Bab / Topik / TP / Sub Topik --</option>` + list.map((x, i) => `<option value="${i}">${x.bab ? '[' + x.bab + '] ' : ''}${x.topik || x.materi || 'Topik'} — ${(x.tp || '').slice(0,42)}...</option>`).join("");
+      document.getElementById("jurBankSelect").innerHTML = buildGroupedBankOptionsHtml(list);
     }
     function applyBankToJurnal() {
       const idx = document.getElementById("jurBankSelect").value; if (idx === "") return;
@@ -748,7 +783,7 @@
     }
     function onAiMapelChange() {
       const list = getAtpByGradeAndMapel(document.getElementById("aiMapel").value);
-      document.getElementById("aiBankSelect").innerHTML = `<option value="">-- Pilih Bab / Topik / TP / Sub Topik --</option>` + list.map((x, i) => `<option value="${i}">${x.bab ? '[' + x.bab + '] ' : ''}${x.topik || x.materi || 'Topik'} — ${(x.tp || '').slice(0,42)}...</option>`).join("");
+      document.getElementById("aiBankSelect").innerHTML = buildGroupedBankOptionsHtml(list);
     }
     function applyBankToAi() {
       const idx = document.getElementById("aiBankSelect").value; if (idx === "") return;
@@ -862,7 +897,7 @@
         <tr>
           <td><strong>Kelas ${a.kelas}</strong></td>
           <td><strong>${a.mata_pelajaran}</strong></td>
-          <td>${a.bab || "-"}</td>
+          <td>${a.bab ? `<span class="badge badge-blue">${a.bab}</span>` : "-"}</td>
           <td>${a.topik || a.materi || "-"}</td>
           <td>${a.tp || "-"}</td>
           <td>${a.sub_topik || a.atp || "-"}</td>
@@ -891,6 +926,7 @@
       const bab = document.getElementById("gAtpBab").value.trim();
       const topik = document.getElementById("gAtpTopik").value.trim();
       const subTopik = document.getElementById("gAtpSubTopik").value.trim();
+      const maxUrutan = (STATE.masterAtp || []).reduce((mx, x) => Math.max(mx, Number(x.urutan) || 0), 0);
       const payload = {
         sekolah_id: STATE.sekolah.id, guru_id: STATE.profil.id, sumber_mode: STATE.modeKurikulum,
         kelas: grade, fase: window.getFaseByKelas(grade),
@@ -899,6 +935,7 @@
         tp: document.getElementById("gAtpTp").value.trim(),
         sub_topik: subTopik, atp: subTopik
       };
+      if (!id) payload.urutan = maxUrutan + 1;
       const res = id ? await window.sb.from("master_atp").update(payload).eq("id", id) : await window.sb.from("master_atp").insert(payload);
       if (res.error) return alert(res.error.message);
       resetGuruAtpForm(); await loadMasterAtp();
@@ -923,14 +960,14 @@
       const file = input.files[0]; if (!file) return;
       try {
         const rows = await window.readXlsxFile(file);
-        const payload = rows.map(r => {
+        const payload = rows.map((r, idx) => {
           const kls = String(r.kelas || r.Kelas || (STATE.kelasAktif.match(/\d+/) || ["3"])[0]).trim();
           const mapel = String(r.mapel || r.Mapel || r.mata_pelajaran || "").trim();
           const bab = String(r.bab || r.Bab || r.BAB || "").trim();
           const topik = String(r.topik || r.Topik || r.materi || r.Materi || "").trim();
           const tp = String(r.tp || r.TP || "").trim();
           const sub = String(r.sub_topik || r["sub topik"] || r["Sub Topik"] || r.Sub_Topik || r.atp || r.ATP || "").trim();
-          return { sekolah_id: STATE.sekolah.id, guru_id: STATE.profil.id, sumber_mode: STATE.modeKurikulum, kelas: kls, fase: window.getFaseByKelas(kls), mata_pelajaran: mapel, bab: bab, topik: topik, materi: topik, tp: tp, sub_topik: sub, atp: sub };
+          return { sekolah_id: STATE.sekolah.id, guru_id: STATE.profil.id, sumber_mode: STATE.modeKurikulum, kelas: kls, fase: window.getFaseByKelas(kls), mata_pelajaran: mapel, bab: bab, topik: topik, materi: topik, tp: tp, sub_topik: sub, atp: sub, urutan: idx + 1 };
         }).filter(x => x.mata_pelajaran && x.tp && (x.topik || x.sub_topik));
         if (!payload.length) return alert("Tidak ada baris valid. Pastikan kolom: kelas, mapel, bab, topik, tp, sub_topik.");
         const prog = document.getElementById("guruAtpUploadProgress");
@@ -1259,7 +1296,7 @@
       finally { btn.disabled = false; btn.textContent = "Susun Laporan & Tindak Lanjut (AI)"; }
     }
     function buildBkAiOpts() {
-      return { sekolah: STATE.sekolah, profil: STATE.profil, judul: `LAPORAN & TINDAK LANJUT BIMBINGAN KONSELING KELAS ${STATE.kelasAktif}`, subJudul: `Dicetak ${window.formatTanggalID(window.todayISO())}`, kontenHTML: `<div style="white-space:pre-wrap;font-size:11pt;line-height:1.55;">${document.getElementById("bkAiOutput").value.replace(/</g,"&lt;")}</div>` };
+      return { sekolah: STATE.sekolah, profil: STATE.profil, judul: `LAPORAN & TINDAK LANJUT BIMBINGAN KONSELING KELAS ${STATE.kelasAktif}`, subJudul: `Dicetak ${window.formatTanggalID(window.todayISO())}`, kontenHTML: window.formatAiMarkdownToHtml(document.getElementById("bkAiOutput").value) };
     }
     function cetakBkAi() { window.cetakDokumenResmi(buildBkAiOpts()); }
     function downloadBkAiDoc() { window.downloadAsDoc(`Laporan_BK_Kls_${STATE.kelasAktif}`, window.buildDokumenResmiHTML(buildBkAiOpts())); }
@@ -1473,33 +1510,97 @@
       let extraInstruksi = "";
       if (jenis === "RPM - Modul Ajar") {
         const custom = (document.getElementById("dynCustomReq")?.value || "").trim();
-        extraInstruksi = `Model: ${document.getElementById("dynModel").value}\nAlokasi: ${document.getElementById("dynAlokasi").value}\nDimensi Profil: ${document.getElementById("dynDimensi").value}\n` +
-          (custom ? `PERMINTAAN KHUSUS GURU (WAJIB DIIKUTI): ${custom}` : `Gunakan struktur RPM Default standar Kurikulum Merdeka lengkap (Identitas, Pemahaman Bermakna, Pertanyaan Pemantik, Langkah Pendahuluan-Inti Berdiferensiasi-Penutup, LKPD, dan Rubrik Asesmen).`);
+        const model = document.getElementById("dynModel").value;
+        const alokasi = document.getElementById("dynAlokasi").value;
+        const dimensi = document.getElementById("dynDimensi").value;
+        extraInstruksi = `Model Pembelajaran: ${model}
+Alokasi Waktu: ${alokasi}
+Dimensi Profil Lulusan: ${dimensi}
+${custom ? "PERMINTAAN KHUSUS GURU (WAJIB DIIKUTI): " + custom : ""}
+
+WAJIB susun Modul Ajar (RPM) dengan struktur resmi yang SANGAT RAPI menggunakan format Markdown terstruktur berikut:
+## A. IDENTITAS MODUL
+(Sajikan dalam tabel Markdown 2 kolom: Komponen | Keterangan — mencakup Penyusun: ${STATE.profil.nama_lengkap}, Instansi: ${STATE.sekolah.nama_sekolah}, Tahun Pelajaran: ${STATE.sekolah.tahun_ajaran || "2026/2027"}, Jenjang/Kelas/Fase: SD / Kelas ${STATE.kelasAktif} / Fase ${window.getFaseByKelas(STATE.kelasAktif)}, Mata Pelajaran: ${mapel}, Topik/Sub Topik, Model Pembelajaran, Alokasi Waktu)
+
+## B. KOMPONEN INTI
+### 1. Tujuan Pembelajaran (TP)
+### 2. Kompetensi Awal & Dimensi Profil Lulusan
+### 3. Sarana, Prasarana & Sumber Belajar
+### 4. Pemahaman Bermakna
+### 5. Pertanyaan Pemantik
+
+## C. KEGIATAN PEMBELAJARAN
+(Sajikan langkah Pendahuluan, Inti — termasuk diferensiasi & prinsip berkesadaran, bermakna, menggembirakan — serta Penutup dalam TABEL Markdown 3 kolom: | Tahap | Rincian Aktivitas Guru & Peserta Didik | Alokasi Waktu |)
+
+## D. ASESMEN & RUBRIK PENILAIAN
+(Jelaskan asesmen diagnostik, formatif, dan sumatif, lalu sajikan Rubrik Penilaian dalam TABEL Markdown: | Kriteria / Aspek | Perlu Bimbingan (1) | Cukup (2) | Baik (3) | Sangat Baik (4) |)
+
+## E. PENGAYAAN, REMEDIAL & REFLEKSI
+### 1. Kegiatan Pengayaan & Remedial
+### 2. Refleksi Guru & Peserta Didik
+
+## F. LAMPIRAN RINGKAS (LKPD & BAHAN BACAAN)
+(Sertakan petunjuk kerja & aktivitas/soal LKPD yang siap dipakai siswa)`;
       } else if (isProta) {
         const bankList = getAtpByGradeAndMapel(mapel);
         const daftarMateri = bankList.length
-          ? "\nReferensi Master Materi (Bab, Topik, TP, Sub Topik) untuk kelas & mapel ini:\n" + bankList.slice(0, 60).map((x, idx) => `${idx + 1}. ${x.bab ? "[" + x.bab + "] " : ""}${x.topik || x.materi || "-"} | TP: ${x.tp || "-"} | Sub Topik: ${x.sub_topik || x.atp || "-"}`).join("\n")
+          ? "\nReferensi Master Materi (tersusun sesuai urutan Bab & Excel) untuk kelas & mapel ini:\n" + bankList.slice(0, 80).map((x, idx) => `${idx + 1}. ${x.bab ? "[" + x.bab + "] " : ""}${x.topik || x.materi || "-"} | TP: ${x.tp || "-"} | Sub Topik: ${x.sub_topik || x.atp || "-"}`).join("\n")
           : "";
-        extraInstruksi = `Tahun Ajaran: ${document.getElementById("dynTa").value}, Semester: ${document.getElementById("dynSmt").value}, Minggu Efektif: ${document.getElementById("dynMinggu").value} minggu. Susun Program Tahunan (Prota) dan Program Semester (Promes) lengkap dengan tabel alokasi JP dan jadwal pelaksanaan per bulan/minggu secara rapi.${daftarMateri}`;
+        extraInstruksi = `Tahun Ajaran: ${document.getElementById("dynTa").value}, Semester: ${document.getElementById("dynSmt").value}, Minggu Efektif: ${document.getElementById("dynMinggu").value} minggu.
+WAJIB susun dengan struktur rapi:
+## A. IDENTITAS PROGRAM
+(Tabel 2 kolom: Komponen | Keterangan)
+## B. PROGRAM TAHUNAN (PROTA)
+(Tabel Markdown: | No | Bab / Topik | Tujuan Pembelajaran (TP) | Alokasi JP | Semester |)
+## C. PROGRAM SEMESTER (PROMES)
+(Tabel Markdown: | No | Bab / Topik | Sub Topik | JP | Bulan / Minggu Pelaksanaan |)
+Ikuti urutan Bab secara berurutan dari Bab 1 ke Bab selanjutnya.${daftarMateri}`;
       } else if (jenis === "LKPD & Asesmen") {
-        extraInstruksi = `Bentuk LKPD: ${document.getElementById("dynBentuk").value}, Jumlah Aktivitas/Soal: ${document.getElementById("dynJmlSoal").value}, Jenis Rubrik: ${document.getElementById("dynRubrik").value}.`;
+        extraInstruksi = `Bentuk LKPD: ${document.getElementById("dynBentuk").value}, Jumlah Aktivitas/Soal: ${document.getElementById("dynJmlSoal").value}, Jenis Rubrik: ${document.getElementById("dynRubrik").value}.
+WAJIB susun rapi menggunakan heading ## untuk Identitas LKPD (tabel 2 kolom), Petunjuk Pengerjaan, Aktivitas/Soal bernomor rapi, dan Tabel Rubrik Penilaian.`;
       } else {
-        extraInstruksi = `Jenis Ujian: ${document.getElementById("dynUjian").value}, Komposisi: ${document.getElementById("dynKomposisi").value}, Proporsi: ${document.getElementById("dynKognitif").value}. Sertakan Kisi-Kisi, Soal lengkap, dan Kunci Jawaban.`;
+        extraInstruksi = `Jenis Ujian: ${document.getElementById("dynUjian").value}, Komposisi: ${document.getElementById("dynKomposisi").value}, Proporsi: ${document.getElementById("dynKognitif").value}.
+WAJIB susun rapi menggunakan heading ## untuk:
+## A. KISI-KISI SOAL (Tabel Markdown: | No | TP / Materi | Indikator Soal | Level Kognitif | Bentuk Soal | No Soal |)
+## B. NASKAH SOAL (Pilihan Ganda, Isian, Uraian bernomor rapi)
+## C. KUNCI JAWABAN & PEDOMAN PENSKORAN (Tabel Markdown rapi)`;
       }
 
       const btn = document.getElementById("btnGenerateAi");
       btn.disabled = true; btn.textContent = "Menyusun dokumen...";
       try {
-        const sys = "Anda adalah konsultan Kurikulum Merdeka SD berpengalaman. Susun dokumen administrasi guru resmi, rinci, siap cetak kertas F4, tanpa simbol markdown berlebihan.";
+        const sys = "Anda adalah konsultan Kurikulum Merdeka SD berpengalaman. Susun dokumen administrasi guru resmi yang SANGAT RAPI, terstruktur, dan langsung siap cetak kertas F4. Gunakan heading Markdown (## dan ###), tabel Markdown (| ... |) untuk identitas, kegiatan, dan rubrik, serta daftar bernomor/bullet yang bersih. Jangan tulis kalimat pembuka atau penutup percakapan (langsung mulai dari ## A. ...).";
         const prompt = isProta
           ? `Buatkan ${jenis} untuk:\nSekolah: ${STATE.sekolah.nama_sekolah}\nKelas/Fase: ${STATE.kelasAktif} / Fase ${window.getFaseByKelas(STATE.kelasAktif)}\nMata Pelajaran: ${mapel}\n${extraInstruksi}`
           : `Buatkan ${jenis} untuk:\nSekolah: ${STATE.sekolah.nama_sekolah}\nKelas/Fase: ${STATE.kelasAktif} / Fase ${window.getFaseByKelas(STATE.kelasAktif)}\nMata Pelajaran: ${mapel}\nTopik: ${materi}\nTujuan Pembelajaran (TP): ${tp}\nSub Topik: ${atp}\n${extraInstruksi}`;
         const hasil = await window.callGeminiClient(apiKey, sys, prompt);
         document.getElementById("aiOutput").value = hasil;
+        syncAiPreview();
+        setAiViewMode("preview");
         document.getElementById("btnCetakAi").disabled = false;
         document.getElementById("btnSimpanDriveAi").disabled = false; document.getElementById("btnDocAi").disabled = false;
       } catch (err) { alert(err.message); }
       finally { btn.disabled = false; btn.textContent = "Generate Administrasi (AI)"; }
+    }
+
+    function syncAiPreview() {
+      const teks = document.getElementById("aiOutput").value;
+      const box = document.getElementById("aiPreviewPaper");
+      if (!box) return;
+      if (!teks.trim()) {
+        box.innerHTML = `<p style="color:#64748b;font-family:Inter,sans-serif;font-size:13.5px;margin:0;">Belum ada dokumen. Klik <strong>Generate Administrasi (AI)</strong> terlebih dahulu.</p>`;
+      } else {
+        box.innerHTML = window.formatAiMarkdownToHtml(teks);
+      }
+    }
+
+    function setAiViewMode(mode) {
+      const isPrev = mode === "preview";
+      document.getElementById("aiPreviewPaper").classList.toggle("hidden", !isPrev);
+      document.getElementById("aiOutput").classList.toggle("hidden", isPrev);
+      document.getElementById("btnModeAiPreview").className = "btn btn-sm " + (isPrev ? "btn-blue" : "btn-outline");
+      document.getElementById("btnModeAiEdit").className = "btn btn-sm " + (!isPrev ? "btn-blue" : "btn-outline");
+      if (isPrev) syncAiPreview();
     }
 
     function buildAiDocOpts() {
@@ -1514,7 +1615,7 @@
         sekolah: STATE.sekolah, profil: STATE.profil,
         judul: jenis.toUpperCase(),
         subJudul,
-        kontenHTML: `<div style="white-space:pre-wrap;font-size:11pt;line-height:1.55;">${teks.replace(/</g,"&lt;")}</div>`
+        kontenHTML: window.formatAiMarkdownToHtml(teks)
       };
     }
     function cetakPerangkatAi() { if (document.getElementById("aiOutput").value) window.cetakDokumenResmi(buildAiDocOpts()); }

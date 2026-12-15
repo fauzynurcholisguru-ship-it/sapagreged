@@ -4,12 +4,12 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <title>SAPA GREGED — Dashboard Super Admin Pusat</title>
-  <link rel="stylesheet" href="assets/style.css?v=7.6" />
+  <link rel="stylesheet" href="assets/style.css?v=7.7" />
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.4/dist/chart.umd.min.js"></script>
   <script src="https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js"></script>
   <script src="config.js"></script>
-  <script src="assets/app-core.js?v=7.6"></script>
+  <script src="assets/app-core.js?v=7.7"></script>
 </head>
 <body>
   <header class="topbar no-print">
@@ -390,7 +390,7 @@
         window.sb.from("presensi").select("id, sekolah_id, status").eq("tanggal", today).eq("mapel", "Tematik"),
         window.sb.from("jurnal_mengajar").select("id, sekolah_id").gte("tanggal", bulan+"-01"),
         window.sb.from("profil_pengguna").select("*, sekolah(nama_sekolah)").eq("role", "admin").order("created_at", { ascending: false }),
-        window.fetchAllRows(() => window.sb.from("master_atp").select("*").is("guru_id", null).eq("sumber_mode", "global").order("kelas").order("mata_pelajaran").order("id")).then(data => ({ data })),
+        window.fetchAllRows(() => window.sb.from("master_atp").select("*").is("guru_id", null).eq("sumber_mode", "global").order("urutan", { ascending: true }).order("created_at", { ascending: true }).order("id", { ascending: true })).then(data => ({ data: window.sortMasterMateri(data) })),
         window.sb.from("arsip_tahunan").select("id, created_at, tahun_ajaran, tipe_arsip, ringkasan, sekolah(nama_sekolah)").order("created_at", { ascending: false }),
         window.sb.from("pengumuman").select("*").eq("pembuat_role", "superadmin").order("created_at", { ascending: false }),
         window.sb.from("pengaturan_sistem").select("*").eq("id", 1).single()
@@ -586,6 +586,7 @@
       const bab = document.getElementById("gBab").value.trim();
       const topik = document.getElementById("gTopik").value.trim();
       const subTopik = document.getElementById("gSubTopik").value.trim();
+      const maxUrutan = (SA.globalAtpAll || []).reduce((mx, x) => Math.max(mx, Number(x.urutan) || 0), 0);
       const payload = {
         sekolah_id: null, guru_id: null, sumber_mode: "global",
         kelas: kls, fase: window.getFaseByKelas(kls),
@@ -594,6 +595,7 @@
         tp: document.getElementById("gTp").value.trim(),
         sub_topik: subTopik, atp: subTopik
       };
+      if (!id) payload.urutan = maxUrutan + 1;
       const res = id ? await window.sb.from("master_atp").update(payload).eq("id", id) : await window.sb.from("master_atp").insert(payload);
       if (res.error) return alert(res.error.message);
       e.target.reset(); document.getElementById("gId").value = ""; await loadSemuaDataSuperAdmin();
@@ -609,14 +611,14 @@
       const file = input.files[0]; if (!file) return;
       try {
         const rows = await window.readXlsxFile(file);
-        const payload = rows.map(r => {
+        const payload = rows.map((r, idx) => {
           const kls = String(r.kelas || r.Kelas || "3").trim();
           const mapel = String(r.mapel || r.Mapel || r.mata_pelajaran || "").trim();
           const bab = String(r.bab || r.Bab || r.BAB || "").trim();
           const topik = String(r.topik || r.Topik || r.materi || r.Materi || "").trim();
           const tp = String(r.tp || r.TP || "").trim();
           const sub = String(r.sub_topik || r["sub topik"] || r["Sub Topik"] || r.Sub_Topik || r.atp || r.ATP || "").trim();
-          return { sekolah_id: null, guru_id: null, sumber_mode: "global", kelas: kls, fase: window.getFaseByKelas(kls), mata_pelajaran: mapel, bab: bab, topik: topik, materi: topik, tp: tp, sub_topik: sub, atp: sub };
+          return { sekolah_id: null, guru_id: null, sumber_mode: "global", kelas: kls, fase: window.getFaseByKelas(kls), mata_pelajaran: mapel, bab: bab, topik: topik, materi: topik, tp: tp, sub_topik: sub, atp: sub, urutan: idx + 1 };
         }).filter(x => x.mata_pelajaran && x.tp && (x.topik || x.sub_topik));
         if (!payload.length) return alert("Tidak ada baris valid. Pastikan kolom: kelas, mapel, bab, topik, tp, sub_topik.");
         const prog = document.getElementById("saAtpUploadProgress");
@@ -708,7 +710,7 @@
       document.getElementById("tbGlobalAtp").innerHTML = rows.map(a => `<tr>
         <td><strong>Kelas ${a.kelas}</strong></td>
         <td><strong>${a.mata_pelajaran}</strong></td>
-        <td>${a.bab || "-"}</td>
+        <td>${a.bab ? `<span class="badge badge-blue">${a.bab}</span>` : "-"}</td>
         <td>${a.topik || a.materi || "-"}</td>
         <td>${a.tp || "-"}</td>
         <td>${a.sub_topik || a.atp || "-"}</td>
