@@ -4,11 +4,11 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <title>SAPA GREGED — Dashboard Pendidik</title>
-  <link rel="stylesheet" href="assets/style.css?v=7.8.1" />
+  <link rel="stylesheet" href="assets/style.css?v=7.9" />
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <script src="https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js"></script>
   <script src="config.js"></script>
-  <script src="assets/app-core.js?v=7.8.1"></script>
+  <script src="assets/app-core.js?v=7.9"></script>
 </head>
 <body>
   <header class="topbar no-print">
@@ -231,7 +231,7 @@
             </button>
             <button type="button" id="cardModeHibrid" class="mode-card" onclick="pilihModeKurikulum('hibrid')">
               <strong style="color:#1e3a8a;font-size:14.5px;">2. Mode Hibrid (Modifikasi)</strong>
-              <p style="font-size:12.5px;color:#64748b;margin-top:4px;">Menyalin bank Super Admin ke ruang pribadi Anda agar bebas diedit, ditambah, atau dihapus.</p>
+              <p style="font-size:12.5px;color:#64748b;margin-top:4px;">Hanya menyalin materi <strong>khusus kelas &amp; mapel ampu Anda</strong> ke ruang pribadi agar hemat database dan bebas dimodifikasi.</p>
             </button>
             <button type="button" id="cardModeMandiri" class="mode-card" onclick="pilihModeKurikulum('mandiri')">
               <strong style="color:#1e3a8a;font-size:14.5px;">3. Mode Sendiri (Mandiri)</strong>
@@ -463,7 +463,7 @@
           <strong>Fitur Generator AI Terkunci:</strong> Gemini API Key belum ditempelkan. Semua menu administrasi lain tetap berjalan normal. Tempelkan <strong>Gemini API Key</strong> di menu <strong>Pengaturan &amp; API Key</strong>.
         </div>
         <div class="card">
-          <div class="card-header"><div class="card-title">Generator Administrasi Guru (Dinamis Sesuai Jenis Dokumen)</div></div>
+          <div class="card-header"><div class="card-title">Generator Administrasi Guru (Template Baku Seragam)</div><span class="badge badge-yellow">1 Format Baku • JSON Terstruktur</span></div>
           <div class="grid-3">
             <div class="form-group">
               <label>Jenis Administrasi Guru *</label>
@@ -501,7 +501,7 @@
             <div id="aiPreviewPaper" class="ai-preview-paper">
               <p style="color:#64748b;font-family:Inter,sans-serif;font-size:13.5px;margin:0;">Hasil Modul Ajar / Administrasi Guru yang tersusun rapi dengan tabel &amp; format resmi akan tampil di sini setelah Anda klik <strong>Generate Administrasi (AI)</strong>.</p>
             </div>
-            <textarea id="aiOutput" class="input hidden" rows="16" placeholder="Hasil administrasi guru akan muncul di sini..." oninput="syncAiPreview()"></textarea>
+            <textarea id="aiOutput" class="input hidden" rows="16" placeholder="Hasil administrasi guru akan muncul di sini..." oninput="onAiTextEdited()"></textarea>
           </div>
         </div>
       </section>
@@ -1630,88 +1630,158 @@
       if (!mapel) return alert("Pilih Mata Pelajaran terlebih dahulu.");
       if (!isProta && (!materi || !tp)) return alert("Isi minimal Topik dan Tujuan Pembelajaran (TP).");
 
-      let extraInstruksi = "";
+      const fase = window.getFaseByKelas(STATE.kelasAktif);
+      const strInfo = getStrukturMapelAktif(mapel);
+      const m1 = STATE.mingguSmt1 || 18, m2 = STATE.mingguSmt2 || 18;
+      const ctx = {
+        sekolah: STATE.sekolah,
+        profil: STATE.profil,
+        kelas: STATE.kelasAktif,
+        fase: fase,
+        mapel: mapel,
+        topik: materi,
+        tp: tp,
+        subTopik: atp,
+        strInfo: strInfo,
+        m1: m1,
+        m2: m2,
+        ta: document.getElementById("dynTa")?.value || STATE.sekolah.tahun_ajaran || "2026/2027"
+      };
+
+      let schemaPrompt = "";
       if (jenis === "RPM - Modul Ajar") {
         const custom = (document.getElementById("dynCustomReq")?.value || "").trim();
-        const model = document.getElementById("dynModel").value;
-        const alokasi = document.getElementById("dynAlokasi").value;
-        const dimensi = document.getElementById("dynDimensi").value;
-        extraInstruksi = `Model Pembelajaran: ${model}
-Alokasi Waktu: ${alokasi}
-Dimensi Profil Lulusan: ${dimensi}
+        ctx.model = document.getElementById("dynModel").value;
+        ctx.alokasi = document.getElementById("dynAlokasi").value;
+        ctx.dimensi = document.getElementById("dynDimensi").value;
+        schemaPrompt = `Susun data JSON untuk RPM / Modul Ajar SD.
+Model Pembelajaran: ${ctx.model}
+Alokasi Waktu: ${ctx.alokasi}
+Dimensi Profil Lulusan: ${ctx.dimensi}
 ${custom ? "PERMINTAAN KHUSUS GURU (WAJIB DIIKUTI): " + custom : ""}
 
-WAJIB susun Modul Ajar (RPM) dengan struktur resmi yang SANGAT RAPI menggunakan format Markdown terstruktur berikut:
-## A. IDENTITAS MODUL
-(Sajikan dalam tabel Markdown 2 kolom: Komponen | Keterangan — mencakup Penyusun: ${STATE.profil.nama_lengkap}, Instansi: ${STATE.sekolah.nama_sekolah}, Tahun Pelajaran: ${STATE.sekolah.tahun_ajaran || "2026/2027"}, Jenjang/Kelas/Fase: SD / Kelas ${STATE.kelasAktif} / Fase ${window.getFaseByKelas(STATE.kelasAktif)}, Mata Pelajaran: ${mapel}, Topik/Sub Topik, Model Pembelajaran, Alokasi Waktu)
-
-## B. KOMPONEN INTI
-### 1. Tujuan Pembelajaran (TP)
-### 2. Kompetensi Awal & Dimensi Profil Lulusan
-### 3. Sarana, Prasarana & Sumber Belajar
-### 4. Pemahaman Bermakna
-### 5. Pertanyaan Pemantik
-
-## C. KEGIATAN PEMBELAJARAN
-(Sajikan langkah Pendahuluan, Inti — termasuk diferensiasi & prinsip berkesadaran, bermakna, menggembirakan — serta Penutup dalam TABEL Markdown 3 kolom: | Tahap | Rincian Aktivitas Guru & Peserta Didik | Alokasi Waktu |)
-
-## D. ASESMEN & RUBRIK PENILAIAN
-(Jelaskan asesmen diagnostik, formatif, dan sumatif, lalu sajikan Rubrik Penilaian dalam TABEL Markdown: | Kriteria / Aspek | Perlu Bimbingan (1) | Cukup (2) | Baik (3) | Sangat Baik (4) |)
-
-## E. PENGAYAAN, REMEDIAL & REFLEKSI
-### 1. Kegiatan Pengayaan & Remedial
-### 2. Refleksi Guru & Peserta Didik
-
-## F. LAMPIRAN RINGKAS (LKPD & BAHAN BACAAN)
-(Sertakan petunjuk kerja & aktivitas/soal LKPD yang siap dipakai siswa)`;
+WAJIB kembalikan HANYA objek JSON valid dengan skema PERSIS berikut (jangan ubah nama kunci):
+{
+  "tujuan_pembelajaran": "string",
+  "kompetensi_awal": "string",
+  "dimensi_profil": "string",
+  "sarana_prasarana": ["item 1", "item 2", "item 3"],
+  "pemahaman_bermakna": "string",
+  "pertanyaan_pemantik": ["pertanyaan 1", "pertanyaan 2", "pertanyaan 3"],
+  "kegiatan_pembelajaran": [
+    { "tahap": "Pendahuluan", "aktivitas": ["langkah 1", "langkah 2", "langkah 3"], "alokasi_waktu": "15 Menit" },
+    { "tahap": "Kegiatan Inti (Berkesadaran, Bermakna, Menggembirakan & Diferensiasi)", "aktivitas": ["langkah 1", "langkah 2", "langkah 3", "langkah 4"], "alokasi_waktu": "45 Menit" },
+    { "tahap": "Penutup", "aktivitas": ["langkah 1", "langkah 2", "langkah 3"], "alokasi_waktu": "10 Menit" }
+  ],
+  "asesmen_diagnostik": "string",
+  "asesmen_formatif": "string",
+  "asesmen_sumatif": "string",
+  "rubrik_penilaian": [
+    { "aspek": "string", "perlu_bimbingan": "string", "cukup": "string", "baik": "string", "sangat_baik": "string" }
+  ],
+  "pengayaan": "string",
+  "remedial": "string",
+  "refleksi_guru": "string",
+  "refleksi_siswa": "string",
+  "lkpd": {
+    "judul": "string",
+    "petunjuk": "string",
+    "aktivitas_soal": ["soal/aktivitas 1", "soal/aktivitas 2", "soal/aktivitas 3", "soal/aktivitas 4", "soal/aktivitas 5"]
+  }
+}`;
       } else if (isProta) {
         const bankList = getAtpByGradeAndMapel(mapel);
-        const strInfo = getStrukturMapelAktif(mapel);
-        const m1 = STATE.mingguSmt1 || 18, m2 = STATE.mingguSmt2 || 18;
-        const smtPil = document.getElementById("dynSmt").value;
+        ctx.smtPil = document.getElementById("dynSmt").value;
         const jpStr = strInfo
-          ? `Struktur JP Baku Super Admin: JP Intrakurikuler = ${strInfo.jp_intrakurikuler} JP/minggu, JP Kokurikuler = ${strInfo.jp_kokurikuler} JP/minggu, Total = ${strInfo.jp_intrakurikuler + strInfo.jp_kokurikuler} JP/minggu. Total JP Semester 1 (${m1} minggu) = ${(strInfo.jp_intrakurikuler + strInfo.jp_kokurikuler) * m1} JP (Intra ${strInfo.jp_intrakurikuler * m1} JP + Kokurikuler ${strInfo.jp_kokurikuler * m1} JP). Total JP Semester 2 (${m2} minggu) = ${(strInfo.jp_intrakurikuler + strInfo.jp_kokurikuler) * m2} JP (Intra ${strInfo.jp_intrakurikuler * m2} JP + Kokurikuler ${strInfo.jp_kokurikuler * m2} JP).`
+          ? `Struktur JP Baku Super Admin: JP Intrakurikuler = ${strInfo.jp_intrakurikuler} JP/minggu, JP Kokurikuler = ${strInfo.jp_kokurikuler} JP/minggu, Total = ${strInfo.jp_intrakurikuler + strInfo.jp_kokurikuler} JP/minggu. Target Semester 1 (${m1} minggu) = ${(strInfo.jp_intrakurikuler + strInfo.jp_kokurikuler) * m1} JP (Intra ${strInfo.jp_intrakurikuler * m1} JP + Kokurikuler ${strInfo.jp_kokurikuler * m1} JP). Target Semester 2 (${m2} minggu) = ${(strInfo.jp_intrakurikuler + strInfo.jp_kokurikuler) * m2} JP (Intra ${strInfo.jp_intrakurikuler * m2} JP + Kokurikuler ${strInfo.jp_kokurikuler * m2} JP).`
           : `Minggu Efektif Baku: Semester 1 = ${m1} minggu, Semester 2 = ${m2} minggu.`;
         const daftarMateri = bankList.length
           ? "\nReferensi Master Materi (tersusun sesuai urutan Bab & Excel) untuk kelas & mapel ini:\n" + bankList.slice(0, 80).map((x, idx) => `${idx + 1}. ${x.bab ? "[" + x.bab + "] " : ""}${x.topik || x.materi || "-"} | TP: ${x.tp || "-"} | Sub Topik: ${x.sub_topik || x.atp || "-"}`).join("\n")
           : "";
-        extraInstruksi = `Tahun Ajaran: ${document.getElementById("dynTa").value}, Fokus Semester: ${smtPil}.
+        schemaPrompt = `Susun data JSON untuk Program Tahunan (Prota) & Program Semester (Promes).
+Tahun Ajaran: ${ctx.ta}, Fokus Semester: ${ctx.smtPil}.
 ${jpStr}
-WAJIB pastikan jumlah total alokasi JP Intrakurikuler dan JP Kokurikuler pada tabel Prota & Promes TEPAT SAMA dengan total JP baku di atas (jangan meleset!).
-WAJIB susun dengan struktur rapi:
-## A. IDENTITAS PROGRAM & STRUKTUR JP BAKU
-(Tabel 2 kolom: Komponen | Keterangan — cantumkan JP Intrakurikuler/mgg, JP Kokurikuler/mgg, Minggu Efektif Smt 1 & Smt 2, dan Total JP)
-## B. PROGRAM TAHUNAN (PROTA)
-(Tabel Markdown: | No | Bab / Topik | Tujuan Pembelajaran (TP) | JP Intra | JP Kokurikuler | Total JP | Semester |)
-## C. PROGRAM SEMESTER (PROMES)
-(Tabel Markdown: | No | Bab / Topik | Sub Topik | JP | Bulan / Minggu Pelaksanaan |)
-Ikuti urutan Bab secara berurutan dari Bab 1 ke Bab selanjutnya.${daftarMateri}`;
+Ikuti urutan Bab secara berurutan dari Bab 1 ke Bab selanjutnya dan pastikan jumlah total JP tepat sama dengan target JP baku di atas.${daftarMateri}
+
+WAJIB kembalikan HANYA objek JSON valid dengan skema PERSIS berikut:
+{
+  "prota": [
+    { "bab_topik": "Bab 1 - Nama Topik", "tp": "Tujuan Pembelajaran", "jp_intra": 12, "jp_kokurikuler": 3, "total_jp": 15, "semester": "Ganjil" }
+  ],
+  "promes": [
+    { "bab_topik": "Bab 1 - Nama Topik", "sub_topik": "Sub Topik", "jp": 6, "semester": "Ganjil", "waktu_pelaksanaan": "Juli Minggu ke-3 & 4" }
+  ]
+}`;
       } else if (jenis === "LKPD & Asesmen") {
-        extraInstruksi = `Bentuk LKPD: ${document.getElementById("dynBentuk").value}, Jumlah Aktivitas/Soal: ${document.getElementById("dynJmlSoal").value}, Jenis Rubrik: ${document.getElementById("dynRubrik").value}.
-WAJIB susun rapi menggunakan heading ## untuk Identitas LKPD (tabel 2 kolom), Petunjuk Pengerjaan, Aktivitas/Soal bernomor rapi, dan Tabel Rubrik Penilaian.`;
+        ctx.bentuk = document.getElementById("dynBentuk").value;
+        ctx.jmlSoal = document.getElementById("dynJmlSoal").value;
+        ctx.rubrik = document.getElementById("dynRubrik").value;
+        schemaPrompt = `Susun data JSON untuk LKPD & Rubrik Asesmen SD.
+Bentuk LKPD: ${ctx.bentuk}, Jumlah Aktivitas/Soal: ${ctx.jmlSoal}, Jenis Rubrik: ${ctx.rubrik}.
+
+WAJIB kembalikan HANYA objek JSON valid dengan skema PERSIS berikut:
+{
+  "judul_lkpd": "string",
+  "tujuan_pembelajaran": "string",
+  "petunjuk_pengerjaan": ["petunjuk 1", "petunjuk 2", "petunjuk 3"],
+  "ringkasan_materi": "string",
+  "aktivitas_soal": [
+    { "judul": "Aktivitas 1", "instruksi": "Uraian soal / aktivitas lengkap siap dikerjakan siswa" }
+  ],
+  "rubrik_penilaian": [
+    { "aspek": "string", "perlu_bimbingan": "string", "cukup": "string", "baik": "string", "sangat_baik": "string" }
+  ]
+}`;
       } else {
-        extraInstruksi = `Jenis Ujian: ${document.getElementById("dynUjian").value}, Komposisi: ${document.getElementById("dynKomposisi").value}, Proporsi: ${document.getElementById("dynKognitif").value}.
-WAJIB susun rapi menggunakan heading ## untuk:
-## A. KISI-KISI SOAL (Tabel Markdown: | No | TP / Materi | Indikator Soal | Level Kognitif | Bentuk Soal | No Soal |)
-## B. NASKAH SOAL (Pilihan Ganda, Isian, Uraian bernomor rapi)
-## C. KUNCI JAWABAN & PEDOMAN PENSKORAN (Tabel Markdown rapi)`;
+        ctx.ujian = document.getElementById("dynUjian").value;
+        ctx.komposisi = document.getElementById("dynKomposisi").value;
+        ctx.kognitif = document.getElementById("dynKognitif").value;
+        schemaPrompt = `Susun data JSON untuk Bank Soal & Kisi-Kisi Asesmen SD.
+Jenis Ujian: ${ctx.ujian}, Komposisi: ${ctx.komposisi}, Proporsi Kognitif: ${ctx.kognitif}.
+
+WAJIB kembalikan HANYA objek JSON valid dengan skema PERSIS berikut:
+{
+  "kisi_kisi": [
+    { "materi_tp": "string", "indikator_soal": "string", "level_kognitif": "LOTS/MOTS/HOTS", "bentuk_soal": "PG/Isian/Uraian", "nomor_soal": "1" }
+  ],
+  "soal_pg": [
+    { "pertanyaan": "string", "opsi_a": "string", "opsi_b": "string", "opsi_c": "string", "opsi_d": "string" }
+  ],
+  "soal_isian": ["soal isian 1", "soal isian 2"],
+  "soal_uraian": ["soal uraian 1", "soal uraian 2"],
+  "kunci_jawaban": [
+    { "nomor": "1", "bentuk": "PG", "jawaban": "A. ...", "skor": 1 }
+  ],
+  "pedoman_penskoran": "Nilai Akhir = (Skor Perolehan / Skor Maksimal) x 100"
+}`;
       }
 
       const btn = document.getElementById("btnGenerateAi");
-      btn.disabled = true; btn.textContent = "Menyusun dokumen...";
+      btn.disabled = true; btn.textContent = "Menyusun dokumen baku...";
       try {
-        const sys = "Anda adalah konsultan Kurikulum Merdeka SD berpengalaman. Susun dokumen administrasi guru resmi yang SANGAT RAPI, terstruktur, dan langsung siap cetak kertas F4. Gunakan heading Markdown (## dan ###), tabel Markdown (| ... |) untuk identitas, kegiatan, dan rubrik, serta daftar bernomor/bullet yang bersih. Jangan tulis kalimat pembuka atau penutup percakapan (langsung mulai dari ## A. ...).";
+        const sys = "Anda adalah konsultan Kurikulum Merdeka SD berpengalaman. Kembalikan HANYA JSON murni valid sesuai skema yang diminta tanpa teks pembuka, tanpa teks penutup, dan tanpa simbol markdown di luar JSON. Gunakan bahasa Indonesia baku, jelas, dan aplikatif untuk siswa SD.";
         const prompt = isProta
-          ? `Buatkan ${jenis} untuk:\nSekolah: ${STATE.sekolah.nama_sekolah}\nKelas/Fase: ${STATE.kelasAktif} / Fase ${window.getFaseByKelas(STATE.kelasAktif)}\nMata Pelajaran: ${mapel}\n${extraInstruksi}`
-          : `Buatkan ${jenis} untuk:\nSekolah: ${STATE.sekolah.nama_sekolah}\nKelas/Fase: ${STATE.kelasAktif} / Fase ${window.getFaseByKelas(STATE.kelasAktif)}\nMata Pelajaran: ${mapel}\nTopik: ${materi}\nTujuan Pembelajaran (TP): ${tp}\nSub Topik: ${atp}\n${extraInstruksi}`;
-        const hasil = await window.callGeminiClient(apiKey, sys, prompt);
-        document.getElementById("aiOutput").value = hasil;
-        syncAiPreview();
+          ? `Buatkan ${jenis} untuk:\nSekolah: ${STATE.sekolah.nama_sekolah}\nKelas/Fase: ${STATE.kelasAktif} / Fase ${fase}\nMata Pelajaran: ${mapel}\n\n${schemaPrompt}`
+          : `Buatkan ${jenis} untuk:\nSekolah: ${STATE.sekolah.nama_sekolah}\nKelas/Fase: ${STATE.kelasAktif} / Fase ${fase}\nMata Pelajaran: ${mapel}\nTopik: ${materi}\nTujuan Pembelajaran (TP): ${tp}\nSub Topik: ${atp}\n\n${schemaPrompt}`;
+        const jsonHasil = await window.callGeminiJsonClient(apiKey, sys, prompt);
+        const lockedHtml = window.renderAiTemplateToHtml(jenis, jsonHasil, ctx);
+        const editableMd = window.renderAiJsonToMarkdown(jenis, jsonHasil, ctx);
+
+        STATE.aiHtmlLocked = lockedHtml;
+        STATE.aiUserEdited = false;
+        document.getElementById("aiOutput").value = editableMd;
+        document.getElementById("aiPreviewPaper").innerHTML = lockedHtml;
         setAiViewMode("preview");
         document.getElementById("btnCetakAi").disabled = false;
-        document.getElementById("btnSimpanDriveAi").disabled = false; document.getElementById("btnDocAi").disabled = false;
+        document.getElementById("btnSimpanDriveAi").disabled = false;
+        document.getElementById("btnDocAi").disabled = false;
       } catch (err) { alert(err.message); }
       finally { btn.disabled = false; btn.textContent = "Generate Administrasi (AI)"; }
+    }
+
+    function onAiTextEdited() {
+      STATE.aiUserEdited = true;
+      syncAiPreview();
     }
 
     function syncAiPreview() {
@@ -1720,6 +1790,8 @@ WAJIB susun rapi menggunakan heading ## untuk:
       if (!box) return;
       if (!teks.trim()) {
         box.innerHTML = `<p style="color:#64748b;font-family:Inter,sans-serif;font-size:13.5px;margin:0;">Belum ada dokumen. Klik <strong>Generate Administrasi (AI)</strong> terlebih dahulu.</p>`;
+      } else if (!STATE.aiUserEdited && STATE.aiHtmlLocked) {
+        box.innerHTML = STATE.aiHtmlLocked;
       } else {
         box.innerHTML = window.formatAiMarkdownToHtml(teks);
       }
@@ -1742,11 +1814,14 @@ WAJIB susun rapi menggunakan heading ## untuk:
       const subJudul = jenis === "Prota & Promes"
         ? `Mapel: ${mapel} | Kelas ${STATE.kelasAktif} | TA ${document.getElementById("dynTa")?.value || STATE.sekolah.tahun_ajaran || "-"}`
         : `Mapel: ${mapel} | Topik: ${topik} | Kelas ${STATE.kelasAktif}`;
+      const kontenHTML = (!STATE.aiUserEdited && STATE.aiHtmlLocked)
+        ? STATE.aiHtmlLocked
+        : window.formatAiMarkdownToHtml(teks);
       return {
         sekolah: STATE.sekolah, profil: STATE.profil,
         judul: jenis.toUpperCase(),
         subJudul,
-        kontenHTML: window.formatAiMarkdownToHtml(teks)
+        kontenHTML
       };
     }
     function cetakPerangkatAi() { if (document.getElementById("aiOutput").value) window.cetakDokumenResmi(buildAiDocOpts()); }
