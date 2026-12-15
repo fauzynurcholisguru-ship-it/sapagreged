@@ -477,6 +477,37 @@
   };
 
 
+
+  // ==================== FETCH ALL ROWS (> 1000 / 3000+ BARIS) & BATCH INSERT (v7.5) ====================
+  // Mengatasi batas bawaan PostgREST/Supabase (1000 baris per request) dengan pengambilan bertahap (.range)
+  window.fetchAllRows = async function (buildQueryFn, batchSize = 1000, maxRows = 50000) {
+    const all = [];
+    let from = 0;
+    while (from < maxRows) {
+      const { data, error } = await buildQueryFn().range(from, from + batchSize - 1);
+      if (error) throw error;
+      if (!data || !data.length) break;
+      all.push(...data);
+      if (data.length < batchSize) break;
+      from += batchSize;
+    }
+    return all;
+  };
+
+  // Insert massal bertahap (per 300 baris) agar upload Excel > 3000 baris tidak timeout / gagal payload
+  window.insertInBatches = async function (tableName, rows, chunkSize = 300, onProgress = null) {
+    let inserted = 0;
+    const total = rows.length;
+    for (let i = 0; i < total; i += chunkSize) {
+      const chunk = rows.slice(i, i + chunkSize);
+      const { error } = await window.sb.from(tableName).insert(chunk);
+      if (error) throw error;
+      inserted += chunk.length;
+      if (typeof onProgress === "function") onProgress(inserted, total);
+    }
+    return inserted;
+  };
+
   // ==================== PAGINATION HELPER (10 BARIS PER HALAMAN — v7.2) ====================
   window.renderPaginationBar = function (containerId, totalItems, currentPage, pageSize, callbackName) {
     const el = document.getElementById(containerId);
