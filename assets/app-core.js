@@ -42,6 +42,17 @@
     return d.getDate() + " " + bulan[d.getMonth()] + " " + d.getFullYear();
   };
 
+  
+  // Hitung tanggal akhir bulan yang valid (28/29/30/31) untuk query PostgreSQL DATE
+  window.getEndOfMonthISO = function (ym) {
+    if (!ym || !/^\d{4}-\d{2}$/.test(ym)) return ym;
+    const parts = ym.split("-");
+    const y = parseInt(parts[0], 10);
+    const m = parseInt(parts[1], 10);
+    const lastDay = new Date(y, m, 0).getDate();
+    return `${ym}-${String(lastDay).padStart(2, "0")}`;
+  };
+
   window.todayISO = function () {
     const now = new Date();
     const offset = now.getTimezoneOffset() * 60000;
