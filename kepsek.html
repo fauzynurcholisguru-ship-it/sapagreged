@@ -4,12 +4,12 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <title>SAPA GREGED — Dashboard Kepala Sekolah</title>
-  <link rel="stylesheet" href="assets/style.css?v=7.3" />
+  <link rel="stylesheet" href="assets/style.css?v=7.4" />
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.4/dist/chart.umd.min.js"></script>
   <script src="https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js"></script>
   <script src="config.js"></script>
-  <script src="assets/app-core.js?v=7.3"></script>
+  <script src="assets/app-core.js?v=7.4"></script>
 </head>
 <body>
   <header class="topbar no-print">
@@ -22,7 +22,7 @@
       </div>
     </div>
     <div class="flex" style="gap:6px;">
-      <a href="guru.html" class="btn btn-yellow btn-sm">Mengajar</a>
+      <a id="btnKsBackAdmin" href="admin.html" class="btn btn-yellow btn-sm hidden">Panel Admin</a>
       <button class="btn btn-danger btn-sm" onclick="logout()">Keluar</button>
     </div>
   </header>
@@ -185,7 +185,7 @@
           </div>
           <div class="table-wrap">
             <table>
-              <thead><tr><th>Tanggal</th><th>Kelas</th><th>Pendidik</th><th>Mapel</th><th>Materi</th><th>TP / ATP</th><th>Status</th></tr></thead>
+              <thead><tr><th>Tanggal</th><th>Kelas</th><th>Pendidik</th><th>Mapel</th><th>Topik</th><th>TP / Sub Topik</th><th>Status</th></tr></thead>
               <tbody id="tbKsJurnal"></tbody>
             </table>
           </div>
@@ -194,11 +194,83 @@
       </section>
 
       <section id="ks-akademik" class="tab-panel hidden">
-        <div class="card"><div class="card-header"><div class="card-title">Rata-Rata Nilai Raport Per Mapel</div></div><div class="chart-box"><canvas id="chartKsNilai"></canvas></div></div>
+        <div class="card" style="border-left:5px solid #1d4ed8;">
+          <div class="card-header">
+            <div class="card-title">Filter Capaian Nilai Peserta Didik</div>
+            <div class="flex" style="gap:8px;flex-wrap:wrap;">
+              <button type="button" class="btn btn-outline btn-sm" onclick="resetFilterNilaiKs()">Reset Filter</button>
+              <button type="button" class="btn btn-blue btn-sm" onclick="exportCapaianNilaiKsXlsx()">Unduh Excel (.xlsx)</button>
+              <button type="button" class="btn btn-yellow btn-sm" onclick="cetakCapaianNilaiKs()">Cetak (F4)</button>
+            </div>
+          </div>
+          <div class="grid-4" style="margin-bottom:10px;">
+            <div class="form-group" style="margin:0;">
+              <label>Filter Kelas</label>
+              <select id="ksNilKelas" class="input" onchange="applyFilterNilaiKs()"><option value="">Semua Kelas</option></select>
+            </div>
+            <div class="form-group" style="margin:0;">
+              <label>Filter Mata Pelajaran</label>
+              <select id="ksNilMapel" class="input" onchange="applyFilterNilaiKs()"><option value="">Semua Mapel</option></select>
+            </div>
+            <div class="form-group" style="margin:0;">
+              <label>Fokus Semester</label>
+              <select id="ksNilSmt" class="input" onchange="applyFilterNilaiKs()">
+                <option value="ALL">Semua (Smt 1 &amp; 2)</option>
+                <option value="1">Semester 1 (Ganjil)</option>
+                <option value="2">Semester 2 (Genap)</option>
+              </select>
+            </div>
+            <div class="form-group" style="margin:0;">
+              <label>Status Ketuntasan (KKM)</label>
+              <select id="ksNilStatus" class="input" onchange="applyFilterNilaiKs()">
+                <option value="">Semua Status</option>
+                <option value="TUNTAS">Tuntas (&ge; KKM)</option>
+                <option value="REMEDIAL">Belum Tuntas (&lt; KKM)</option>
+              </select>
+            </div>
+          </div>
+          <div class="form-group" style="margin:0;">
+            <label>Cari Nama Siswa / NIPD</label>
+            <input type="text" id="ksNilCari" class="input" placeholder="Ketik nama siswa atau NIPD..." oninput="applyFilterNilaiKs()" />
+          </div>
+        </div>
+
+        <div class="grid-4" style="margin-bottom:16px;">
+          <div class="stat-card"><div class="stat-label">Data Nilai Terfilter</div><div class="stat-val" id="ksNilTot">0</div><div class="stat-sub">Baris nilai siswa</div></div>
+          <div class="stat-card yellow"><div class="stat-label">Rata-Rata Nilai</div><div class="stat-val" id="ksNilAvg">-</div><div class="stat-sub" id="ksNilMinMax">Min: - | Max: -</div></div>
+          <div class="stat-card"><div class="stat-label">Tuntas (&ge; KKM)</div><div class="stat-val" id="ksNilPctTuntas">0%</div><div class="stat-sub" id="ksNilJmlTuntas">0 siswa tuntas</div></div>
+          <div class="stat-card red"><div class="stat-label">Perlu Remedial</div><div class="stat-val" id="ksNilRem">0</div><div class="stat-sub">Di bawah KKM</div></div>
+        </div>
+
+        <div class="grid-2">
+          <div class="card">
+            <div class="card-header"><div class="card-title">Rata-Rata Nilai Per Mapel (Sesuai Filter)</div></div>
+            <div class="chart-box"><canvas id="chartKsNilai"></canvas></div>
+          </div>
+          <div class="card">
+            <div class="card-header"><div class="card-title">Proporsi Ketuntasan KKM (Sesuai Filter)</div></div>
+            <div class="chart-box"><canvas id="chartKsNilaiTuntas"></canvas></div>
+          </div>
+        </div>
+
         <div class="card">
-          <div class="card-header"><div class="card-title">Rincian Nilai Per Kelas &amp; Mapel</div></div>
+          <div class="card-header">
+            <div class="card-title">Detail Capaian Nilai Per Siswa (<span id="ksNilCountLbl">0</span> data)</div>
+            <span class="badge badge-blue">10 Baris Per Halaman</span>
+          </div>
           <div class="table-wrap">
-            <table><thead><tr><th>Kelas</th><th>Mapel</th><th>Dinilai</th><th>Rata Smt 1</th><th>Rata Smt 2</th></tr></thead><tbody id="tbKsNilai"></tbody></table>
+            <table>
+              <thead><tr><th>Kelas</th><th>NIPD</th><th>Nama Siswa</th><th>Mapel</th><th>UTS 1</th><th>UAS 1</th><th>Rpt 1</th><th>UTS 2</th><th>UAS 2</th><th>Rpt 2</th><th>KKM</th><th>Status</th></tr></thead>
+              <tbody id="tbKsNilaiDetail"></tbody>
+            </table>
+          </div>
+          <div id="ksNilaiPagination"></div>
+        </div>
+
+        <div class="card">
+          <div class="card-header"><div class="card-title">Rekap Rata-Rata Per Kelas &amp; Mapel (Sesuai Filter)</div></div>
+          <div class="table-wrap">
+            <table><thead><tr><th>Kelas</th><th>Mapel</th><th>Dinilai</th><th>Rata Smt 1</th><th>Rata Smt 2</th><th>% Tuntas</th></tr></thead><tbody id="tbKsNilai"></tbody></table>
           </div>
         </div>
       </section>
@@ -223,7 +295,8 @@
       if (!auth) return;
       KS.profil = auth.profil; KS.sekolah = auth.sekolah || {};
       document.getElementById("ksSekolah").textContent = "SAPA GREGED — " + (KS.sekolah.nama_sekolah || "Sekolah");
-      document.getElementById("ksUser").textContent = `${KS.profil.nama_lengkap} (Kepala Sekolah)`;
+      document.getElementById("ksUser").textContent = `${KS.profil.nama_lengkap} (${KS.profil.role === "admin" ? "Admin Sekolah — Monitoring" : "Kepala Sekolah — Semua Kelas"})`;
+      if (KS.profil.role === "admin") document.getElementById("btnKsBackAdmin").classList.remove("hidden");
       if (KS.sekolah.logo_url) { const img = document.getElementById("ksLogo"); img.src = KS.sekolah.logo_url; img.classList.remove("hidden"); }
       window.muatPengumumanBanner("ksPengumuman", "pendidik", KS.sekolah.id);
       const today = window.todayISO();
@@ -257,7 +330,7 @@
       document.getElementById("ksHadirSub").textContent = `${hadirToday}/${sList.length} hadir`;
       document.getElementById("ksJurnalBulan").textContent = jList.length;
 
-      document.getElementById("tbKsGuru").innerHTML = gList.map(g => `<tr><td><strong>${g.nama_lengkap}</strong></td><td>${g.nip||"-"}</td><td><span class="badge badge-blue">${g.peran_guru}</span></td><td>${g.kelas_pengampu||"-"}</td><td>${g.mapel_pengampu||"Semua"}</td><td><span class="badge ${g.status==='Aktif'?'badge-green':'badge-red'}">${g.status}</span></td></tr>`).join("");
+      document.getElementById("tbKsGuru").innerHTML = gList.map(g => `<tr><td><strong>${g.nama_lengkap}</strong></td><td>${g.nip||"-"}</td><td><span class="badge badge-blue">${g.peran_guru}</span></td><td>${(g.role==="kepsek"||g.role==="admin") ? '<span class="badge badge-yellow">Semua Kelas (Dashboard)</span>' : (g.kelas_pengampu||"-")}</td><td>${(g.role==="kepsek"||g.role==="admin") ? "-" : (g.mapel_pengampu||"Wali Kelas")}</td><td><span class="badge ${g.status==='Aktif'?'badge-green':'badge-red'}">${g.status}</span></td></tr>`).join("");
 
       const kelasSet = [...new Set(sList.map(s => s.kelas))].sort(), labelsK = [], valsK = [], colorsK = [], alerts = []; let lowCount = 0;
       document.getElementById("tbKsRombel").innerHTML = kelasSet.map(k => {
@@ -291,26 +364,208 @@
       const ps = 10, total = KS_JURNAL_ALL.length;
       const p = Math.min(Math.max(1, page || 1), Math.max(1, Math.ceil(total / ps)));
       const rows = KS_JURNAL_ALL.slice((p - 1) * ps, p * ps);
-      document.getElementById("tbKsJurnal").innerHTML = rows.map(j => `<tr><td>${window.formatTanggalID(j.tanggal)}</td><td><strong>${j.kelas}</strong></td><td>${j.profil_pengguna?.nama_lengkap||"-"}</td><td>${j.mapel}</td><td>${j.materi||"-"}</td><td>${j.tp||"-"}<br><small>${j.atp||""}</small></td><td><span class="badge ${j.status_tuntas==='Tuntas'?'badge-green':'badge-yellow'}">${j.status_tuntas}</span></td></tr>`).join("") || `<tr><td colspan="7" style="text-align:center;">Belum ada jurnal.</td></tr>`;
+      document.getElementById("tbKsJurnal").innerHTML = rows.map(j => `<tr><td>${window.formatTanggalID(j.tanggal)}</td><td><strong>${j.kelas}</strong></td><td>${j.profil_pengguna?.nama_lengkap||"-"}</td><td>${j.mapel}</td><td>${j.topik||j.materi||"-"}</td><td>${j.tp||"-"}<br><small style="color:#475569;">${j.sub_topik||j.atp||""}</small></td><td><span class="badge ${j.status_tuntas==='Tuntas'?'badge-green':'badge-yellow'}">${j.status_tuntas}</span></td></tr>`).join("") || `<tr><td colspan="7" style="text-align:center;">Belum ada jurnal.</td></tr>`;
       window.renderPaginationBar("ksJurnalPagination", total, p, ps, "renderSupervisiJurnalPage");
     }
+    let KS_NILAI = { raw: [], kkmMap: {}, filtered: [], page: 1, pageSize: 10 };
+
     async function loadAkademikKepsek() {
-      const { data } = await window.sb.from("nilai_rapor").select("kelas, mapel, nilai_raport_1, nilai_raport_2").eq("sekolah_id", KS.sekolah.id);
-      const groups = {}, byMapel = {};
-      (data || []).forEach(n => {
-        const key = n.kelas + "|" + n.mapel; if (!groups[key]) groups[key] = { kelas: n.kelas, mapel: n.mapel, r1: [], r2: [] };
-        if (!byMapel[n.mapel]) byMapel[n.mapel] = [];
-        if (n.nilai_raport_1 != null) { groups[key].r1.push(Number(n.nilai_raport_1)); byMapel[n.mapel].push(Number(n.nilai_raport_1)); }
-        if (n.nilai_raport_2 != null) { groups[key].r2.push(Number(n.nilai_raport_2)); byMapel[n.mapel].push(Number(n.nilai_raport_2)); }
+      const [{ data: grades }, { data: cfgs }] = await Promise.all([
+        window.sb.from("nilai_rapor")
+          .select("id, kelas, mapel, uts_1, uas_1, nilai_raport_1, uts_2, uas_2, nilai_raport_2, siswa(nama_siswa, nipd)")
+          .eq("sekolah_id", KS.sekolah.id)
+          .order("kelas")
+          .order("mapel"),
+        window.sb.from("konfigurasi_nilai")
+          .select("kelas, mapel, kkm")
+          .eq("sekolah_id", KS.sekolah.id)
+      ]);
+
+      KS_NILAI.kkmMap = {};
+      (cfgs || []).forEach(c => { KS_NILAI.kkmMap[`${c.kelas}|${c.mapel}`] = Number(c.kkm || 75); });
+      KS_NILAI.raw = (grades || []).map(g => {
+        const kkm = KS_NILAI.kkmMap[`${g.kelas}|${g.mapel}`] || 75;
+        return { ...g, kkm };
       });
-      document.getElementById("tbKsNilai").innerHTML = Object.values(groups).sort((a,b)=>a.kelas.localeCompare(b.kelas)).map(g => `<tr><td><strong>Kls ${g.kelas}</strong></td><td>${g.mapel}</td><td>${Math.max(g.r1.length, g.r2.length)}</td><td>${g.r1.length?(g.r1.reduce((a,b)=>a+b,0)/g.r1.length).toFixed(1):"-"}</td><td>${g.r2.length?(g.r2.reduce((a,b)=>a+b,0)/g.r2.length).toFixed(1):"-"}</td></tr>`).join("") || `<tr><td colspan="5" style="text-align:center;">Belum ada data nilai.</td></tr>`;
-      const mLabels = Object.keys(byMapel), mVals = mLabels.map(m => byMapel[m].length ? Number((byMapel[m].reduce((a,b)=>a+b,0)/byMapel[m].length).toFixed(1)) : 0);
-      renderChart("nilai", "chartKsNilai", { type: "bar", data: { labels: mLabels, datasets: [{ label: "Rata-Rata Nilai", data: mVals, backgroundColor: "#facc15", borderColor: "#1e3a8a", borderWidth: 1.5, borderRadius: 6 }] }, options: { responsive: true, maintainAspectRatio: false, scales: { y: { beginAtZero: true, max: 100 } } } });
+
+      const kelasSet = [...new Set(KS_NILAI.raw.map(r => r.kelas).filter(Boolean))].sort();
+      const mapelSet = [...new Set(KS_NILAI.raw.map(r => r.mapel).filter(Boolean))].sort();
+
+      const selK = document.getElementById("ksNilKelas"), curK = selK.value;
+      selK.innerHTML = `<option value="">Semua Kelas</option>` + kelasSet.map(k => `<option value="${k}">Kelas ${k}</option>`).join("");
+      if (curK && kelasSet.includes(curK)) selK.value = curK;
+
+      const selM = document.getElementById("ksNilMapel"), curM = selM.value;
+      selM.innerHTML = `<option value="">Semua Mapel</option>` + mapelSet.map(m => `<option value="${m}">${m}</option>`).join("");
+      if (curM && mapelSet.includes(curM)) selM.value = curM;
+
+      applyFilterNilaiKs();
+    }
+
+    function getNilaiFokusRow(r, smtMode) {
+      if (smtMode === "1") return r.nilai_raport_1 != null ? Number(r.nilai_raport_1) : null;
+      if (smtMode === "2") return r.nilai_raport_2 != null ? Number(r.nilai_raport_2) : null;
+      const vals = [];
+      if (r.nilai_raport_1 != null) vals.push(Number(r.nilai_raport_1));
+      if (r.nilai_raport_2 != null) vals.push(Number(r.nilai_raport_2));
+      return vals.length ? Number((vals.reduce((a, b) => a + b, 0) / vals.length).toFixed(1)) : null;
+    }
+
+    function resetFilterNilaiKs() {
+      document.getElementById("ksNilKelas").value = "";
+      document.getElementById("ksNilMapel").value = "";
+      document.getElementById("ksNilSmt").value = "ALL";
+      document.getElementById("ksNilStatus").value = "";
+      document.getElementById("ksNilCari").value = "";
+      applyFilterNilaiKs();
+    }
+
+    function applyFilterNilaiKs() {
+      const kls = document.getElementById("ksNilKelas").value;
+      const mapel = document.getElementById("ksNilMapel").value;
+      const smt = document.getElementById("ksNilSmt").value;
+      const stFlt = document.getElementById("ksNilStatus").value;
+      const cari = (document.getElementById("ksNilCari").value || "").toLowerCase().trim();
+
+      KS_NILAI.filtered = KS_NILAI.raw.map(r => {
+        const nilaiFokus = getNilaiFokusRow(r, smt);
+        const statusKkm = nilaiFokus == null ? "BELUM" : (nilaiFokus >= r.kkm ? "TUNTAS" : "REMEDIAL");
+        return { ...r, nilaiFokus, statusKkm };
+      }).filter(r => {
+        if (kls && r.kelas !== kls) return false;
+        if (mapel && r.mapel !== mapel) return false;
+        if (smt === "1" && r.nilai_raport_1 == null) return false;
+        if (smt === "2" && r.nilai_raport_2 == null) return false;
+        if (stFlt && r.statusKkm !== stFlt) return false;
+        if (cari) {
+          const nm = (r.siswa?.nama_siswa || "").toLowerCase();
+          const nipd = String(r.siswa?.nipd || "").toLowerCase();
+          if (!nm.includes(cari) && !nipd.includes(cari)) return false;
+        }
+        return true;
+      });
+
+      const list = KS_NILAI.filtered;
+      const scored = list.filter(r => r.nilaiFokus != null);
+      const tuntas = scored.filter(r => r.statusKkm === "TUNTAS").length;
+      const rem = scored.filter(r => r.statusKkm === "REMEDIAL").length;
+      const vals = scored.map(r => r.nilaiFokus);
+      const avg = vals.length ? (vals.reduce((a, b) => a + b, 0) / vals.length).toFixed(1) : "-";
+      const minV = vals.length ? Math.min(...vals) : "-";
+      const maxV = vals.length ? Math.max(...vals) : "-";
+      const pctT = scored.length ? Math.round((tuntas / scored.length) * 100) : 0;
+
+      document.getElementById("ksNilTot").textContent = list.length;
+      document.getElementById("ksNilAvg").textContent = avg;
+      document.getElementById("ksNilMinMax").textContent = `Min: ${minV} | Max: ${maxV}`;
+      document.getElementById("ksNilPctTuntas").textContent = pctT + "%";
+      document.getElementById("ksNilJmlTuntas").textContent = `${tuntas} dari ${scored.length} dinilai`;
+      document.getElementById("ksNilRem").textContent = rem;
+      document.getElementById("ksNilCountLbl").textContent = list.length;
+
+      // Rekap Per Kelas & Mapel + Grafik Per Mapel
+      const groups = {}, byMapel = {};
+      list.forEach(n => {
+        const key = n.kelas + "|" + n.mapel;
+        if (!groups[key]) groups[key] = { kelas: n.kelas, mapel: n.mapel, r1: [], r2: [], tot: 0, tuntas: 0 };
+        if (!byMapel[n.mapel]) byMapel[n.mapel] = [];
+        if (n.nilai_raport_1 != null) groups[key].r1.push(Number(n.nilai_raport_1));
+        if (n.nilai_raport_2 != null) groups[key].r2.push(Number(n.nilai_raport_2));
+        if (n.nilaiFokus != null) {
+          byMapel[n.mapel].push(n.nilaiFokus);
+          groups[key].tot++;
+          if (n.statusKkm === "TUNTAS") groups[key].tuntas++;
+        }
+      });
+
+      document.getElementById("tbKsNilai").innerHTML = Object.values(groups)
+        .sort((a, b) => a.kelas.localeCompare(b.kelas) || a.mapel.localeCompare(b.mapel))
+        .map(g => {
+          const pctG = g.tot ? Math.round((g.tuntas / g.tot) * 100) : 0;
+          return `<tr>
+            <td><strong>Kls ${g.kelas}</strong></td>
+            <td>${g.mapel}</td>
+            <td>${g.tot}</td>
+            <td>${g.r1.length ? (g.r1.reduce((a, b) => a + b, 0) / g.r1.length).toFixed(1) : "-"}</td>
+            <td>${g.r2.length ? (g.r2.reduce((a, b) => a + b, 0) / g.r2.length).toFixed(1) : "-"}</td>
+            <td><span class="badge ${pctG>=85?'badge-green':(pctG>=70?'badge-yellow':'badge-red')}">${pctG}%</span></td>
+          </tr>`;
+        }).join("") || `<tr><td colspan="6" style="text-align:center;">Belum ada data nilai sesuai filter.</td></tr>`;
+
+      const mLabels = Object.keys(byMapel).sort();
+      const mVals = mLabels.map(m => byMapel[m].length ? Number((byMapel[m].reduce((a, b) => a + b, 0) / byMapel[m].length).toFixed(1)) : 0);
+      const mCols = mVals.map(v => v >= 80 ? "#1d4ed8" : (v >= 75 ? "#facc15" : "#dc2626"));
+      renderChart("nilai", "chartKsNilai", {
+        type: "bar",
+        data: { labels: mLabels, datasets: [{ label: "Rata-Rata Nilai", data: mVals, backgroundColor: mCols, borderRadius: 6 }] },
+        options: { responsive: true, maintainAspectRatio: false, scales: { y: { beginAtZero: true, max: 100 } }, plugins: { legend: { display: false } } }
+      });
+
+      renderChart("nilaiTuntas", "chartKsNilaiTuntas", {
+        type: "doughnut",
+        data: {
+          labels: ["Tuntas (>= KKM)", "Belum Tuntas (< KKM)", "Belum Dinilai"],
+          datasets: [{ data: [tuntas, rem, Math.max(0, list.length - scored.length)], backgroundColor: ["#16a34a", "#dc2626", "#cbd5e1"] }]
+        },
+        options: { responsive: true, maintainAspectRatio: false }
+      });
+
+      renderDetailNilaiPageKs(1);
+    }
+
+    function renderDetailNilaiPageKs(page) {
+      KS_NILAI.page = page || 1;
+      const total = KS_NILAI.filtered.length;
+      const totalPages = Math.max(1, Math.ceil(total / KS_NILAI.pageSize));
+      if (KS_NILAI.page > totalPages) KS_NILAI.page = totalPages;
+      const start = (KS_NILAI.page - 1) * KS_NILAI.pageSize;
+      const rows = KS_NILAI.filtered.slice(start, start + KS_NILAI.pageSize);
+
+      document.getElementById("tbKsNilaiDetail").innerHTML = rows.length ? rows.map(r => {
+        const stBadge = r.statusKkm === "TUNTAS"
+          ? '<span class="badge badge-green">Tuntas</span>'
+          : (r.statusKkm === "REMEDIAL" ? '<span class="badge badge-red">Remedial</span>' : '<span class="badge badge-blue">Belum</span>');
+        return `<tr>
+          <td><span class="badge badge-blue">${r.kelas}</span></td>
+          <td>${r.siswa?.nipd || "-"}</td>
+          <td><strong>${r.siswa?.nama_siswa || "-"}</strong></td>
+          <td>${r.mapel}</td>
+          <td>${r.uts_1 ?? "-"}</td><td>${r.uas_1 ?? "-"}</td><td><strong>${r.nilai_raport_1 ?? "-"}</strong></td>
+          <td>${r.uts_2 ?? "-"}</td><td>${r.uas_2 ?? "-"}</td><td><strong>${r.nilai_raport_2 ?? "-"}</strong></td>
+          <td>${r.kkm}</td>
+          <td>${stBadge}</td>
+        </tr>`;
+      }).join("") : `<tr><td colspan="12" style="text-align:center;color:#64748b;">Tidak ada data nilai sesuai filter.</td></tr>`;
+
+      window.renderPaginationBar("ksNilaiPagination", total, KS_NILAI.page, KS_NILAI.pageSize, "renderDetailNilaiPageKs");
+    }
+
+    function exportCapaianNilaiKsXlsx() {
+      if (!KS_NILAI.filtered.length) return alert("Tidak ada data nilai untuk diunduh.");
+      const rows = KS_NILAI.filtered.map((r, i) => ({
+        No: i + 1, Kelas: r.kelas, NIPD: r.siswa?.nipd || "", Nama_Siswa: r.siswa?.nama_siswa || "",
+        Mapel: r.mapel, UTS_1: r.uts_1 ?? "", UAS_1: r.uas_1 ?? "", Raport_1: r.nilai_raport_1 ?? "",
+        UTS_2: r.uts_2 ?? "", UAS_2: r.uas_2 ?? "", Raport_2: r.nilai_raport_2 ?? "", KKM: r.kkm, Status: r.statusKkm
+      }));
+      window.exportToXlsx(`Capaian_Nilai_${KS.sekolah.npsn || "Sekolah"}.xlsx`, { Capaian_Nilai: rows });
+    }
+
+    function cetakCapaianNilaiKs() {
+      const kls = document.getElementById("ksNilKelas").value;
+      const mapel = document.getElementById("ksNilMapel").value;
+      const rows = KS_NILAI.filtered.map((r, i) => `
+        <tr><td>${i + 1}</td><td>${r.kelas}</td><td>${r.siswa?.nipd || "-"}</td><td>${r.siswa?.nama_siswa || "-"}</td><td>${r.mapel}</td><td>${r.nilai_raport_1 ?? "-"}</td><td>${r.nilai_raport_2 ?? "-"}</td><td>${r.kkm}</td><td>${r.statusKkm}</td></tr>`).join("");
+      window.cetakDokumenResmi({
+        sekolah: KS.sekolah, profil: KS.profil, jabatanKanan: "Kepala Sekolah",
+        judul: "LAPORAN CAPAIAN NILAI PESERTA DIDIK",
+        subJudul: `${kls ? "Kelas " + kls : "Semua Kelas"} | ${mapel || "Semua Mapel"} | Rata-rata: ${document.getElementById("ksNilAvg").textContent} | Tuntas: ${document.getElementById("ksNilPctTuntas").textContent}`,
+        kontenHTML: `<table><thead><tr><th>No</th><th>Kls</th><th>NIPD</th><th>Nama Siswa</th><th>Mapel</th><th>Rpt 1</th><th>Rpt 2</th><th>KKM</th><th>Status</th></tr></thead><tbody>${rows || '<tr><td colspan="9">Belum ada data nilai</td></tr>'}</tbody></table>`
+      });
     }
     function cetakLaporanKepsek() { window.cetakDokumenResmi({ sekolah: KS.sekolah, profil: KS.profil, jabatanKanan: "Kepala Sekolah", judul: "LAPORAN KEHADIRAN HARIAN SEKOLAH", subJudul: `Tanggal: ${window.formatTanggalID(window.todayISO())}`, kontenHTML: `<table><thead><tr><th>Kelas</th><th>Siswa</th><th>H</th><th>S</th><th>I</th><th>A</th><th>% Hadir</th><th>Status</th></tr></thead><tbody>${document.getElementById("tbKsRombel").innerHTML}</tbody></table>` }); }
     function cetakSupervisiJurnal() {
-      const rows = KS_JURNAL_ALL.map(j => `<tr><td>${window.formatTanggalID(j.tanggal)}</td><td>${j.kelas}</td><td>${j.profil_pengguna?.nama_lengkap||"-"}</td><td>${j.mapel}</td><td>${j.materi||"-"}</td><td>${j.tp||"-"}<br><small>${j.atp||""}</small></td><td>${j.status_tuntas}</td></tr>`).join("") || `<tr><td colspan="7">Belum ada jurnal</td></tr>`;
-      window.cetakDokumenResmi({ sekolah: KS.sekolah, profil: KS.profil, jabatanKanan: "Kepala Sekolah", judul: "LAPORAN SUPERVISI JURNAL", subJudul: `Periode: ${document.getElementById("ksFilterBulan").value}`, kontenHTML: `<table><thead><tr><th>Tanggal</th><th>Kelas</th><th>Pendidik</th><th>Mapel</th><th>Materi</th><th>TP / ATP</th><th>Status</th></tr></thead><tbody>${rows}</tbody></table>` });
+      const rows = KS_JURNAL_ALL.map(j => `<tr><td>${window.formatTanggalID(j.tanggal)}</td><td>${j.kelas}</td><td>${j.profil_pengguna?.nama_lengkap||"-"}</td><td>${j.mapel}</td><td>${j.topik||j.materi||"-"}</td><td>${j.tp||"-"}<br><small style="color:#475569;">${j.sub_topik||j.atp||""}</small></td><td>${j.status_tuntas}</td></tr>`).join("") || `<tr><td colspan="7">Belum ada jurnal</td></tr>`;
+      window.cetakDokumenResmi({ sekolah: KS.sekolah, profil: KS.profil, jabatanKanan: "Kepala Sekolah", judul: "LAPORAN SUPERVISI JURNAL", subJudul: `Periode: ${document.getElementById("ksFilterBulan").value}`, kontenHTML: `<table><thead><tr><th>Tanggal</th><th>Kelas</th><th>Pendidik</th><th>Mapel</th><th>Topik</th><th>TP / Sub Topik</th><th>Status</th></tr></thead><tbody>${rows}</tbody></table>` });
     }
 
     // ==================== DETAIL PRESENSI, FILTER, GRAFIK DINAMIS & PAGINATION (KEPSEK v7.2) ====================

@@ -4,11 +4,11 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <title>SAPA GREGED — Dashboard Pendidik</title>
-  <link rel="stylesheet" href="assets/style.css?v=7.3" />
+  <link rel="stylesheet" href="assets/style.css?v=7.4" />
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <script src="https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js"></script>
   <script src="config.js"></script>
-  <script src="assets/app-core.js?v=7.3"></script>
+  <script src="assets/app-core.js?v=7.4"></script>
 </head>
 <body>
   <header class="topbar no-print">
@@ -22,8 +22,6 @@
     </div>
     <div class="flex" style="gap:6px;align-items:center;flex-shrink:0;">
       <select id="globalKelas" class="input" style="width:auto;min-height:36px;padding:4px 8px;font-weight:700;font-size:13px;" onchange="onKelasChange()"></select>
-      <a id="btnToKepsek" href="kepsek.html" class="btn btn-yellow btn-sm hidden">Kepsek</a>
-      <a id="btnToAdmin" href="admin.html" class="btn btn-yellow btn-sm hidden">Admin</a>
       <button class="btn btn-danger btn-sm" onclick="logout()">Keluar</button>
     </div>
   </header>
@@ -36,7 +34,7 @@
       <button class="nav-item" onclick="switchTab('tab-siswa', this)">Data Siswa</button>
       <button class="nav-item" onclick="switchTab('tab-presensi', this)">Presensi Harian &amp; Rekap</button>
       <button class="nav-item" onclick="switchTab('tab-jurnal', this)">Jurnal Mengajar</button>
-      <button class="nav-item" onclick="switchTab('tab-atp', this)">Materi, TP &amp; ATP</button>
+      <button class="nav-item" onclick="switchTab('tab-atp', this)">Master Materi (Topik &amp; Sub Topik)</button>
       <button class="nav-item" onclick="switchTab('tab-bk', this)">Catatan Siswa &amp; BK</button>
       <button class="nav-item" onclick="switchTab('tab-nilai', this)">Nilai Raport (UH 1-10)</button>
       <button class="nav-item" onclick="switchTab('tab-eskul', this)">Eskul &amp; Kokurikuler</button>
@@ -48,6 +46,7 @@
     <main class="main-content">
       <!-- PENGUMUMAN BANNER -->
       <div id="guruPengumuman"></div>
+      <div id="infoMapelGuruMapel" class="alert-box hidden" style="border-color:#93c5fd;background:#eff6ff;color:#1e3a8a;"></div>
       <div id="guruLockAbsensiBanner" class="lock-banner hidden">
         <strong>Fitur Absensi Dikunci oleh Super Admin:</strong> Input/ubah presensi harian dan scan kartu sedang dinonaktifkan sementara untuk sekolah ini. Anda tetap dapat melihat dan mencetak rekap.
       </div>
@@ -158,7 +157,7 @@
       <!-- 4. JURNAL MENGAJAR -->
       <section id="tab-jurnal" class="tab-panel hidden">
         <div class="card">
-          <div class="card-header"><div class="card-title">Input Jurnal Mengajar (Mapel &rarr; Materi &rarr; TP &rarr; ATP)</div></div>
+          <div class="card-header"><div class="card-title">Input Jurnal Mengajar (Mapel &rarr; Topik &rarr; TP &rarr; Sub Topik)</div></div>
           <form id="formJurnal" class="grid-3">
             <div class="form-group"><label>Tanggal</label><input type="date" id="jurTgl" class="input" required /></div>
             <div class="form-group"><label>Jam Ke-</label><input type="text" id="jurJam" class="input" value="1, 2" required /></div>
@@ -172,13 +171,13 @@
               </select>
             </div>
             <div id="wrapJurMapel" class="form-group"><label id="lblJurMapel">1. Mata Pelajaran *</label><select id="jurMapel" class="input" onchange="onJurMapelChange()"></select></div>
-            <div id="wrapJurBank" class="form-group"><label>Pilih dari Bank Materi/TP/ATP</label><select id="jurBankSelect" class="input" onchange="applyBankToJurnal()"></select></div>
+            <div id="wrapJurBank" class="form-group"><label>Pilih dari Master Materi (Topik/TP/Sub Topik)</label><select id="jurBankSelect" class="input" onchange="applyBankToJurnal()"></select></div>
             <div class="form-group"><label>Status Pelaksanaan</label>
               <select id="jurTuntas" class="input"><option value="Tuntas">Tuntas / Terlaksana</option><option value="Belum Selesai">Belum Selesai / Berlanjut</option></select>
             </div>
-            <div id="wrapJurMateri" class="form-group" style="grid-column:1/-1;"><label id="lblJurMateri">2. Materi Pembelajaran *</label><input type="text" id="jurMateri" class="input" required /></div>
+            <div id="wrapJurMateri" class="form-group" style="grid-column:1/-1;"><label id="lblJurMateri">2. Topik Pembelajaran *</label><input type="text" id="jurMateri" class="input" required /></div>
             <div id="wrapJurTp" class="form-group" style="grid-column:1/-1;"><label id="lblJurTp">3. Tujuan Pembelajaran (TP) *</label><input type="text" id="jurTp" class="input" /></div>
-            <div id="wrapJurAtp" class="form-group" style="grid-column:1/-1;"><label id="lblJurAtp">4. Alur Tujuan Pembelajaran (ATP) *</label><input type="text" id="jurAtp" class="input" /></div>
+            <div id="wrapJurAtp" class="form-group" style="grid-column:1/-1;"><label id="lblJurAtp">4. Sub Topik *</label><input type="text" id="jurAtp" class="input" /></div>
             <div class="form-group" style="grid-column:1/-1;"><label>Refleksi &amp; Catatan</label><textarea id="jurRefleksi" class="input" rows="2"></textarea></div>
             <div><button type="submit" class="btn btn-blue">Simpan Jurnal</button></div>
           </form>
@@ -195,7 +194,7 @@
           </div>
           <div class="table-wrap">
             <table>
-              <thead><tr><th>Tanggal</th><th>Jam</th><th>Mapel</th><th>Materi</th><th>TP</th><th>ATP</th><th>Status</th><th>Refleksi</th><th>Aksi</th></tr></thead>
+              <thead><tr><th>Tanggal</th><th>Jam</th><th>Mapel</th><th>Topik</th><th>TP</th><th>Sub Topik</th><th>Status</th><th>Refleksi</th><th>Aksi</th></tr></thead>
               <tbody id="tbJurnal"></tbody>
             </table>
           </div>
@@ -203,11 +202,11 @@
         </div>
       </section>
 
-      <!-- 5. MATERI, TP & ATP (3 MODE PER GURU: DEFAULT | HIBRID | SENDIRI) -->
+      <!-- 5. MASTER MATERI (KELAS | MAPEL | TOPIK | TP | SUB TOPIK) -->
       <section id="tab-atp" class="tab-panel hidden">
         <div class="card">
           <div class="card-header">
-            <div class="card-title">Pilih Mode Materi, TP &amp; ATP (Tersimpan Khusus Akun Anda)</div>
+            <div class="card-title">Pilih Mode Master Materi (Kelas | Mapel | Topik | TP | Sub Topik)</div>
             <span class="badge badge-yellow" id="badgeModeKurikulum">Mode: Default</span>
           </div>
           <div class="mode-grid">
@@ -229,7 +228,7 @@
         <!-- PANEL EDIT KHUSUS MODE HIBRID & MANDIRI -->
         <div id="panelEditAtpGuru" class="card hidden">
           <div class="card-header">
-            <div class="card-title">Kelola Materi, TP &amp; ATP Pribadi (Kelas <span class="lbl-kelas"></span>)</div>
+            <div class="card-title">Kelola Master Materi Pribadi (Kelas <span class="lbl-kelas"></span>)</div>
             <div class="flex" style="gap:8px;flex-wrap:wrap;">
               <button id="btnSalinUlangHibrid" class="btn btn-yellow btn-sm hidden" onclick="salinUlangDariSuperAdmin()">Salin Ulang dari Super Admin</button>
               <button class="btn btn-outline btn-sm" onclick="downloadFormatAtpXlsx()">Download Format (.xlsx)</button>
@@ -240,25 +239,24 @@
               <button class="btn btn-danger btn-sm" onclick="hapusSemuaAtpGuru()">Hapus Semua</button>
             </div>
           </div>
-          <form id="formGuruAtp" class="grid-3">
+          <form id="formGuruAtp" class="grid-2">
             <input type="hidden" id="gAtpId" />
             <div class="form-group"><label>Mata Pelajaran *</label><input id="gAtpMapel" class="input" placeholder="Matematika" required /></div>
-            <div class="form-group"><label>Materi *</label><input id="gAtpMateri" class="input" placeholder="Perkalian Bilangan Cacah" required /></div>
-            <div class="form-group"><label>Kode ATP</label><input id="gAtpKode" class="input" placeholder="ATP.MAT.3.1" /></div>
+            <div class="form-group"><label>Topik *</label><input id="gAtpTopik" class="input" placeholder="Perkalian & Pembagian" required /></div>
             <div class="form-group" style="grid-column:1/-1;"><label>Tujuan Pembelajaran (TP) *</label><input id="gAtpTp" class="input" required /></div>
-            <div class="form-group" style="grid-column:1/-1;"><label>Alur Tujuan Pembelajaran (ATP) *</label><textarea id="gAtpAtp" class="input" rows="2" required></textarea></div>
+            <div class="form-group" style="grid-column:1/-1;"><label>Sub Topik *</label><textarea id="gAtpSubTopik" class="input" rows="2" placeholder="Uraian sub topik pembelajaran..." required></textarea></div>
             <div class="flex" style="gap:8px;">
-              <button type="submit" class="btn btn-blue">Simpan Materi / TP / ATP</button>
+              <button type="submit" class="btn btn-blue">Simpan Master Materi</button>
               <button type="button" class="btn btn-outline" onclick="resetGuruAtpForm()">Reset</button>
             </div>
           </form>
         </div>
 
         <div class="card">
-          <div class="card-header"><div class="card-title">Daftar Materi, TP &amp; ATP Aktif (Kelas <span class="lbl-kelas"></span>)</div></div>
+          <div class="card-header"><div class="card-title">Daftar Master Materi Aktif (Kelas <span class="lbl-kelas"></span>)</div></div>
           <div class="table-wrap">
             <table>
-              <thead><tr><th>Mapel</th><th>Materi</th><th>Kode</th><th>TP</th><th>ATP</th><th>Aksi</th></tr></thead>
+              <thead><tr><th>Kelas</th><th>Mapel</th><th>Topik</th><th>TP</th><th>Sub Topik</th><th>Aksi</th></tr></thead>
               <tbody id="tbGuruAtp"></tbody>
             </table>
           </div>
@@ -341,11 +339,41 @@
               <button class="btn btn-outline btn-sm" onclick="simpanLegerKeDrive()">Arsip PDF ke Drive</button>
             </div>
           </div>
-          <div class="grid-4" style="margin-bottom:14px;background:#eff6ff;padding:12px;border-radius:10px;">
-            <div class="form-group" style="margin:0;"><label>KKM</label><input type="number" id="cfgKkm" class="input" value="75" /></div>
+          <div class="grid-4" style="margin-bottom:12px;background:#eff6ff;padding:12px;border-radius:10px;">
+            <div class="form-group" style="margin:0;"><label>KKM</label><input type="number" id="cfgKkm" class="input" value="75" oninput="applyFilterCapaianNilaiGuru()" /></div>
             <div class="form-group" style="margin:0;"><label>Bobot UH (%)</label><input type="number" id="cfgUh" class="input" value="50" /></div>
             <div class="form-group" style="margin:0;"><label>Bobot UTS (%)</label><input type="number" id="cfgUts" class="input" value="25" /></div>
             <div class="form-group" style="margin:0;"><label>Bobot UAS (%)</label><input type="number" id="cfgUas" class="input" value="25" /></div>
+          </div>
+          <!-- RINGKASAN & FILTER CAPAIAN NILAI GURU -->
+          <div class="grid-4" style="margin-bottom:12px;">
+            <div class="stat-card"><div class="stat-label">Rata-Rata Kelas</div><div class="stat-val" id="gNilAvg">-</div><div class="stat-sub" id="gNilMinMax">Min: - | Max: -</div></div>
+            <div class="stat-card yellow"><div class="stat-label">Siswa Dinilai</div><div class="stat-val" id="gNilCount">0</div><div class="stat-sub">Dari siswa aktif</div></div>
+            <div class="stat-card"><div class="stat-label">Tuntas (&ge; KKM)</div><div class="stat-val" id="gNilTuntas">0</div><div class="stat-sub" id="gNilPctTuntas">0%</div></div>
+            <div class="stat-card red"><div class="stat-label">Perlu Remedial</div><div class="stat-val" id="gNilRem">0</div><div class="stat-sub">Di bawah KKM</div></div>
+          </div>
+          <div class="grid-3" style="margin-bottom:12px;background:#fefce8;padding:10px 12px;border-radius:10px;border:1px solid #fde047;">
+            <div class="form-group" style="margin:0;">
+              <label>Fokus Semester</label>
+              <select id="nilFltSmt" class="input" onchange="applyFilterCapaianNilaiGuru()">
+                <option value="ALL">Semua (Smt 1 &amp; 2)</option>
+                <option value="1">Semester 1</option>
+                <option value="2">Semester 2</option>
+              </select>
+            </div>
+            <div class="form-group" style="margin:0;">
+              <label>Filter Status Ketuntasan</label>
+              <select id="nilFltStatus" class="input" onchange="applyFilterCapaianNilaiGuru()">
+                <option value="">Semua Siswa</option>
+                <option value="TUNTAS">Tuntas (&ge; KKM)</option>
+                <option value="REMEDIAL">Belum Tuntas (&lt; KKM)</option>
+                <option value="BELUM">Belum Ada Nilai</option>
+              </select>
+            </div>
+            <div class="form-group" style="margin:0;">
+              <label>Cari Nama Siswa</label>
+              <input type="text" id="nilFltCari" class="input" placeholder="Ketik nama siswa..." oninput="applyFilterCapaianNilaiGuru()" />
+            </div>
           </div>
           <div class="table-wrap">
             <table>
@@ -408,10 +436,10 @@
               </select>
             </div>
             <div class="form-group"><label>1. Mata Pelajaran</label><select id="aiMapel" class="input" onchange="onAiMapelChange()"></select></div>
-            <div class="form-group"><label>Pilih Cepat dari Bank Materi / TP / ATP</label><select id="aiBankSelect" class="input" onchange="applyBankToAi()"></select></div>
-            <div class="form-group" style="grid-column:1/-1;"><label>2. Materi Pembelajaran *</label><input type="text" id="aiMateri" class="input" placeholder="Materi pokok pembelajaran" /></div>
+            <div class="form-group"><label>Pilih Cepat dari Master Materi (Topik / TP / Sub Topik)</label><select id="aiBankSelect" class="input" onchange="applyBankToAi()"></select></div>
+            <div class="form-group" style="grid-column:1/-1;"><label>2. Topik Pembelajaran *</label><input type="text" id="aiMateri" class="input" placeholder="Topik pokok pembelajaran" /></div>
             <div class="form-group" style="grid-column:1/-1;"><label>3. Tujuan Pembelajaran (TP) *</label><input type="text" id="aiTp" class="input" /></div>
-            <div class="form-group" style="grid-column:1/-1;"><label>4. Alur Tujuan Pembelajaran (ATP)</label><input type="text" id="aiAtp" class="input" /></div>
+            <div class="form-group" style="grid-column:1/-1;"><label>4. Sub Topik</label><input type="text" id="aiAtp" class="input" placeholder="Sub topik pembelajaran" /></div>
           </div>
 
           <!-- FIELD DINAMIS SESUAI JENIS ADMINISTRASI YANG DIPILIH -->
@@ -490,7 +518,7 @@
     let STATE = { profil: null, sekolah: null, kelasAktif: "3", modeKurikulum: "default", siswa: [], masterAtp: [], mapelList: [], arsipList: [] };
 
     async function init() {
-      const auth = await window.requireAuthRole(["pendidik", "admin", "kepsek"]);
+      const auth = await window.requireAuthRole(["pendidik"]);
       if (!auth) return;
       STATE.profil = auth.profil;
       STATE.sekolah = auth.sekolah || {};
@@ -500,8 +528,7 @@
       document.getElementById("topUser").textContent = `${STATE.profil.nama_lengkap} (${STATE.profil.peran_guru})`;
       document.getElementById("badgePeranGuru").textContent = STATE.profil.peran_guru;
       if (STATE.sekolah.logo_url) { const img = document.getElementById("topLogo"); img.src = STATE.sekolah.logo_url; img.classList.remove("hidden"); }
-      if (STATE.profil.role === "kepsek") document.getElementById("btnToKepsek").classList.remove("hidden");
-      if (STATE.profil.role === "admin") document.getElementById("btnToAdmin").classList.remove("hidden");
+      
 
       window.muatPengumumanBanner("guruPengumuman", "pendidik", STATE.sekolah.id);
 
@@ -592,6 +619,79 @@
       await loadMasterEskulGuru(); onJurMapelChange(); onAiMapelChange(); renderGuruAtpTable();
     }
 
+    function normMapelKey(m) {
+      const s = String(m || "").trim().toLowerCase().replace(/\s+/g, " ");
+      const aliases = {
+        "pai": "pendidikan agama islam",
+        "pendidikan agama islam": "pendidikan agama islam",
+        "agama islam": "pendidikan agama islam",
+        "pjok": "pjok",
+        "penjasorkes": "pjok",
+        "olahraga": "pjok",
+        "b. inggris": "bahasa inggris",
+        "bahasa inggris": "bahasa inggris",
+        "b. indonesia": "bahasa indonesia",
+        "bahasa indonesia": "bahasa indonesia",
+        "ppkn": "pendidikan pancasila",
+        "pancasila": "pendidikan pancasila",
+        "pendidikan pancasila": "pendidikan pancasila",
+        "kka": "koding dan ka",
+        "koding dan ka": "koding dan ka"
+      };
+      return aliases[s] || s;
+    }
+
+    function isMapelClaimedByGuruMapel(mapelName) {
+      if (STATE.profil?.peran_guru === "Guru Mapel") return false;
+      const target = normMapelKey(mapelName);
+      return (STATE.mapelGuruMapel || []).some(gm => normMapelKey(gm) === target);
+    }
+
+    async function syncMapelGuruMapel() {
+      STATE.mapelGuruMapel = [];
+      const infoEl = document.getElementById("infoMapelGuruMapel");
+      if (STATE.profil?.peran_guru === "Guru Mapel") {
+        if (infoEl) infoEl.classList.add("hidden");
+        return;
+      }
+      try {
+        const { data } = await window.sb.rpc("get_mapel_guru_mapel_sekolah", { p_kelas: STATE.kelasAktif });
+        STATE.mapelGuruMapel = Array.isArray(data) ? data : [];
+      } catch (e) {
+        console.warn("Skip syncMapelGuruMapel:", e);
+        STATE.mapelGuruMapel = [];
+      }
+      if (infoEl) {
+        if (STATE.mapelGuruMapel.length > 0) {
+          infoEl.innerHTML = `<strong>Info Pembagian Mapel (Kelas ${STATE.kelasAktif}):</strong> Mata pelajaran <strong>${STATE.mapelGuruMapel.join(", ")}</strong> sudah diampu oleh Guru Mapel di sekolah ini sehingga otomatis disembunyikan dari daftar Wali Kelas.`;
+          infoEl.classList.remove("hidden");
+        } else {
+          infoEl.classList.add("hidden");
+        }
+      }
+    }
+
+    function refreshMapelDropdowns() {
+      const defaultMapel = ["Pendidikan Pancasila","Bahasa Indonesia","Matematika","IPAS","Seni Budaya","Bahasa Inggris","PJOK","Pendidikan Agama Islam","Koding dan KA"];
+      let fromDb = [...new Set(STATE.masterAtp.map(x => x.mata_pelajaran).filter(Boolean))];
+      let list = fromDb.length ? fromDb : defaultMapel;
+
+      if (STATE.profil.peran_guru === "Guru Mapel" && STATE.profil.mapel_pengampu) {
+        const ampu = STATE.profil.mapel_pengampu.split(/[,;]+/).map(x => x.trim()).filter(Boolean);
+        if (ampu.length) list = ampu;
+      } else {
+        // Wali Kelas: sembunyikan mapel yang sudah diampu Guru Mapel di sekolah & kelas ini
+        list = list.filter(m => !isMapelClaimedByGuruMapel(m));
+      }
+
+      STATE.mapelList = list;
+      const optHtml = STATE.mapelList.map(m => `<option value="${m}">${m}</option>`).join("") || `<option value="">-- Tidak ada mapel --</option>`;
+      document.getElementById("jurMapel").innerHTML = optHtml;
+      document.getElementById("nilaiMapel").innerHTML = optHtml;
+      document.getElementById("aiMapel").innerHTML = optHtml;
+      document.getElementById("presMapel").innerHTML = STATE.profil.peran_guru === "Guru Mapel" ? optHtml : `<option value="Tematik">Tematik (Harian)</option>` + optHtml;
+    }
+
     async function loadMasterAtp() {
       let query = window.sb.from("master_atp").select("*").order("kelas").order("mata_pelajaran");
       if (STATE.modeKurikulum === "default") {
@@ -601,62 +701,65 @@
       }
       const { data } = await query;
       STATE.masterAtp = data || [];
-
-      const defaultMapel = ["Pendidikan Pancasila","Bahasa Indonesia","Matematika","IPAS","Seni Budaya","Bahasa Inggris","PJOK","Pendidikan Agama Islam","Koding dan KA"];
-      let fromDb = [...new Set(STATE.masterAtp.map(x => x.mata_pelajaran))];
-      let list = fromDb.length ? fromDb : defaultMapel;
-      if (STATE.profil.peran_guru === "Guru Mapel" && STATE.profil.mapel_pengampu) {
-        const ampu = STATE.profil.mapel_pengampu.split(/[,;]+/).map(x => x.trim()).filter(Boolean);
-        if (ampu.length) list = ampu;
-      }
-      STATE.mapelList = list;
-      const optHtml = STATE.mapelList.map(m => `<option value="${m}">${m}</option>`).join("");
-      document.getElementById("jurMapel").innerHTML = optHtml;
-      document.getElementById("nilaiMapel").innerHTML = optHtml;
-      document.getElementById("aiMapel").innerHTML = optHtml;
-      document.getElementById("presMapel").innerHTML = STATE.profil.peran_guru === "Guru Mapel" ? optHtml : `<option value="Tematik">Tematik (Harian)</option>` + optHtml;
+      refreshMapelDropdowns();
     }
 
     function getAtpByGradeAndMapel(mapel) {
       const grade = (STATE.kelasAktif.match(/\d+/) || ["3"])[0];
-      return STATE.masterAtp.filter(x => String(x.kelas) === grade && x.mata_pelajaran === mapel);
+      return STATE.masterAtp.filter(x => String(x.kelas) === grade && normMapelKey(x.mata_pelajaran) === normMapelKey(mapel));
     }
     function onJurMapelChange() {
       const list = getAtpByGradeAndMapel(document.getElementById("jurMapel").value);
-      document.getElementById("jurBankSelect").innerHTML = `<option value="">-- Pilih Materi / TP / ATP --</option>` + list.map((x, i) => `<option value="${i}">[${x.materi || 'Materi'}] ${x.tp.slice(0,48)}...</option>`).join("");
+      document.getElementById("jurBankSelect").innerHTML = `<option value="">-- Pilih Topik / TP / Sub Topik --</option>` + list.map((x, i) => `<option value="${i}">[${x.topik || x.materi || 'Topik'}] ${(x.tp || '').slice(0,48)}...</option>`).join("");
     }
     function applyBankToJurnal() {
       const idx = document.getElementById("jurBankSelect").value; if (idx === "") return;
       const item = getAtpByGradeAndMapel(document.getElementById("jurMapel").value)[Number(idx)]; if (!item) return;
-      document.getElementById("jurMateri").value = item.materi || ""; document.getElementById("jurTp").value = item.tp || ""; document.getElementById("jurAtp").value = item.atp || "";
+      document.getElementById("jurMateri").value = item.topik || item.materi || "";
+      document.getElementById("jurTp").value = item.tp || "";
+      document.getElementById("jurAtp").value = item.sub_topik || item.atp || "";
     }
     function onAiMapelChange() {
       const list = getAtpByGradeAndMapel(document.getElementById("aiMapel").value);
-      document.getElementById("aiBankSelect").innerHTML = `<option value="">-- Pilih Materi / TP / ATP --</option>` + list.map((x, i) => `<option value="${i}">[${x.materi || 'Materi'}] ${x.tp.slice(0,48)}...</option>`).join("");
+      document.getElementById("aiBankSelect").innerHTML = `<option value="">-- Pilih Topik / TP / Sub Topik --</option>` + list.map((x, i) => `<option value="${i}">[${x.topik || x.materi || 'Topik'}] ${(x.tp || '').slice(0,48)}...</option>`).join("");
     }
     function applyBankToAi() {
       const idx = document.getElementById("aiBankSelect").value; if (idx === "") return;
       const item = getAtpByGradeAndMapel(document.getElementById("aiMapel").value)[Number(idx)]; if (!item) return;
-      document.getElementById("aiMateri").value = item.materi || ""; document.getElementById("aiTp").value = item.tp || ""; document.getElementById("aiAtp").value = item.atp || "";
+      document.getElementById("aiMateri").value = item.topik || item.materi || "";
+      document.getElementById("aiTp").value = item.tp || "";
+      document.getElementById("aiAtp").value = item.sub_topik || item.atp || "";
     }
 
     function renderGuruAtpTable() {
       const grade = (STATE.kelasAktif.match(/\d+/) || ["3"])[0];
-      const list = STATE.masterAtp.filter(x => String(x.kelas) === grade);
+      let list = STATE.masterAtp.filter(x => String(x.kelas) === grade);
+      if (STATE.profil.peran_guru === "Guru Mapel" && STATE.mapelList.length) {
+        const ampuKeys = STATE.mapelList.map(normMapelKey);
+        list = list.filter(x => ampuKeys.includes(normMapelKey(x.mata_pelajaran)));
+      } else {
+        list = list.filter(x => !isMapelClaimedByGuruMapel(x.mata_pelajaran));
+      }
       const canEdit = STATE.modeKurikulum !== "default";
       document.getElementById("tbGuruAtp").innerHTML = list.map(a => `
         <tr>
-          <td><strong>${a.mata_pelajaran}</strong></td><td>${a.materi || "-"}</td><td>${a.kode_atp || "-"}</td><td>${a.tp}</td><td>${a.atp}</td>
+          <td><strong>Kelas ${a.kelas}</strong></td>
+          <td><strong>${a.mata_pelajaran}</strong></td>
+          <td>${a.topik || a.materi || "-"}</td>
+          <td>${a.tp || "-"}</td>
+          <td>${a.sub_topik || a.atp || "-"}</td>
           <td style="white-space:nowrap;">
             ${canEdit ? `<button class="btn btn-outline btn-sm" onclick='editGuruAtp(${JSON.stringify(a).replace(/'/g,"&#39;")})'>Edit</button>
             <button class="btn btn-danger btn-sm" onclick="hapusGuruAtp('${a.id}')">Hapus</button>` : `<span class="badge badge-yellow">Default (Terkunci)</span>`}
           </td>
-        </tr>`).join("") || `<tr><td colspan="6" style="text-align:center;">Belum ada data Materi/TP/ATP untuk kelas ${grade} pada mode ini.</td></tr>`;
+        </tr>`).join("") || `<tr><td colspan="6" style="text-align:center;">Belum ada data Master Materi untuk kelas ${grade} pada mode ini.</td></tr>`;
     }
     function editGuruAtp(a) {
-      document.getElementById("gAtpId").value = a.id; document.getElementById("gAtpMapel").value = a.mata_pelajaran;
-      document.getElementById("gAtpMateri").value = a.materi || ""; document.getElementById("gAtpKode").value = a.kode_atp || "";
-      document.getElementById("gAtpTp").value = a.tp; document.getElementById("gAtpAtp").value = a.atp;
+      document.getElementById("gAtpId").value = a.id;
+      document.getElementById("gAtpMapel").value = a.mata_pelajaran;
+      document.getElementById("gAtpTopik").value = a.topik || a.materi || "";
+      document.getElementById("gAtpTp").value = a.tp || "";
+      document.getElementById("gAtpSubTopik").value = a.sub_topik || a.atp || "";
     }
     function resetGuruAtpForm() { document.getElementById("formGuruAtp").reset(); document.getElementById("gAtpId").value = ""; }
     document.getElementById("formGuruAtp").addEventListener("submit", async (e) => {
@@ -664,11 +767,15 @@
       if (STATE.sekolah?.kunci_administrasi) return alert("Fitur administrasi sedang dikunci oleh Super Admin.");
       if (STATE.modeKurikulum === "default") return alert("Pindah ke mode Hibrid atau Sendiri untuk mengedit.");
       const id = document.getElementById("gAtpId").value, grade = (STATE.kelasAktif.match(/\d+/) || ["3"])[0];
+      const topik = document.getElementById("gAtpTopik").value.trim();
+      const subTopik = document.getElementById("gAtpSubTopik").value.trim();
       const payload = {
         sekolah_id: STATE.sekolah.id, guru_id: STATE.profil.id, sumber_mode: STATE.modeKurikulum,
         kelas: grade, fase: window.getFaseByKelas(grade),
-        mata_pelajaran: document.getElementById("gAtpMapel").value.trim(), materi: document.getElementById("gAtpMateri").value.trim(),
-        kode_atp: document.getElementById("gAtpKode").value.trim(), tp: document.getElementById("gAtpTp").value.trim(), atp: document.getElementById("gAtpAtp").value.trim()
+        mata_pelajaran: document.getElementById("gAtpMapel").value.trim(),
+        topik: topik, materi: topik,
+        tp: document.getElementById("gAtpTp").value.trim(),
+        sub_topik: subTopik, atp: subTopik
       };
       const res = id ? await window.sb.from("master_atp").update(payload).eq("id", id) : await window.sb.from("master_atp").insert(payload);
       if (res.error) return alert(res.error.message);
@@ -679,38 +786,43 @@
       await loadMasterEskulGuru(); onJurMapelChange(); onAiMapelChange(); renderGuruAtpTable(); }
     async function hapusSemuaAtpGuru() {
       if (STATE.sekolah?.kunci_administrasi) return alert("Fitur administrasi sedang dikunci oleh Super Admin.");
-      if (!confirm(`Hapus semua data Materi/TP/ATP pada mode ${STATE.modeKurikulum} milik Anda?`)) return;
+      if (!confirm(`Hapus semua data Master Materi pada mode ${STATE.modeKurikulum} milik Anda?`)) return;
       await window.sb.from("master_atp").delete().eq("guru_id", STATE.profil.id).eq("sumber_mode", STATE.modeKurikulum);
       await loadMasterAtp();
       await loadMasterEskulGuru(); onJurMapelChange(); onAiMapelChange(); renderGuruAtpTable();
     }
     function downloadFormatAtpXlsx() {
-      window.exportToXlsx("format_materi_tp_atp.xlsx", { Master_TP_ATP: [{ kelas: "3", fase: "B", mata_pelajaran: "Matematika", materi: "Perkalian", kode_atp: "ATP.MAT.3.1", tp: "Menyelesaikan perkalian", atp: "Menghitung perkalian penjumlahan berulang" }] });
+      window.exportToXlsx("format_master_materi.xlsx", {
+        Master_Materi: [{ kelas: "3", mapel: "Matematika", topik: "Perkalian & Pembagian", tp: "Menyelesaikan operasi hitung bilangan cacah sampai 1.000", sub_topik: "Perkalian sebagai penjumlahan berulang" }]
+      });
     }
     async function uploadAtpGuruXlsx(input) {
       if (STATE.sekolah?.kunci_administrasi) { input.value = ""; return alert("Fitur administrasi sedang dikunci oleh Super Admin."); }
       const file = input.files[0]; if (!file) return;
       try {
         const rows = await window.readXlsxFile(file);
-        const payload = rows.map(r => ({
-          sekolah_id: STATE.sekolah.id, guru_id: STATE.profil.id, sumber_mode: STATE.modeKurikulum,
-          kelas: String(r.kelas || r.Kelas || (STATE.kelasAktif.match(/\d+/) || ["3"])[0]).trim(),
-          fase: String(r.fase || r.Fase || window.getFaseByKelas(r.kelas || STATE.kelasAktif)).trim(),
-          mata_pelajaran: String(r.mata_pelajaran || r.mapel || "").trim(), materi: String(r.materi || r.Materi || "").trim(),
-          kode_atp: String(r.kode_atp || "").trim(), tp: String(r.tp || r.TP || "").trim(), atp: String(r.atp || r.ATP || "").trim()
-        })).filter(x => x.mata_pelajaran && x.tp && x.atp);
-        if (!payload.length) return alert("Tidak ada baris valid.");
+        const payload = rows.map(r => {
+          const kls = String(r.kelas || r.Kelas || (STATE.kelasAktif.match(/\d+/) || ["3"])[0]).trim();
+          const mapel = String(r.mapel || r.Mapel || r.mata_pelajaran || "").trim();
+          const topik = String(r.topik || r.Topik || r.materi || r.Materi || "").trim();
+          const tp = String(r.tp || r.TP || "").trim();
+          const sub = String(r.sub_topik || r["sub topik"] || r["Sub Topik"] || r.Sub_Topik || r.atp || r.ATP || "").trim();
+          return { sekolah_id: STATE.sekolah.id, guru_id: STATE.profil.id, sumber_mode: STATE.modeKurikulum, kelas: kls, fase: window.getFaseByKelas(kls), mata_pelajaran: mapel, topik: topik, materi: topik, tp: tp, sub_topik: sub, atp: sub };
+        }).filter(x => x.mata_pelajaran && x.tp && (x.topik || x.sub_topik));
+        if (!payload.length) return alert("Tidak ada baris valid. Pastikan kolom: kelas, mapel, topik, tp, sub_topik.");
         const { error } = await window.sb.from("master_atp").insert(payload);
         if (error) throw error;
-        alert(`Berhasil mengunggah ${payload.length} data ke mode ${STATE.modeKurikulum}!`);
+        alert(`Berhasil mengunggah ${payload.length} master materi ke mode ${STATE.modeKurikulum}!`);
         await loadMasterAtp();
-      await loadMasterEskulGuru(); onJurMapelChange(); onAiMapelChange(); renderGuruAtpTable();
+        await loadMasterEskulGuru(); onJurMapelChange(); onAiMapelChange(); renderGuruAtpTable();
       } catch (err) { alert(err.message); } finally { input.value = ""; }
     }
 
     async function onKelasChange() {
       STATE.kelasAktif = document.getElementById("globalKelas").value;
       document.querySelectorAll(".lbl-kelas").forEach(el => el.textContent = STATE.kelasAktif);
+      await syncMapelGuruMapel();
+      refreshMapelDropdowns();
       onJurMapelChange(); onAiMapelChange(); renderGuruAtpTable();
       await loadSiswa();
       await Promise.all([loadDashboardEws(), loadPresensiHarian(), loadRekapPresensiBulanan(), loadJurnal(), loadBk(), loadNilai(), loadNilaiEskul()]);
@@ -846,11 +958,15 @@
     document.getElementById("formJurnal").addEventListener("submit", async (e) => {
       e.preventDefault();
       if (STATE.sekolah?.kunci_administrasi) return alert('Fitur administrasi sedang dikunci oleh Super Admin.');
+      const topikVal = document.getElementById("jurMateri").value.trim();
+      const subTopikVal = document.getElementById("jurAtp").value.trim();
       const { error } = await window.sb.from("jurnal_mengajar").insert({
         sekolah_id: STATE.sekolah.id, guru_id: STATE.profil.id, tanggal: document.getElementById("jurTgl").value, kelas: STATE.kelasAktif,
         jam_ke: document.getElementById("jurJam").value.trim(), kategori: document.getElementById("jurKategori").value,
-        mapel: document.getElementById("wrapJurMapel").classList.contains("hidden") ? "-" : document.getElementById("jurMapel").value, materi: document.getElementById("jurMateri").value.trim(),
-        tp: document.getElementById("jurTp").value.trim(), atp: document.getElementById("jurAtp").value.trim(),
+        mapel: document.getElementById("wrapJurMapel").classList.contains("hidden") ? "-" : document.getElementById("jurMapel").value,
+        topik: topikVal, materi: topikVal,
+        tp: document.getElementById("jurTp").value.trim(),
+        sub_topik: subTopikVal, atp: subTopikVal,
         status_tuntas: document.getElementById("jurTuntas").value, refleksi: document.getElementById("jurRefleksi").value.trim()
       });
       if (error) return alert(error.message);
@@ -882,7 +998,7 @@
       const isLocked = !!STATE.sekolah?.kunci_administrasi;
       document.getElementById("tbJurnal").innerHTML = rows.map(j => `
         <tr><td>${window.formatTanggalID(j.tanggal)}</td><td>${j.jam_ke}</td><td><strong>${j.mapel}</strong><br><small>${j.kategori}</small></td>
-        <td>${j.materi||"-"}</td><td>${j.tp||"-"}</td><td>${j.atp||"-"}</td>
+        <td>${j.topik||j.materi||"-"}</td><td>${j.tp||"-"}</td><td>${j.sub_topik||j.atp||"-"}</td>
         <td><span class="badge ${j.status_tuntas==='Tuntas'?'badge-green':'badge-yellow'}">${j.status_tuntas}</span></td>
         <td>${j.refleksi||"-"}</td><td><button class="btn btn-danger btn-sm" ${isLocked?'disabled':''} onclick="hapusJurnal('${j.id}')">Hapus</button></td></tr>`).join("") || `<tr><td colspan="9" style="text-align:center;">Belum ada jurnal pada periode ini.</td></tr>`;
       window.renderPaginationBar("guruJurnalPagination", filtered.length, JURNAL_PAGE, JURNAL_PAGE_SIZE, "renderJurnalPaginated");
@@ -895,7 +1011,7 @@
     }
     function buildJurnalOpts() {
       const bln = document.getElementById("fltJurBulan")?.value || "";
-      const rows = getFilteredJurnal().map(j => `<tr><td>${window.formatTanggalID(j.tanggal)}</td><td>${j.jam_ke}</td><td>${j.mapel} (${j.kategori})</td><td>${j.materi||"-"}</td><td>${j.tp||"-"}</td><td>${j.atp||"-"}</td><td>${j.status_tuntas}</td><td>${j.refleksi||"-"}</td></tr>`).join("") || `<tr><td colspan="8">Belum ada jurnal</td></tr>`;
+      const rows = getFilteredJurnal().map(j => `<tr><td>${window.formatTanggalID(j.tanggal)}</td><td>${j.jam_ke}</td><td>${j.mapel} (${j.kategori})</td><td>${j.topik||j.materi||"-"}</td><td>${j.tp||"-"}</td><td>${j.sub_topik||j.atp||"-"}</td><td>${j.status_tuntas}</td><td>${j.refleksi||"-"}</td></tr>`).join("") || `<tr><td colspan="8">Belum ada jurnal</td></tr>`;
       return { sekolah: STATE.sekolah, profil: STATE.profil, judul: `JURNAL MENGAJAR KELAS ${STATE.kelasAktif}`, subJudul: `Tahun Ajaran ${STATE.sekolah.tahun_ajaran || "-"}${bln ? ' | Bulan: ' + bln : ''}`, kontenHTML: `<table><thead><tr><th>Tanggal</th><th>Jam</th><th>Mapel</th><th>Materi</th><th>TP</th><th>ATP</th><th>Status</th><th>Refleksi</th></tr></thead><tbody>${rows}</tbody></table>` };
     }
     function cetakJurnal() { window.cetakDokumenResmi(buildJurnalOpts()); }
@@ -937,9 +1053,9 @@
         document.getElementById("lblJurMateri").textContent = "2. Materi yang Diujikan *";
         document.getElementById("lblJurTp").textContent = "3. Bentuk Asesmen / Keterangan Soal";
       } else {
-        document.getElementById("lblJurMateri").textContent = "2. Materi Pembelajaran *";
+        document.getElementById("lblJurMateri").textContent = "2. Topik Pembelajaran *";
         document.getElementById("lblJurTp").textContent = "3. Tujuan Pembelajaran (TP) *";
-        document.getElementById("lblJurAtp").textContent = "4. Alur Tujuan Pembelajaran (ATP) *";
+        document.getElementById("lblJurAtp").textContent = "4. Sub Topik *";
       }
     }
 
@@ -1052,19 +1168,80 @@
     async function loadNilai() {
       const mapel = document.getElementById("nilaiMapel").value;
       const aktif = STATE.siswa.filter(s => s.status === "AKTIF");
+      if (!mapel) {
+        document.getElementById("tbNilai").innerHTML = `<tr><td colspan="17" style="text-align:center;">Tidak ada mata pelajaran tersedia untuk akun ini.</td></tr>`;
+        applyFilterCapaianNilaiGuru();
+        return;
+      }
       const [{ data: grades }, { data: cfg }] = await Promise.all([
         window.sb.from("nilai_rapor").select("*").eq("sekolah_id", STATE.sekolah.id).eq("kelas", STATE.kelasAktif).eq("mapel", mapel),
         window.sb.from("konfigurasi_nilai").select("*").eq("sekolah_id", STATE.sekolah.id).eq("kelas", STATE.kelasAktif).eq("mapel", mapel).maybeSingle()
       ]);
       if (cfg) { document.getElementById("cfgKkm").value = cfg.kkm; document.getElementById("cfgUh").value = cfg.bobot_uh; document.getElementById("cfgUts").value = cfg.bobot_uts; document.getElementById("cfgUas").value = cfg.bobot_uas; }
+      const kkm = Number(document.getElementById("cfgKkm").value) || 75;
       const gMap = {}; (grades || []).forEach(g => gMap[g.siswa_id] = g);
       document.getElementById("tbNilai").innerHTML = aktif.map(s => {
         const g = gMap[s.id] || {};
+        const r1 = g.nilai_raport_1 != null ? Number(g.nilai_raport_1) : null;
+        const r2 = g.nilai_raport_2 != null ? Number(g.nilai_raport_2) : null;
+        const cls1 = r1 == null ? "badge-blue" : (r1 >= kkm ? "badge-green" : "badge-red");
+        const cls2 = r2 == null ? "badge-yellow" : (r2 >= kkm ? "badge-green" : "badge-red");
         const inp = (f) => `<input type="number" class="input-cell n-inp" data-f="${f}" value="${g[f] ?? ''}" min="0" max="100" />`;
-        return `<tr data-sid="${s.id}"><td style="white-space:nowrap;"><strong>${s.nama_siswa}</strong></td>
-          <td>${inp('uh_1')}</td><td>${inp('uh_2')}</td><td>${inp('uh_3')}</td><td>${inp('uh_4')}</td><td>${inp('uh_5')}</td><td>${inp('uts_1')}</td><td>${inp('uas_1')}</td><td><strong class="badge badge-blue">${g.nilai_raport_1 ?? '-'}</strong></td>
-          <td>${inp('uh_6')}</td><td>${inp('uh_7')}</td><td>${inp('uh_8')}</td><td>${inp('uh_9')}</td><td>${inp('uh_10')}</td><td>${inp('uts_2')}</td><td>${inp('uas_2')}</td><td><strong class="badge badge-yellow">${g.nilai_raport_2 ?? '-'}</strong></td></tr>`;
+        return `<tr data-sid="${s.id}" data-nama="${(s.nama_siswa || '').toLowerCase()}" data-r1="${r1 ?? ''}" data-r2="${r2 ?? ''}"><td style="white-space:nowrap;"><strong>${s.nama_siswa}</strong></td>
+          <td>${inp('uh_1')}</td><td>${inp('uh_2')}</td><td>${inp('uh_3')}</td><td>${inp('uh_4')}</td><td>${inp('uh_5')}</td><td>${inp('uts_1')}</td><td>${inp('uas_1')}</td><td><strong class="badge ${cls1}">${r1 ?? '-'}</strong></td>
+          <td>${inp('uh_6')}</td><td>${inp('uh_7')}</td><td>${inp('uh_8')}</td><td>${inp('uh_9')}</td><td>${inp('uh_10')}</td><td>${inp('uts_2')}</td><td>${inp('uas_2')}</td><td><strong class="badge ${cls2}">${r2 ?? '-'}</strong></td></tr>`;
       }).join("");
+      applyFilterCapaianNilaiGuru();
+    }
+
+    function applyFilterCapaianNilaiGuru() {
+      const kkm = Number(document.getElementById("cfgKkm")?.value) || 75;
+      const smt = document.getElementById("nilFltSmt")?.value || "ALL";
+      const stFlt = document.getElementById("nilFltStatus")?.value || "";
+      const cari = (document.getElementById("nilFltCari")?.value || "").toLowerCase().trim();
+
+      const vals = [];
+      let tuntas = 0, rem = 0, scored = 0;
+
+      document.querySelectorAll("#tbNilai tr[data-sid]").forEach(tr => {
+        const nm = tr.dataset.nama || "";
+        const r1 = tr.dataset.r1 !== "" ? Number(tr.dataset.r1) : null;
+        const r2 = tr.dataset.r2 !== "" ? Number(tr.dataset.r2) : null;
+
+        let fokus = null;
+        if (smt === "1") fokus = r1;
+        else if (smt === "2") fokus = r2;
+        else {
+          const arr = [r1, r2].filter(v => v !== null);
+          fokus = arr.length ? Number((arr.reduce((a, b) => a + b, 0) / arr.length).toFixed(1)) : null;
+        }
+
+        const stRow = fokus === null ? "BELUM" : (fokus >= kkm ? "TUNTAS" : "REMEDIAL");
+        const matchCari = !cari || nm.includes(cari);
+        const matchSt = !stFlt || stRow === stFlt;
+        const visible = matchCari && matchSt;
+        tr.classList.toggle("hidden", !visible);
+
+        if (visible && fokus !== null) {
+          scored++;
+          vals.push(fokus);
+          if (fokus >= kkm) tuntas++; else rem++;
+        }
+      });
+
+      const avg = vals.length ? (vals.reduce((a, b) => a + b, 0) / vals.length).toFixed(1) : "-";
+      const minV = vals.length ? Math.min(...vals) : "-";
+      const maxV = vals.length ? Math.max(...vals) : "-";
+      const pctT = scored ? Math.round((tuntas / scored) * 100) : 0;
+
+      if (document.getElementById("gNilAvg")) {
+        document.getElementById("gNilAvg").textContent = avg;
+        document.getElementById("gNilMinMax").textContent = `Min: ${minV} | Max: ${maxV}`;
+        document.getElementById("gNilCount").textContent = scored;
+        document.getElementById("gNilTuntas").textContent = tuntas;
+        document.getElementById("gNilPctTuntas").textContent = `${pctT}% dari dinilai`;
+        document.getElementById("gNilRem").textContent = rem;
+      }
     }
     async function simpanNilaiBulk() {
       if (STATE.sekolah?.kunci_administrasi) return alert('Fitur administrasi sedang dikunci oleh Super Admin.');
@@ -1168,7 +1345,7 @@
       btn.disabled = true; btn.textContent = "Menyusun dokumen...";
       try {
         const sys = "Anda adalah konsultan Kurikulum Merdeka SD berpengalaman. Susun dokumen administrasi guru resmi, rinci, siap cetak kertas F4, tanpa simbol markdown berlebihan.";
-        const prompt = `Buatkan ${jenis} untuk:\nSekolah: ${STATE.sekolah.nama_sekolah}\nKelas/Fase: ${STATE.kelasAktif} / Fase ${window.getFaseByKelas(STATE.kelasAktif)}\nMata Pelajaran: ${mapel}\nMateri: ${materi}\nTujuan Pembelajaran (TP): ${tp}\nAlur Tujuan Pembelajaran (ATP): ${atp}\n${extraInstruksi}`;
+        const prompt = `Buatkan ${jenis} untuk:\nSekolah: ${STATE.sekolah.nama_sekolah}\nKelas/Fase: ${STATE.kelasAktif} / Fase ${window.getFaseByKelas(STATE.kelasAktif)}\nMata Pelajaran: ${mapel}\nTopik: ${materi}\nTujuan Pembelajaran (TP): ${tp}\nSub Topik: ${atp}\n${extraInstruksi}`;
         const hasil = await window.callGeminiClient(apiKey, sys, prompt);
         document.getElementById("aiOutput").value = hasil;
         document.getElementById("btnCetakAi").disabled = false;
@@ -1182,7 +1359,7 @@
       return {
         sekolah: STATE.sekolah, profil: STATE.profil,
         judul: document.getElementById("aiJenis").value.toUpperCase(),
-        subJudul: `Mapel: ${document.getElementById("aiMapel").value} | Materi: ${document.getElementById("aiMateri").value} | Kelas ${STATE.kelasAktif}`,
+        subJudul: `Mapel: ${document.getElementById("aiMapel").value} | Topik: ${document.getElementById("aiMateri").value} | Kelas ${STATE.kelasAktif}`,
         kontenHTML: `<div style="white-space:pre-wrap;font-size:11pt;line-height:1.55;">${teks.replace(/</g,"&lt;")}</div>`
       };
     }

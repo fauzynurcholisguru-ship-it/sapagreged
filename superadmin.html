@@ -4,12 +4,12 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <title>SAPA GREGED — Dashboard Super Admin Pusat</title>
-  <link rel="stylesheet" href="assets/style.css?v=7.3" />
+  <link rel="stylesheet" href="assets/style.css?v=7.4" />
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.4/dist/chart.umd.min.js"></script>
   <script src="https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js"></script>
   <script src="config.js"></script>
-  <script src="assets/app-core.js?v=7.3"></script>
+  <script src="assets/app-core.js?v=7.4"></script>
 </head>
 <body>
   <header class="topbar no-print">
@@ -36,7 +36,7 @@
       <button class="nav-item" onclick="switchTab('sa-admin', this)">Kelola Akun Admin Sekolah</button>
       <button class="nav-item" onclick="switchTab('sa-guru', this); loadGuruPerSekolahSa();">Kelola Guru Per Sekolah</button>
       <button class="nav-item" onclick="switchTab('sa-nfc', this); loadNfcSiswaSuperAdmin();">Daftar Kartu NFC Siswa</button>
-      <button class="nav-item" onclick="switchTab('sa-atp', this)">Master Materi, TP &amp; ATP Global</button>
+      <button class="nav-item" onclick="switchTab('sa-atp', this)">Master Materi Global (Topik &amp; Sub Topik)</button>
       <button class="nav-item" onclick="switchTab('sa-pengumuman', this)">Pengumuman Pusat</button>
       <button class="nav-item" onclick="switchTab('sa-tampilan', this)">Tampilan, Logo &amp; Google Drive</button>
       <button class="nav-item" onclick="switchTab('sa-arsip', this)">Arsip &amp; Reset Tahun Ajaran</button>
@@ -184,11 +184,11 @@
         </div>
       </section>
 
-      <!-- 4. MASTER MATERI, TP & ATP GLOBAL -->
+      <!-- 4. MASTER MATERI GLOBAL (KELAS | MAPEL | TOPIK | TP | SUB TOPIK) -->
       <section id="sa-atp" class="tab-panel hidden">
         <div class="card">
           <div class="card-header">
-            <div class="card-title">Bank Global Default: Materi, TP &amp; ATP</div>
+            <div class="card-title">Master Materi Global (Kelas | Mapel | Topik | TP | Sub Topik)</div>
             <div class="flex" style="gap:8px;flex-wrap:wrap;">
               <button class="btn btn-outline btn-sm" onclick="downloadFormatAtpGlobal()">Format (.xlsx)</button>
               <label class="btn btn-blue btn-sm" style="margin:0;">Upload (.xlsx)<input type="file" accept=".xlsx,.xls" class="hidden" onchange="uploadAtpGlobalXlsx(this)" /></label>
@@ -197,23 +197,21 @@
           </div>
           <form id="formAtpGlobal" class="grid-3">
             <input type="hidden" id="gId" />
-            <div class="form-group"><label>Kelas (1-6)</label><input id="gKelas" class="input" placeholder="3" required /></div>
-            <div class="form-group"><label>Fase</label><select id="gFase" class="input"><option>A</option><option>B</option><option>C</option></select></div>
-            <div class="form-group"><label>Mata Pelajaran</label><input id="gMapel" class="input" required /></div>
-            <div class="form-group"><label>Materi *</label><input id="gMateri" class="input" required /></div>
-            <div class="form-group"><label>Kode ATP</label><input id="gKode" class="input" /></div>
+            <div class="form-group"><label>Kelas (1-6) *</label><input id="gKelas" class="input" placeholder="3" required /></div>
+            <div class="form-group"><label>Mata Pelajaran *</label><input id="gMapel" class="input" placeholder="Matematika" required /></div>
+            <div class="form-group"><label>Topik *</label><input id="gTopik" class="input" placeholder="Perkalian & Pembagian" required /></div>
             <div class="form-group" style="grid-column:1/-1;"><label>Tujuan Pembelajaran (TP) *</label><input id="gTp" class="input" required /></div>
-            <div class="form-group" style="grid-column:1/-1;"><label>Alur Tujuan Pembelajaran (ATP) *</label><textarea id="gAtp" class="input" rows="2" required></textarea></div>
+            <div class="form-group" style="grid-column:1/-1;"><label>Sub Topik *</label><textarea id="gSubTopik" class="input" rows="2" placeholder="Uraian sub topik pembelajaran..." required></textarea></div>
             <div class="flex" style="gap:8px;">
-              <button type="submit" class="btn btn-blue">Simpan Global</button>
+              <button type="submit" class="btn btn-blue">Simpan Master Materi</button>
               <button type="button" class="btn btn-outline" onclick="document.getElementById('formAtpGlobal').reset();document.getElementById('gId').value='';">Reset</button>
             </div>
           </form>
         </div>
         <div class="card">
-          <div class="card-header"><div class="card-title">Daftar Bank Global (<span id="totGlobalAtp">0</span>)</div></div>
+          <div class="card-header"><div class="card-title">Daftar Master Materi Global (<span id="totGlobalAtp">0</span>)</div></div>
           <div class="table-wrap">
-            <table><thead><tr><th>Kls/Fase</th><th>Mapel</th><th>Materi</th><th>TP</th><th>ATP</th><th>Aksi</th></tr></thead><tbody id="tbGlobalAtp"></tbody></table>
+            <table><thead><tr><th>Kelas</th><th>Mapel</th><th>Topik</th><th>TP</th><th>Sub Topik</th><th>Aksi</th></tr></thead><tbody id="tbGlobalAtp"></tbody></table>
           </div>
         </div>
       </section>
@@ -444,7 +442,7 @@
       document.getElementById("tbSaAdmin").innerHTML = (admins || []).map(u => `<tr><td><strong>${u.nama_lengkap}</strong></td><td>${u.email}</td><td>${u.sekolah?.nama_sekolah||"-"}</td><td><span class="badge ${u.status==='Aktif'?'badge-green':'badge-red'}">${u.status}</span></td><td style="white-space:nowrap;"><button class="btn btn-yellow btn-sm" onclick="resetPassAdmin('${u.email}')">Reset</button> <button class="btn btn-outline btn-sm" onclick="toggleAdmin('${u.id}','${u.status}')">${u.status==='Aktif'?'Nonaktif':'Aktif'}</button> <button class="btn btn-danger btn-sm" onclick="hapusAdmin('${u.id}','${u.nama_lengkap.replace(/'/g,"")}')">Hapus</button></td></tr>`).join("") || `<tr><td colspan="5" style="text-align:center;">Belum ada Admin Sekolah.</td></tr>`;
 
       document.getElementById("totGlobalAtp").textContent = (atps || []).length;
-      document.getElementById("tbGlobalAtp").innerHTML = (atps || []).map(a => `<tr><td>Kls ${a.kelas} (${a.fase})</td><td><strong>${a.mata_pelajaran}</strong></td><td>${a.materi||"-"}</td><td>${a.tp}</td><td>${a.atp}</td><td style="white-space:nowrap;"><button class="btn btn-outline btn-sm" onclick='editGlobalAtp(${JSON.stringify(a).replace(/'/g,"&#39;")})'>Edit</button> <button class="btn btn-danger btn-sm" onclick="hapusGlobalAtp('${a.id}')">Hapus</button></td></tr>`).join("");
+      document.getElementById("tbGlobalAtp").innerHTML = (atps || []).map(a => `<tr><td><strong>Kelas ${a.kelas}</strong></td><td><strong>${a.mata_pelajaran}</strong></td><td>${a.topik || a.materi || "-"}</td><td>${a.tp}</td><td>${a.sub_topik || a.atp || "-"}</td><td style="white-space:nowrap;"><button class="btn btn-outline btn-sm" onclick='editGlobalAtp(${JSON.stringify(a).replace(/'/g,"&#39;")})'>Edit</button> <button class="btn btn-danger btn-sm" onclick="hapusGlobalAtp('${a.id}')">Hapus</button></td></tr>`).join("");
 
       document.getElementById("tbSaPengumuman").innerHTML = (pengumumans || []).map(p => `<tr><td>${window.formatTanggalID(p.created_at)}</td><td><strong>${p.judul}</strong></td><td>${p.isi}</td><td>${(p.target_roles||[]).map(t=>`<span class="badge badge-yellow" style="margin:2px;">${t}</span>`).join("")}</td><td><button class="btn btn-danger btn-sm" onclick="hapusPengumumanSa('${p.id}')">Hapus</button></td></tr>`).join("") || `<tr><td colspan="5" style="text-align:center;">Belum ada pengumuman pusat.</td></tr>`;
 
@@ -540,7 +538,7 @@
       const btn = document.getElementById("btnAddAdmin"); btn.disabled = true; btn.textContent = "Membuat...";
       try {
         const tempSb = window.createTempAuthClient();
-        const { error } = await tempSb.auth.signUp({ email: document.getElementById("adEmail").value.trim(), password: document.getElementById("adPass").value, options: { data: { sekolah_id: document.getElementById("adSekolah").value, nama_lengkap: document.getElementById("adNama").value.trim(), role: "admin", peran_guru: "Operator Admin", kelas_pengampu: "1,2,3,4,5,6" } } });
+        const { error } = await tempSb.auth.signUp({ email: document.getElementById("adEmail").value.trim(), password: document.getElementById("adPass").value, options: { data: { sekolah_id: document.getElementById("adSekolah").value, nama_lengkap: document.getElementById("adNama").value.trim(), role: "admin", peran_guru: "Operator Admin", kelas_pengampu: "", mapel_pengampu: "" } } });
         if (error) throw error; alert("Akun Admin dibuat!"); e.target.reset(); setTimeout(loadSemuaDataSuperAdmin, 700);
       } catch (err) { alert(err.message); } finally { btn.disabled = false; btn.textContent = "Buat Akun Admin"; }
     });
@@ -548,25 +546,54 @@
     async function hapusAdmin(id, n) { if (!confirm(`Hapus admin "${n}"?`)) return; await window.sb.from("profil_pengguna").delete().eq("id", id); await loadSemuaDataSuperAdmin(); }
     async function resetPassAdmin(email) { if (!confirm(`Reset password ${email}?`)) return; const { error } = await window.sb.auth.resetPasswordForEmail(email, { redirectTo: window.location.origin + window.location.pathname.replace(/[^/]+$/, "index.html") }); alert(error ? error.message : "Tautan reset dikirim!"); }
 
-    function editGlobalAtp(a) { document.getElementById("gId").value = a.id; document.getElementById("gKelas").value = a.kelas; document.getElementById("gFase").value = a.fase; document.getElementById("gMapel").value = a.mata_pelajaran; document.getElementById("gMateri").value = a.materi || ""; document.getElementById("gKode").value = a.kode_atp || ""; document.getElementById("gTp").value = a.tp; document.getElementById("gAtp").value = a.atp; }
+    function editGlobalAtp(a) {
+      document.getElementById("gId").value = a.id;
+      document.getElementById("gKelas").value = a.kelas;
+      document.getElementById("gMapel").value = a.mata_pelajaran;
+      document.getElementById("gTopik").value = a.topik || a.materi || "";
+      document.getElementById("gTp").value = a.tp || "";
+      document.getElementById("gSubTopik").value = a.sub_topik || a.atp || "";
+    }
     document.getElementById("formAtpGlobal").addEventListener("submit", async (e) => {
       e.preventDefault();
       const id = document.getElementById("gId").value;
-      const payload = { sekolah_id: null, guru_id: null, sumber_mode: "global", kelas: document.getElementById("gKelas").value.trim(), fase: document.getElementById("gFase").value, mata_pelajaran: document.getElementById("gMapel").value.trim(), materi: document.getElementById("gMateri").value.trim(), kode_atp: document.getElementById("gKode").value.trim(), tp: document.getElementById("gTp").value.trim(), atp: document.getElementById("gAtp").value.trim() };
+      const kls = document.getElementById("gKelas").value.trim();
+      const topik = document.getElementById("gTopik").value.trim();
+      const subTopik = document.getElementById("gSubTopik").value.trim();
+      const payload = {
+        sekolah_id: null, guru_id: null, sumber_mode: "global",
+        kelas: kls, fase: window.getFaseByKelas(kls),
+        mata_pelajaran: document.getElementById("gMapel").value.trim(),
+        topik: topik, materi: topik,
+        tp: document.getElementById("gTp").value.trim(),
+        sub_topik: subTopik, atp: subTopik
+      };
       const res = id ? await window.sb.from("master_atp").update(payload).eq("id", id) : await window.sb.from("master_atp").insert(payload);
-      if (res.error) return alert(res.error.message); e.target.reset(); document.getElementById("gId").value = ""; await loadSemuaDataSuperAdmin();
+      if (res.error) return alert(res.error.message);
+      e.target.reset(); document.getElementById("gId").value = ""; await loadSemuaDataSuperAdmin();
     });
-    async function hapusGlobalAtp(id) { if (!confirm("Hapus baris global?")) return; await window.sb.from("master_atp").delete().eq("id", id); await loadSemuaDataSuperAdmin(); }
-    async function hapusSemuaAtpGlobal() { if (!confirm("Hapus semua Bank Global?")) return; await window.sb.from("master_atp").delete().is("guru_id", null).eq("sumber_mode", "global"); await loadSemuaDataSuperAdmin(); }
-    function downloadFormatAtpGlobal() { window.exportToXlsx("format_materi_tp_atp_global.xlsx", { Master_TP_ATP: [{ kelas: "3", fase: "B", mata_pelajaran: "Matematika", materi: "Perkalian", kode_atp: "ATP.MAT.3.1", tp: "Menyelesaikan perkalian", atp: "Menghitung perkalian penjumlahan berulang" }] }); }
+    async function hapusGlobalAtp(id) { if (!confirm("Hapus baris master materi global?")) return; await window.sb.from("master_atp").delete().eq("id", id); await loadSemuaDataSuperAdmin(); }
+    async function hapusSemuaAtpGlobal() { if (!confirm("Hapus semua Master Materi Global?")) return; await window.sb.from("master_atp").delete().is("guru_id", null).eq("sumber_mode", "global"); await loadSemuaDataSuperAdmin(); }
+    function downloadFormatAtpGlobal() {
+      window.exportToXlsx("format_master_materi_global.xlsx", {
+        Master_Materi: [{ kelas: "3", mapel: "Matematika", topik: "Perkalian & Pembagian", tp: "Menyelesaikan operasi hitung bilangan cacah sampai 1.000", sub_topik: "Perkalian sebagai penjumlahan berulang" }]
+      });
+    }
     async function uploadAtpGlobalXlsx(input) {
       const file = input.files[0]; if (!file) return;
       try {
         const rows = await window.readXlsxFile(file);
-        const payload = rows.map(r => ({ sekolah_id: null, guru_id: null, sumber_mode: "global", kelas: String(r.kelas||"3").trim(), fase: String(r.fase||window.getFaseByKelas(r.kelas||"3")).trim(), mata_pelajaran: String(r.mata_pelajaran||r.mapel||"").trim(), materi: String(r.materi||"").trim(), kode_atp: String(r.kode_atp||"").trim(), tp: String(r.tp||"").trim(), atp: String(r.atp||"").trim() })).filter(x => x.mata_pelajaran && x.tp && x.atp);
-        if (!payload.length) return alert("Tidak ada baris valid.");
+        const payload = rows.map(r => {
+          const kls = String(r.kelas || r.Kelas || "3").trim();
+          const mapel = String(r.mapel || r.Mapel || r.mata_pelajaran || "").trim();
+          const topik = String(r.topik || r.Topik || r.materi || r.Materi || "").trim();
+          const tp = String(r.tp || r.TP || "").trim();
+          const sub = String(r.sub_topik || r["sub topik"] || r["Sub Topik"] || r.Sub_Topik || r.atp || r.ATP || "").trim();
+          return { sekolah_id: null, guru_id: null, sumber_mode: "global", kelas: kls, fase: window.getFaseByKelas(kls), mata_pelajaran: mapel, topik: topik, materi: topik, tp: tp, sub_topik: sub, atp: sub };
+        }).filter(x => x.mata_pelajaran && x.tp && (x.topik || x.sub_topik));
+        if (!payload.length) return alert("Tidak ada baris valid. Pastikan kolom: kelas, mapel, topik, tp, sub_topik.");
         const { error } = await window.sb.from("master_atp").insert(payload); if (error) throw error;
-        alert(`Berhasil mengunggah ${payload.length} data global!`); await loadSemuaDataSuperAdmin();
+        alert(`Berhasil mengunggah ${payload.length} master materi global!`); await loadSemuaDataSuperAdmin();
       } catch (err) { alert(err.message); } finally { input.value = ""; }
     }
 
@@ -604,8 +631,8 @@
           <td><strong>${g.nama_lengkap}</strong><br><small style="color:#64748b;">${g.sekolah?.nama_sekolah || '-'}</small></td>
           <td>${g.email}</td>
           <td><span class="badge badge-blue">${g.role}</span><br><small>${g.peran_guru}</small></td>
-          <td><input class="input" style="width:90px;min-height:36px;padding:4px;" value="${g.kelas_pengampu || ''}" onchange="updateGuruSa('${g.id}', {kelas_pengampu: this.value.trim()})" /></td>
-          <td><input class="input" style="width:120px;min-height:36px;padding:4px;" placeholder="Semua" value="${g.mapel_pengampu || ''}" onchange="updateGuruSa('${g.id}', {mapel_pengampu: this.value.trim()})" /></td>
+          <td>${g.role === 'kepsek' ? '<span class="badge badge-yellow">Semua Kelas (Dashboard)</span>' : `<input class="input" style="width:90px;min-height:36px;padding:4px;" value="${g.kelas_pengampu || ''}" onchange="updateGuruSa('${g.id}', {kelas_pengampu: this.value.trim()})" />`}</td>
+          <td>${g.role === 'kepsek' ? '-' : `<input class="input" style="width:120px;min-height:36px;padding:4px;" placeholder="Wali Kelas" value="${g.mapel_pengampu || ''}" onchange="updateGuruSa('${g.id}', {mapel_pengampu: this.value.trim()})" />`}</td>
           <td><span class="badge ${g.status==='Aktif'?'badge-green':'badge-red'}">${g.status}</span></td>
           <td style="white-space:nowrap;">
             <button class="btn btn-yellow btn-sm" onclick="resetPassAdmin('${g.email}')">Reset Pass</button>

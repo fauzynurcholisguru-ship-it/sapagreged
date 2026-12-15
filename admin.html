@@ -4,11 +4,11 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <title>SAPA GREGED — Panel Admin Sekolah</title>
-  <link rel="stylesheet" href="assets/style.css?v=7.3" />
+  <link rel="stylesheet" href="assets/style.css?v=7.4" />
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <script src="https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js"></script>
   <script src="config.js"></script>
-  <script src="assets/app-core.js?v=7.3"></script>
+  <script src="assets/app-core.js?v=7.4"></script>
 </head>
 <body>
   <header class="topbar no-print">
@@ -21,7 +21,7 @@
       </div>
     </div>
     <div class="flex" style="gap:6px;">
-      <a href="guru.html" class="btn btn-yellow btn-sm">Pendidik</a>
+      <a href="kepsek.html" class="btn btn-yellow btn-sm">Monitoring Sekolah</a>
       <button class="btn btn-danger btn-sm" onclick="logout()">Keluar</button>
     </div>
   </header>
@@ -151,15 +151,18 @@
             <div class="form-group"><label>Password Awal (min 6) *</label><input id="ngPass" type="password" minlength="6" class="input" required /></div>
             <div class="form-group"><label>NIP</label><input id="ngNip" class="input" /></div>
             <div class="form-group"><label>Role *</label>
-              <select id="ngRole" class="input"><option value="pendidik">Pendidik (Guru)</option><option value="kepsek">Kepala Sekolah</option></select>
+              <select id="ngRole" class="input" onchange="onNgRoleChange()"><option value="pendidik">Pendidik (Guru)</option><option value="kepsek">Kepala Sekolah (Semua Kelas)</option></select>
             </div>
             <div class="form-group"><label>Peran Jabatan *</label>
-              <select id="ngPeran" class="input"><option value="Guru Kelas">Guru Kelas</option><option value="Guru Mapel">Guru Mapel</option><option value="Kepala Sekolah">Kepala Sekolah</option></select>
+              <select id="ngPeran" class="input" onchange="onNgPeranChange()"><option value="Guru Kelas">Guru Kelas (Wali Kelas)</option><option value="Guru Mapel">Guru Mapel</option><option value="Kepala Sekolah">Kepala Sekolah</option></select>
             </div>
-            <div class="form-group"><label>Kelas Ampu</label><input id="ngKelas" class="input" value="3A" /></div>
-            <div class="form-group"><label>Mapel Ampu (Guru Mapel)</label><input id="ngMapel" class="input" placeholder="Opsional" /></div>
+            <div id="wrapNgKelas" class="form-group"><label>Kelas Ampu</label><input id="ngKelas" class="input" value="3A" placeholder="Contoh: 3A atau 1,2,3,4,5,6" /></div>
+            <div id="wrapNgMapel" class="form-group hidden"><label>Mapel Ampu (Khusus Guru Mapel)</label><input id="ngMapel" class="input" placeholder="Contoh: PJOK, Pendidikan Agama Islam" /></div>
             <div style="display:flex;align-items:flex-end;margin-bottom:14px;">
               <button type="submit" id="btnAddGuru" class="btn btn-blue" style="width:100%;">Buat Akun</button>
+            </div>
+            <div style="grid-column:1/-1;font-size:12.5px;color:#64748b;">
+              <strong>Catatan:</strong> Kepala Sekolah &amp; Admin otomatis mengontrol semua kelas melalui Dashboard (tanpa perlu kelas ampu). Mapel yang diisi pada <strong>Guru Mapel</strong> otomatis tidak muncul di akun Wali Kelas pada kelas tersebut.
             </div>
           </form>
         </div>
@@ -438,22 +441,56 @@
     }
 
     // ==================== KELOLA GURU & KEPSEK ====================
+    function onNgRoleChange() {
+      const role = document.getElementById("ngRole").value;
+      const selPeran = document.getElementById("ngPeran");
+      if (role === "kepsek") {
+        selPeran.value = "Kepala Sekolah";
+        document.getElementById("wrapNgKelas").classList.add("hidden");
+        document.getElementById("wrapNgMapel").classList.add("hidden");
+        document.getElementById("ngKelas").value = "";
+        document.getElementById("ngMapel").value = "";
+      } else {
+        if (selPeran.value === "Kepala Sekolah") selPeran.value = "Guru Kelas";
+        onNgPeranChange();
+      }
+    }
+    function onNgPeranChange() {
+      const peran = document.getElementById("ngPeran").value;
+      const selRole = document.getElementById("ngRole");
+      if (peran === "Kepala Sekolah") {
+        selRole.value = "kepsek";
+        document.getElementById("wrapNgKelas").classList.add("hidden");
+        document.getElementById("wrapNgMapel").classList.add("hidden");
+        document.getElementById("ngKelas").value = "";
+        document.getElementById("ngMapel").value = "";
+      } else {
+        selRole.value = "pendidik";
+        document.getElementById("wrapNgKelas").classList.remove("hidden");
+        document.getElementById("wrapNgMapel").classList.toggle("hidden", peran !== "Guru Mapel");
+        if (peran !== "Guru Mapel") document.getElementById("ngMapel").value = "";
+      }
+    }
     document.getElementById("formTambahGuru").addEventListener("submit", async (e) => {
       e.preventDefault();
       const btn = document.getElementById("btnAddGuru"); btn.disabled = true; btn.textContent = "Membuat...";
       try {
+        const roleVal = document.getElementById("ngRole").value;
+        const peranVal = roleVal === "kepsek" ? "Kepala Sekolah" : document.getElementById("ngPeran").value;
+        const kelasVal = roleVal === "kepsek" ? "" : document.getElementById("ngKelas").value.trim();
+        const mapelVal = (roleVal === "kepsek" || peranVal !== "Guru Mapel") ? "" : document.getElementById("ngMapel").value.trim();
         const tempSb = window.createTempAuthClient();
-        const { error } = await tempSb.auth.signUp({ email: document.getElementById("ngEmail").value.trim(), password: document.getElementById("ngPass").value, options: { data: { sekolah_id: ADM.sekolah.id, nama_lengkap: document.getElementById("ngNama").value.trim(), nip: document.getElementById("ngNip").value.trim(), role: document.getElementById("ngRole").value, peran_guru: document.getElementById("ngPeran").value, kelas_pengampu: document.getElementById("ngKelas").value.trim(), mapel_pengampu: document.getElementById("ngMapel").value.trim() } } });
+        const { error } = await tempSb.auth.signUp({ email: document.getElementById("ngEmail").value.trim(), password: document.getElementById("ngPass").value, options: { data: { sekolah_id: ADM.sekolah.id, nama_lengkap: document.getElementById("ngNama").value.trim(), nip: document.getElementById("ngNip").value.trim(), role: roleVal, peran_guru: peranVal, kelas_pengampu: kelasVal, mapel_pengampu: mapelVal } } });
         if (error) throw error;
-        alert("Akun berhasil dibuat!"); e.target.reset(); setTimeout(loadAdminGuru, 700);
+        alert("Akun berhasil dibuat!"); e.target.reset(); onNgRoleChange(); setTimeout(loadAdminGuru, 700);
       } catch (err) { alert(err.message); } finally { btn.disabled = false; btn.textContent = "Buat Akun"; }
     });
     async function loadAdminGuru() {
       const { data } = await window.sb.from("profil_pengguna").select("*").eq("sekolah_id", ADM.sekolah.id).in("role", ["pendidik", "kepsek"]).order("nama_lengkap");
       document.getElementById("tbAdmGuru").innerHTML = (data || []).map(g => `
         <tr><td><strong>${g.nama_lengkap}</strong></td><td>${g.email}</td><td><span class="badge badge-blue">${g.role}</span><br><small>${g.peran_guru}</small></td>
-        <td><input class="input" style="width:90px;min-height:36px;padding:4px;" value="${g.kelas_pengampu || ''}" onchange="updateAkunGuru('${g.id}', {kelas_pengampu: this.value.trim()})" /></td>
-        <td><input class="input" style="width:120px;min-height:36px;padding:4px;" placeholder="Semua" value="${g.mapel_pengampu || ''}" onchange="updateAkunGuru('${g.id}', {mapel_pengampu: this.value.trim()})" /></td>
+        <td>${g.role === 'kepsek' ? '<span class="badge badge-yellow">Semua Kelas (Dashboard)</span>' : `<input class="input" style="width:90px;min-height:36px;padding:4px;" value="${g.kelas_pengampu || ''}" onchange="updateAkunGuru('${g.id}', {kelas_pengampu: this.value.trim()})" />`}</td>
+        <td>${g.role === 'kepsek' ? '-' : `<input class="input" style="width:130px;min-height:36px;padding:4px;" placeholder="${g.peran_guru==='Guru Mapel'?'Isi mapel...':'Wali Kelas'}" value="${g.mapel_pengampu || ''}" onchange="updateAkunGuru('${g.id}', {mapel_pengampu: this.value.trim()})" />`}</td>
         <td><span class="badge ${g.status==='Aktif'?'badge-green':'badge-red'}">${g.status}</span></td>
         <td style="white-space:nowrap;">
           <button class="btn btn-yellow btn-sm" onclick="resetPassGuru('${g.email}')">Reset Pass</button>
