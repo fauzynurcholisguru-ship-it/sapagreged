@@ -4,11 +4,11 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <title>SAPA GREGED — Panel Admin Sekolah</title>
-  <link rel="stylesheet" href="assets/style.css?v=7.2" />
+  <link rel="stylesheet" href="assets/style.css?v=7.3" />
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <script src="https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js"></script>
   <script src="config.js"></script>
-  <script src="assets/app-core.js?v=7.2"></script>
+  <script src="assets/app-core.js?v=7.3"></script>
 </head>
 <body>
   <header class="topbar no-print">
@@ -257,6 +257,7 @@
           <div class="table-wrap">
             <table><thead><tr><th>Tanggal</th><th>Tahun Ajaran</th><th>Tipe</th><th>Ringkasan</th></tr></thead><tbody id="tbAdmArsip"></tbody></table>
           </div>
+          <div id="admArsipPagination"></div>
         </div>
       </section>
     </main>
@@ -335,16 +336,7 @@
       const payload = { kecamatan: document.getElementById("skKec").value.trim(), kabupaten: document.getElementById("skKab").value.trim(), alamat_sekolah: document.getElementById("skAlamat").value.trim(), nama_kepala_sekolah: document.getElementById("skKs").value.trim(), nip_kepala_sekolah: document.getElementById("skNipKs").value.trim(), tahun_ajaran: document.getElementById("skTa").value.trim(), semester: document.getElementById("skSmt").value, jam_masuk_batas: document.getElementById("skMasuk").value, logo_url: document.getElementById("skLogoUrl").value.trim() };
       const { error } = await window.sb.from("sekolah").update(payload).eq("id", ADM.sekolah.id);
       if (error) return alert(error.message);
-      Object.assign(ADM.sekolah, payload); isiFormSekolah();
-      const locks = [];
-      if (ADM.sekolah?.kunci_absensi) locks.push("Absensi");
-      if (ADM.sekolah?.kunci_administrasi) locks.push("Administrasi");
-      if (locks.length) {
-        const lb = document.getElementById("admLockBanner");
-        lb.innerHTML = `<strong>Pemberitahuan Super Admin:</strong> Fitur <strong>${locks.join(" &amp; ")}</strong> pada sekolah ini sedang dikunci sementara oleh Super Admin.`;
-        lb.classList.remove("hidden");
-      }
- alert("Identitas & Logo disimpan!");
+      Object.assign(ADM.sekolah, payload); isiFormSekolah(); alert("Identitas & Logo disimpan!");
     });
 
     // ==================== SISWA & ROLL ====================
@@ -524,9 +516,18 @@
         Eskul_Kokurikuler: mEsk||[], Nilai_Eskul: nEsk||[]
       });
     }
+    let ADM_ARSIP_ALL = [];
     async function loadAdminArsip() {
       const { data } = await window.sb.from("arsip_tahunan").select("id, created_at, tahun_ajaran, tipe_arsip, ringkasan").eq("sekolah_id", ADM.sekolah.id).order("created_at", { ascending: false });
-      document.getElementById("tbAdmArsip").innerHTML = (data || []).map(a => `<tr><td>${window.formatTanggalID(a.created_at)}</td><td><strong>${a.tahun_ajaran}</strong></td><td><span class="badge badge-blue">${a.tipe_arsip}</span></td><td>Siswa: ${a.ringkasan?.siswa_aktif||0} | Presensi: ${a.ringkasan?.total_presensi||0} | Jurnal: ${a.ringkasan?.total_jurnal||0}</td></tr>`).join("") || `<tr><td colspan="4" style="text-align:center;">Belum ada arsip.</td></tr>`;
+      ADM_ARSIP_ALL = data || [];
+      renderAdmArsipPage(1);
+    }
+    function renderAdmArsipPage(page) {
+      const ps = 10, total = ADM_ARSIP_ALL.length;
+      const p = Math.min(Math.max(1, page || 1), Math.max(1, Math.ceil(total / ps)));
+      const rows = ADM_ARSIP_ALL.slice((p - 1) * ps, p * ps);
+      document.getElementById("tbAdmArsip").innerHTML = rows.map(a => `<tr><td>${window.formatTanggalID(a.created_at)}</td><td><strong>${a.tahun_ajaran}</strong></td><td><span class="badge badge-blue">${a.tipe_arsip}</span></td><td>Siswa: ${a.ringkasan?.siswa_aktif||0} | Presensi: ${a.ringkasan?.total_presensi||0} | Jurnal: ${a.ringkasan?.total_jurnal||0} | Eskul: ${a.ringkasan?.total_eskul||0}</td></tr>`).join("") || `<tr><td colspan="4" style="text-align:center;">Belum ada arsip.</td></tr>`;
+      window.renderPaginationBar("admArsipPagination", total, p, ps, "renderAdmArsipPage");
     }
 
 

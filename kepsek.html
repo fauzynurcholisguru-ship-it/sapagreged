@@ -4,12 +4,12 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <title>SAPA GREGED — Dashboard Kepala Sekolah</title>
-  <link rel="stylesheet" href="assets/style.css?v=7.2" />
+  <link rel="stylesheet" href="assets/style.css?v=7.3" />
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.4/dist/chart.umd.min.js"></script>
   <script src="https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js"></script>
   <script src="config.js"></script>
-  <script src="assets/app-core.js?v=7.2"></script>
+  <script src="assets/app-core.js?v=7.3"></script>
 </head>
 <body>
   <header class="topbar no-print">
@@ -80,7 +80,7 @@
               <button type="button" class="btn btn-yellow btn-sm" onclick="cetakDetailPresensiKs()">Cetak Detail (F4)</button>
             </div>
           </div>
-          <div class="grid-3" style="margin-bottom:10px;">
+          <div class="grid-4" style="margin-bottom:10px;">
             <div class="form-group" style="margin:0;">
               <label>Filter Bulan</label>
               <input type="month" id="ksPresBulan" class="input" onchange="onKsPresBulanChange()" />
@@ -92,6 +92,13 @@
             <div class="form-group" style="margin:0;">
               <label>Sampai Tanggal</label>
               <input type="date" id="ksPresSampai" class="input" onchange="loadDetailPresensiKepsek()" />
+            </div>
+            <div class="form-group" style="margin:0;">
+              <label>Sesi / Mapel</label>
+              <select id="ksPresMapel" class="input" onchange="applyFilterPresensiKs()">
+                <option value="Tematik" selected>Tematik (Presensi Harian)</option>
+                <option value="">Semua Sesi / Mapel</option>
+              </select>
             </div>
           </div>
           <div class="grid-4">
@@ -182,6 +189,7 @@
               <tbody id="tbKsJurnal"></tbody>
             </table>
           </div>
+          <div id="ksJurnalPagination"></div>
         </div>
       </section>
 
@@ -271,10 +279,20 @@
       renderChart("jurnal", "chartKsJurnalGuru", { type: "bar", data: { labels: gLabels, datasets: [{ label: "Jurnal", data: gVals, backgroundColor: gCols, borderRadius: 6 }] }, options: { indexAxis: "y", responsive: true, maintainAspectRatio: false, plugins: { legend: { display: false } } } });
       document.getElementById("ksAlertPerforma").innerHTML = alerts.length ? alerts.map(a => `<div class="alert-box alert-error" style="margin-bottom:8px;padding:10px 12px;">${a}</div>`).join("") : `<div class="alert-box alert-success">Seluruh kelas dan pendidik menunjukkan performa baik!</div>`;
     }
+    let KS_JURNAL_ALL = [];
     async function loadSupervisiJurnal() {
       const bulan = document.getElementById("ksFilterBulan").value;
-      const { data } = await window.sb.from("jurnal_mengajar").select("*, profil_pengguna(nama_lengkap)").eq("sekolah_id", KS.sekolah.id).gte("tanggal", bulan+"-01").lte("tanggal", bulan+"-31").order("tanggal", { ascending: false });
-      document.getElementById("tbKsJurnal").innerHTML = (data || []).map(j => `<tr><td>${window.formatTanggalID(j.tanggal)}</td><td><strong>${j.kelas}</strong></td><td>${j.profil_pengguna?.nama_lengkap||"-"}</td><td>${j.mapel}</td><td>${j.materi||"-"}</td><td>${j.tp||"-"}<br><small>${j.atp||""}</small></td><td><span class="badge ${j.status_tuntas==='Tuntas'?'badge-green':'badge-yellow'}">${j.status_tuntas}</span></td></tr>`).join("") || `<tr><td colspan="7" style="text-align:center;">Belum ada jurnal.</td></tr>`;
+      const endDate = window.getEndOfMonthISO(bulan);
+      const { data } = await window.sb.from("jurnal_mengajar").select("*, profil_pengguna(nama_lengkap)").eq("sekolah_id", KS.sekolah.id).gte("tanggal", bulan+"-01").lte("tanggal", endDate).order("tanggal", { ascending: false });
+      KS_JURNAL_ALL = data || [];
+      renderSupervisiJurnalPage(1);
+    }
+    function renderSupervisiJurnalPage(page) {
+      const ps = 10, total = KS_JURNAL_ALL.length;
+      const p = Math.min(Math.max(1, page || 1), Math.max(1, Math.ceil(total / ps)));
+      const rows = KS_JURNAL_ALL.slice((p - 1) * ps, p * ps);
+      document.getElementById("tbKsJurnal").innerHTML = rows.map(j => `<tr><td>${window.formatTanggalID(j.tanggal)}</td><td><strong>${j.kelas}</strong></td><td>${j.profil_pengguna?.nama_lengkap||"-"}</td><td>${j.mapel}</td><td>${j.materi||"-"}</td><td>${j.tp||"-"}<br><small>${j.atp||""}</small></td><td><span class="badge ${j.status_tuntas==='Tuntas'?'badge-green':'badge-yellow'}">${j.status_tuntas}</span></td></tr>`).join("") || `<tr><td colspan="7" style="text-align:center;">Belum ada jurnal.</td></tr>`;
+      window.renderPaginationBar("ksJurnalPagination", total, p, ps, "renderSupervisiJurnalPage");
     }
     async function loadAkademikKepsek() {
       const { data } = await window.sb.from("nilai_rapor").select("kelas, mapel, nilai_raport_1, nilai_raport_2").eq("sekolah_id", KS.sekolah.id);
@@ -290,7 +308,10 @@
       renderChart("nilai", "chartKsNilai", { type: "bar", data: { labels: mLabels, datasets: [{ label: "Rata-Rata Nilai", data: mVals, backgroundColor: "#facc15", borderColor: "#1e3a8a", borderWidth: 1.5, borderRadius: 6 }] }, options: { responsive: true, maintainAspectRatio: false, scales: { y: { beginAtZero: true, max: 100 } } } });
     }
     function cetakLaporanKepsek() { window.cetakDokumenResmi({ sekolah: KS.sekolah, profil: KS.profil, jabatanKanan: "Kepala Sekolah", judul: "LAPORAN KEHADIRAN HARIAN SEKOLAH", subJudul: `Tanggal: ${window.formatTanggalID(window.todayISO())}`, kontenHTML: `<table><thead><tr><th>Kelas</th><th>Siswa</th><th>H</th><th>S</th><th>I</th><th>A</th><th>% Hadir</th><th>Status</th></tr></thead><tbody>${document.getElementById("tbKsRombel").innerHTML}</tbody></table>` }); }
-    function cetakSupervisiJurnal() { window.cetakDokumenResmi({ sekolah: KS.sekolah, profil: KS.profil, jabatanKanan: "Kepala Sekolah", judul: "LAPORAN SUPERVISI JURNAL", subJudul: `Periode: ${document.getElementById("ksFilterBulan").value}`, kontenHTML: `<table><thead><tr><th>Tanggal</th><th>Kelas</th><th>Pendidik</th><th>Mapel</th><th>Materi</th><th>TP / ATP</th><th>Status</th></tr></thead><tbody>${document.getElementById("tbKsJurnal").innerHTML}</tbody></table>` }); }
+    function cetakSupervisiJurnal() {
+      const rows = KS_JURNAL_ALL.map(j => `<tr><td>${window.formatTanggalID(j.tanggal)}</td><td>${j.kelas}</td><td>${j.profil_pengguna?.nama_lengkap||"-"}</td><td>${j.mapel}</td><td>${j.materi||"-"}</td><td>${j.tp||"-"}<br><small>${j.atp||""}</small></td><td>${j.status_tuntas}</td></tr>`).join("") || `<tr><td colspan="7">Belum ada jurnal</td></tr>`;
+      window.cetakDokumenResmi({ sekolah: KS.sekolah, profil: KS.profil, jabatanKanan: "Kepala Sekolah", judul: "LAPORAN SUPERVISI JURNAL", subJudul: `Periode: ${document.getElementById("ksFilterBulan").value}`, kontenHTML: `<table><thead><tr><th>Tanggal</th><th>Kelas</th><th>Pendidik</th><th>Mapel</th><th>Materi</th><th>TP / ATP</th><th>Status</th></tr></thead><tbody>${rows}</tbody></table>` });
+    }
 
     // ==================== DETAIL PRESENSI, FILTER, GRAFIK DINAMIS & PAGINATION (KEPSEK v7.2) ====================
     let KS_PRES = { raw: [], filtered: [], page: 1, pageSize: 10 };
@@ -314,6 +335,7 @@
       const ym = window.todayISO().slice(0, 7);
       document.getElementById("ksPresBulan").value = ym;
       syncTanggalDariBulanKs(ym);
+      document.getElementById("ksPresMapel").value = "Tematik";
       document.getElementById("ksPresKelas").value = "";
       document.getElementById("ksPresStatus").value = "";
       document.getElementById("ksPresKet").value = "";
@@ -342,16 +364,24 @@
       selKls.innerHTML = `<option value="">Semua Kelas</option>` + kelasSet.map(k => `<option value="${k}">Kelas ${k}</option>`).join("");
       if (curKls && kelasSet.includes(curKls)) selKls.value = curKls;
 
+      const selMap = document.getElementById("ksPresMapel");
+      const curMap = selMap.value;
+      const extraMapels = [...new Set(KS_PRES.raw.map(r => r.mapel).filter(m => m && m !== "Tematik"))].sort();
+      selMap.innerHTML = `<option value="Tematik">Tematik (Presensi Harian)</option><option value="">Semua Sesi / Mapel</option>` + extraMapels.map(m => `<option value="${m}">${m}</option>`).join("");
+      selMap.value = (curMap === "" || curMap === "Tematik" || extraMapels.includes(curMap)) ? curMap : "Tematik";
+
       applyFilterPresensiKs();
     }
 
     function applyFilterPresensiKs() {
       const kls = document.getElementById("ksPresKelas").value;
+      const mapelFlt = document.getElementById("ksPresMapel").value;
       const st = document.getElementById("ksPresStatus").value;
       const ket = document.getElementById("ksPresKet").value;
       const cari = (document.getElementById("ksPresCari").value || "").toLowerCase().trim();
 
       KS_PRES.filtered = KS_PRES.raw.filter(r => {
+        if (mapelFlt && (r.mapel || "Tematik") !== mapelFlt) return false;
         if (kls && r.kelas !== kls) return false;
         if (st && r.status !== st) return false;
         if (ket) {

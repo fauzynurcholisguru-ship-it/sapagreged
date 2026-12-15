@@ -4,12 +4,12 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <title>SAPA GREGED — Dashboard Super Admin Pusat</title>
-  <link rel="stylesheet" href="assets/style.css?v=7.2" />
+  <link rel="stylesheet" href="assets/style.css?v=7.3" />
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.4/dist/chart.umd.min.js"></script>
   <script src="https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js"></script>
   <script src="config.js"></script>
-  <script src="assets/app-core.js?v=7.2"></script>
+  <script src="assets/app-core.js?v=7.3"></script>
 </head>
 <body>
   <header class="topbar no-print">
@@ -329,6 +329,7 @@
           <div class="table-wrap">
             <table><thead><tr><th>Tanggal</th><th>Sekolah</th><th>Tahun Ajaran</th><th>Tipe</th><th>Ringkasan</th></tr></thead><tbody id="tbSaArsip"></tbody></table>
           </div>
+          <div id="saArsipPagination"></div>
         </div>
       </section>
     </main>
@@ -448,7 +449,8 @@
       document.getElementById("tbSaPengumuman").innerHTML = (pengumumans || []).map(p => `<tr><td>${window.formatTanggalID(p.created_at)}</td><td><strong>${p.judul}</strong></td><td>${p.isi}</td><td>${(p.target_roles||[]).map(t=>`<span class="badge badge-yellow" style="margin:2px;">${t}</span>`).join("")}</td><td><button class="btn btn-danger btn-sm" onclick="hapusPengumumanSa('${p.id}')">Hapus</button></td></tr>`).join("") || `<tr><td colspan="5" style="text-align:center;">Belum ada pengumuman pusat.</td></tr>`;
 
       renderTabelBackupDrive();
-      document.getElementById("tbSaArsip").innerHTML = (arsips || []).map(a => `<tr><td>${window.formatTanggalID(a.created_at)}</td><td><strong>${a.sekolah?.nama_sekolah||"-"}</strong></td><td>${a.tahun_ajaran}</td><td><span class="badge badge-blue">${a.tipe_arsip}</span></td><td>Siswa:${a.ringkasan?.siswa_aktif||0} | Presensi:${a.ringkasan?.total_presensi||0}</td></tr>`).join("") || `<tr><td colspan="5" style="text-align:center;">Belum ada arsip.</td></tr>`;
+      SA.arsipAll = arsips || [];
+      renderSaArsipPage(1);
     }
 
     // ==================== PENGATURAN TAMPILAN (FOOTER, 20 LOGO, DRIVE BRIDGE) ====================
@@ -911,6 +913,15 @@
       if (!sk) return;
       const sheetsObj = await ambilPaketDataSekolah(sekolahId);
       window.exportToXlsx(`BACKUP_${sk.npsn}_${(sk.tahun_ajaran || 'TA').replace('/', '-')}.xlsx`, sheetsObj);
+    }
+
+
+    function renderSaArsipPage(page) {
+      const list = SA.arsipAll || [], ps = 10, total = list.length;
+      const p = Math.min(Math.max(1, page || 1), Math.max(1, Math.ceil(total / ps)));
+      const rows = list.slice((p - 1) * ps, p * ps);
+      document.getElementById("tbSaArsip").innerHTML = rows.map(a => `<tr><td>${window.formatTanggalID(a.created_at)}</td><td><strong>${a.sekolah?.nama_sekolah||"-"}</strong></td><td>${a.tahun_ajaran}</td><td><span class="badge badge-blue">${a.tipe_arsip}</span></td><td>Siswa:${a.ringkasan?.siswa_aktif||0} | Presensi:${a.ringkasan?.total_presensi||0} | Eskul:${a.ringkasan?.total_eskul||0}</td></tr>`).join("") || `<tr><td colspan="5" style="text-align:center;">Belum ada arsip.</td></tr>`;
+      window.renderPaginationBar("saArsipPagination", total, p, ps, "renderSaArsipPage");
     }
 
     async function logout() { await window.sb.auth.signOut(); window.location.href = "index.html"; }

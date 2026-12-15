@@ -4,11 +4,11 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <title>SAPA GREGED — Dashboard Pendidik</title>
-  <link rel="stylesheet" href="assets/style.css?v=7.2" />
+  <link rel="stylesheet" href="assets/style.css?v=7.3" />
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <script src="https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js"></script>
   <script src="config.js"></script>
-  <script src="assets/app-core.js?v=7.2"></script>
+  <script src="assets/app-core.js?v=7.3"></script>
 </head>
 <body>
   <header class="topbar no-print">
@@ -126,7 +126,7 @@
             <div class="card-title">Presensi Harian</div>
             <div class="flex" style="gap:8px;flex-wrap:wrap;align-items:center;">
               <input type="date" id="presTanggal" class="input" style="width:auto;" onchange="loadPresensiHarian()" />
-              <select id="presMapel" class="input" style="width:170px;" onchange="loadPresensiHarian()"></select>
+              <select id="presMapel" class="input" style="width:170px;" onchange="loadPresensiHarian();loadRekapPresensiBulanan();"></select>
               <button class="btn btn-blue btn-sm" onclick="simpanPresensiHarian()">Simpan Presensi</button>
             </div>
           </div>
@@ -583,6 +583,7 @@
     }
 
     async function salinUlangDariSuperAdmin() {
+      if (STATE.sekolah?.kunci_administrasi) return alert("Fitur administrasi sedang dikunci oleh Super Admin.");
       if (!confirm("Salin ulang seluruh bank Super Admin ke ruang Hibrid Anda? Perubahan lama di mode Hibrid akan diganti.")) return;
       const { data, error } = await window.sb.rpc("salin_global_ke_hibrid_guru");
       if (error) return alert(error.message);
@@ -660,6 +661,7 @@
     function resetGuruAtpForm() { document.getElementById("formGuruAtp").reset(); document.getElementById("gAtpId").value = ""; }
     document.getElementById("formGuruAtp").addEventListener("submit", async (e) => {
       e.preventDefault();
+      if (STATE.sekolah?.kunci_administrasi) return alert("Fitur administrasi sedang dikunci oleh Super Admin.");
       if (STATE.modeKurikulum === "default") return alert("Pindah ke mode Hibrid atau Sendiri untuk mengedit.");
       const id = document.getElementById("gAtpId").value, grade = (STATE.kelasAktif.match(/\d+/) || ["3"])[0];
       const payload = {
@@ -673,9 +675,10 @@
       resetGuruAtpForm(); await loadMasterAtp();
       await loadMasterEskulGuru(); onJurMapelChange(); onAiMapelChange(); renderGuruAtpTable();
     });
-    async function hapusGuruAtp(id) { if (!confirm("Hapus baris ini?")) return; await window.sb.from("master_atp").delete().eq("id", id); await loadMasterAtp();
+    async function hapusGuruAtp(id) { if (STATE.sekolah?.kunci_administrasi) return alert("Fitur administrasi sedang dikunci oleh Super Admin."); if (!confirm("Hapus baris ini?")) return; await window.sb.from("master_atp").delete().eq("id", id); await loadMasterAtp();
       await loadMasterEskulGuru(); onJurMapelChange(); onAiMapelChange(); renderGuruAtpTable(); }
     async function hapusSemuaAtpGuru() {
+      if (STATE.sekolah?.kunci_administrasi) return alert("Fitur administrasi sedang dikunci oleh Super Admin.");
       if (!confirm(`Hapus semua data Materi/TP/ATP pada mode ${STATE.modeKurikulum} milik Anda?`)) return;
       await window.sb.from("master_atp").delete().eq("guru_id", STATE.profil.id).eq("sumber_mode", STATE.modeKurikulum);
       await loadMasterAtp();
@@ -685,6 +688,7 @@
       window.exportToXlsx("format_materi_tp_atp.xlsx", { Master_TP_ATP: [{ kelas: "3", fase: "B", mata_pelajaran: "Matematika", materi: "Perkalian", kode_atp: "ATP.MAT.3.1", tp: "Menyelesaikan perkalian", atp: "Menghitung perkalian penjumlahan berulang" }] });
     }
     async function uploadAtpGuruXlsx(input) {
+      if (STATE.sekolah?.kunci_administrasi) { input.value = ""; return alert("Fitur administrasi sedang dikunci oleh Super Admin."); }
       const file = input.files[0]; if (!file) return;
       try {
         const rows = await window.readXlsxFile(file);
@@ -801,8 +805,10 @@
     }
     async function loadRekapPresensiBulanan() {
       const bulan = document.getElementById("presBulan").value; if (!bulan) return;
+      const mapel = document.getElementById("presMapel").value || "Tematik";
       const aktif = STATE.siswa.filter(s => s.status === "AKTIF");
-      const { data } = await window.sb.from("presensi").select("*").eq("sekolah_id", STATE.sekolah.id).eq("kelas", STATE.kelasAktif).gte("tanggal", bulan+"-01").lte("tanggal", bulan+"-31");
+      const endDate = window.getEndOfMonthISO(bulan);
+      const { data } = await window.sb.from("presensi").select("*").eq("sekolah_id", STATE.sekolah.id).eq("kelas", STATE.kelasAktif).eq("mapel", mapel).gte("tanggal", bulan+"-01").lte("tanggal", endDate);
 
       let thDays = "";
       for (let d = 1; d <= 31; d++) thDays += `<th class="col-tgl">${d}</th>`;
@@ -823,9 +829,10 @@
     }
     function buildRekapPresensiOpts() {
       const bulan = document.getElementById("presBulan").value;
+      const mapel = document.getElementById("presMapel").value || "Tematik";
       return {
         sekolah: STATE.sekolah, profil: STATE.profil, landscape: true,
-        judul: `REKAP PRESENSI BULANAN KELAS ${STATE.kelasAktif}`, subJudul: `Periode Bulan: ${bulan}`,
+        judul: `REKAP PRESENSI BULANAN KELAS ${STATE.kelasAktif}`, subJudul: `Periode Bulan: ${bulan} | Sesi/Mapel: ${mapel}`,
         kontenHTML: `<table class="rekap-matrix"><thead>${document.getElementById("thRekapBulan").innerHTML}</thead><tbody>${document.getElementById("tbRekapBulan").innerHTML}</tbody></table>`
       };
     }
@@ -897,6 +904,7 @@
     // ==================== CATATAN BK ====================
     document.getElementById("formBk").addEventListener("submit", async (e) => {
       e.preventDefault();
+      if (STATE.sekolah?.kunci_administrasi) return alert("Fitur administrasi sedang dikunci oleh Super Admin.");
       const { error } = await window.sb.from("catatan_siswa").insert({
         sekolah_id: STATE.sekolah.id, siswa_id: document.getElementById("bkSiswa").value, kelas: STATE.kelasAktif,
         tanggal: document.getElementById("bkTgl").value, kategori: document.getElementById("bkKategori").value,
@@ -1031,11 +1039,11 @@
       window.downloadAsDoc(`${jenis}_${mapel}_Kls_${STATE.kelasAktif}`, window.buildDokumenResmiHTML(buildAiDocOpts()));
     }
 
-    async function hapusBk(id) { if (!confirm("Hapus catatan?")) return; await window.sb.from("catatan_siswa").delete().eq("id", id); await loadBk(); }
+    async function hapusBk(id) { if (STATE.sekolah?.kunci_administrasi) return alert("Fitur administrasi sedang dikunci oleh Super Admin."); if (!confirm("Hapus catatan?")) return; await window.sb.from("catatan_siswa").delete().eq("id", id); await loadBk(); }
     function buildBkOpts() {
-      const clone = document.getElementById("tbBk").cloneNode(true);
-      clone.querySelectorAll("tr").forEach(tr => { if (tr.children.length === 6) tr.lastElementChild.remove(); });
-      return { sekolah: STATE.sekolah, profil: STATE.profil, judul: `LAPORAN CATATAN SISWA & BK KELAS ${STATE.kelasAktif}`, subJudul: `Tahun Ajaran ${STATE.sekolah.tahun_ajaran || "-"}`, kontenHTML: `<table><thead><tr><th>Tanggal</th><th>Nama Siswa</th><th>Kategori</th><th>Bidang</th><th>Catatan</th></tr></thead><tbody>${clone.innerHTML}</tbody></table>` };
+      const bln = document.getElementById("fltBkBulan")?.value || "";
+      const rows = getFilteredBk().map(c => `<tr><td>${window.formatTanggalID(c.tanggal)}</td><td>${c.siswa?.nama_siswa || "-"}</td><td>${c.kategori}</td><td>${c.bidang_bk}</td><td>${c.catatan}</td></tr>`).join("") || `<tr><td colspan="5">Belum ada catatan BK</td></tr>`;
+      return { sekolah: STATE.sekolah, profil: STATE.profil, judul: `LAPORAN CATATAN SISWA & BK KELAS ${STATE.kelasAktif}`, subJudul: `Tahun Ajaran ${STATE.sekolah.tahun_ajaran || "-"}${bln ? ' | Bulan: ' + bln : ''}`, kontenHTML: `<table><thead><tr><th>Tanggal</th><th>Nama Siswa</th><th>Kategori</th><th>Bidang</th><th>Catatan</th></tr></thead><tbody>${rows}</tbody></table>` };
     }
     function cetakBk() { window.cetakDokumenResmi(buildBkOpts()); }
     async function simpanBkKeDrive() { await prosesSimpanDrive("Layanan BK", `Laporan_BK_Kls_${STATE.kelasAktif}_${window.todayISO()}`, "", "", buildBkOpts()); }
@@ -1137,6 +1145,7 @@
     }
 
     async function generatePerangkatAi() {
+      if (STATE.sekolah?.kunci_administrasi) return alert("Fitur administrasi sedang dikunci oleh Super Admin.");
       const apiKey = getActiveApiKey(); if (!apiKey) return alert("Tempelkan Gemini API Key di Pengaturan.");
       const jenis = document.getElementById("aiJenis").value, mapel = document.getElementById("aiMapel").value;
       const materi = document.getElementById("aiMateri").value.trim(), tp = document.getElementById("aiTp").value.trim(), atp = document.getElementById("aiAtp").value.trim();
@@ -1271,6 +1280,7 @@
       setTimeout(() => window.print(), 200);
     }
     async function hapusArsipItem(id) {
+      if (STATE.sekolah?.kunci_administrasi) return alert("Fitur administrasi sedang dikunci oleh Super Admin.");
       const item = STATE.arsipList.find(x => x.id === id); if (!item) return;
       if (!confirm(`Hapus administrasi "${item.judul}"? File di Google Drive juga akan dipindahkan ke sampah.`)) return;
       try {
@@ -1335,6 +1345,7 @@
     }
 
     async function prosesScanNfcGuru(rawUid) {
+      if (STATE.sekolah?.kunci_absensi) return alert("Fitur absensi sedang dikunci oleh Super Admin.");
       const uid = window.normalizeNfcUid(rawUid);
       if (!uid) return;
       const resBox = document.getElementById("guruNfcResult");
