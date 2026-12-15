@@ -751,4 +751,503 @@
     return out;
   };
 
+
+  // ==================== GEMINI STRUCTURED JSON CLIENT & TEMPLATE BAKU SERAGAM (v7.9) ====================
+  window.callGeminiJsonClient = async function (apiKey, systemInstruction, userPrompt) {
+    const key = String(apiKey || "").trim();
+    if (!key) throw new Error("Gemini API Key belum ditempelkan di menu Pengaturan.");
+    const model = window.APP_CONFIG.GEMINI_MODEL || "gemini-3.1-flash-lite";
+    const url = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${encodeURIComponent(key)}`;
+    const res = await fetch(url, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        contents: [{ role: "user", parts: [{ text: (systemInstruction ? systemInstruction + "\n\n" : "") + userPrompt }] }],
+        generationConfig: {
+          temperature: 0.25,
+          maxOutputTokens: 8192,
+          responseMimeType: "application/json"
+        }
+      })
+    });
+    const data = await res.json();
+    if (!res.ok) throw new Error("Gemini API gagal: " + (data?.error?.message || ("HTTP " + res.status)));
+    const raw = (data?.candidates?.[0]?.content?.parts || []).map(p => p.text || "").join("").trim();
+    if (!raw) throw new Error("Respons AI kosong. Silakan coba klik Generate kembali.");
+    const cleaned = raw.replace(/^```(?:json)?\s*/i, "").replace(/\s*```$/i, "").trim();
+    try {
+      return JSON.parse(cleaned);
+    } catch (e) {
+      // Fallback ekstrak blok JSON terluar jika ada teks tambahan
+      const s = cleaned.indexOf("{"), eIdx = cleaned.lastIndexOf("}");
+      if (s !== -1 && eIdx > s) {
+        return JSON.parse(cleaned.slice(s, eIdx + 1));
+      }
+      throw new Error("Format JSON dari AI tidak terbaca sempurna. Silakan klik Generate sekali lagi.");
+    }
+  };
+
+  function _escHtml(s) {
+    return String(s ?? "")
+      .replace(/&/g, "&amp;")
+      .replace(/</g, "&lt;")
+      .replace(/>/g, "&gt;")
+      .replace(/"/g, "&quot;");
+  }
+
+  function _arr(v) {
+    if (Array.isArray(v)) return v.filter(x => x !== null && x !== undefined && String(x).trim() !== "");
+    if (typeof v === "string" && v.trim()) return [v.trim()];
+    return [];
+  }
+
+  function _renderIdentitasTable(pairs) {
+    const rows = pairs.map(([k, v]) => `<tr><th style="width:32%;">${_escHtml(k)}</th><td>${_escHtml(v || "-")}</td></tr>`).join("");
+    return `<table class="doc-table"><tbody>${rows}</tbody></table>`;
+  }
+
+  function _renderListHtml(items, ordered = true) {
+    const list = _arr(items);
+    if (!list.length) return `<p class="doc-p">-</p>`;
+    const tag = ordered ? "ol" : "ul";
+    return `<${tag} class="doc-list">${list.map(x => `<li>${_escHtml(x)}</li>`).join("")}</${tag}>`;
+  }
+
+  // Render Template HTML Baku Terkunci (100% Seragam untuk seluruh 300+ guru)
+  window.renderAiTemplateToHtml = function (jenis, d, ctx) {
+    d = d || {};
+    ctx = ctx || {};
+    const sek = ctx.sekolah || {};
+    const prof = ctx.profil || {};
+    const penyusun = prof.nama_lengkap || "-";
+    const instansi = sek.nama_sekolah || "-";
+    const ta = ctx.ta || sek.tahun_ajaran || "2026/2027";
+    const klsFase = `SD / Kelas ${ctx.kelas || "-"} / Fase ${ctx.fase || "-"}`;
+
+    if (jenis === "RPM - Modul Ajar") {
+      const kegs = Array.isArray(d.kegiatan_pembelajaran) ? d.kegiatan_pembelajaran : [];
+      const rubs = Array.isArray(d.rubrik_penilaian) ? d.rubrik_penilaian : [];
+      const lkpd = d.lkpd || {};
+      const kegRows = kegs.map(k => {
+        const langkah = _arr(k.aktivitas);
+        const aktHtml = langkah.length > 1
+          ? `<ol class="doc-list" style="margin:0 0 0 18px;">${langkah.map(a => `<li>${_escHtml(a)}</li>`).join("")}</ol>`
+          : _escHtml(langkah[0] || k.aktivitas || "-");
+        return `<tr><td style="width:18%;"><strong>${_escHtml(k.tahap || "-")}</strong></td><td>${aktHtml}</td><td style="width:14%;text-align:center;">${_escHtml(k.alokasi_waktu || "-")}</td></tr>`;
+      }).join("") || `<tr><td colspan="3">-</td></tr>`;
+
+      const rubRows = rubs.map(r => `<tr>
+        <td><strong>${_escHtml(r.aspek || "-")}</strong></td>
+        <td>${_escHtml(r.perlu_bimbingan || "-")}</td>
+        <td>${_escHtml(r.cukup || "-")}</td>
+        <td>${_escHtml(r.baik || "-")}</td>
+        <td>${_escHtml(r.sangat_baik || "-")}</td>
+      </tr>`).join("") || `<tr><td colspan="5">-</td></tr>`;
+
+      return `<div class="doc-formatted">
+        <div class="doc-h2">A. IDENTITAS MODUL</div>
+        ${_renderIdentitasTable([
+          ["Penyusun", penyusun],
+          ["Instansi / Sekolah", instansi],
+          ["Tahun Pelajaran", ta],
+          ["Jenjang / Kelas / Fase", klsFase],
+          ["Mata Pelajaran", ctx.mapel],
+          ["Bab / Topik", ctx.topik],
+          ["Sub Topik", ctx.subTopik || "-"],
+          ["Model Pembelajaran", ctx.model || "-"],
+          ["Alokasi Waktu", ctx.alokasi || "-"]
+        ])}
+
+        <div class="doc-h2">B. KOMPONEN INTI</div>
+        <div class="doc-h3">1. Tujuan Pembelajaran (TP)</div>
+        <p class="doc-p">${_escHtml(d.tujuan_pembelajaran || ctx.tp || "-")}</p>
+        <div class="doc-h3">2. Kompetensi Awal</div>
+        <p class="doc-p">${_escHtml(d.kompetensi_awal || "-")}</p>
+        <div class="doc-h3">3. Dimensi Profil Lulusan</div>
+        <p class="doc-p">${_escHtml(d.dimensi_profil || ctx.dimensi || "-")}</p>
+        <div class="doc-h3">4. Sarana, Prasarana &amp; Sumber Belajar</div>
+        ${_renderListHtml(d.sarana_prasarana, false)}
+        <div class="doc-h3">5. Pemahaman Bermakna</div>
+        <p class="doc-p">${_escHtml(d.pemahaman_bermakna || "-")}</p>
+        <div class="doc-h3">6. Pertanyaan Pemantik</div>
+        ${_renderListHtml(d.pertanyaan_pemantik, true)}
+
+        <div class="doc-h2">C. KEGIATAN PEMBELAJARAN</div>
+        <table class="doc-table">
+          <thead><tr><th style="width:18%;">Tahap</th><th>Rincian Aktivitas Guru &amp; Peserta Didik</th><th style="width:14%;">Alokasi Waktu</th></tr></thead>
+          <tbody>${kegRows}</tbody>
+        </table>
+
+        <div class="doc-h2">D. ASESMEN &amp; RUBRIK PENILAIAN</div>
+        <p class="doc-p"><strong>Asesmen Diagnostik:</strong> ${_escHtml(d.asesmen_diagnostik || "-")}</p>
+        <p class="doc-p"><strong>Asesmen Formatif:</strong> ${_escHtml(d.asesmen_formatif || "-")}</p>
+        <p class="doc-p"><strong>Asesmen Sumatif:</strong> ${_escHtml(d.asesmen_sumatif || "-")}</p>
+        <div class="doc-h3">Rubrik Penilaian</div>
+        <table class="doc-table">
+          <thead><tr><th>Kriteria / Aspek</th><th>Perlu Bimbingan (1)</th><th>Cukup (2)</th><th>Baik (3)</th><th>Sangat Baik (4)</th></tr></thead>
+          <tbody>${rubRows}</tbody>
+        </table>
+
+        <div class="doc-h2">E. PENGAYAAN, REMEDIAL &amp; REFLEKSI</div>
+        <div class="doc-h3">1. Pengayaan &amp; Remedial</div>
+        <p class="doc-p"><strong>Pengayaan:</strong> ${_escHtml(d.pengayaan || "-")}</p>
+        <p class="doc-p"><strong>Remedial:</strong> ${_escHtml(d.remedial || "-")}</p>
+        <div class="doc-h3">2. Refleksi Guru &amp; Peserta Didik</div>
+        <p class="doc-p"><strong>Refleksi Guru:</strong> ${_escHtml(d.refleksi_guru || "-")}</p>
+        <p class="doc-p"><strong>Refleksi Peserta Didik:</strong> ${_escHtml(d.refleksi_siswa || "-")}</p>
+
+        <div class="doc-h2">F. LAMPIRAN RINGKAS (LKPD &amp; BAHAN BACAAN)</div>
+        <div class="doc-h3">${_escHtml(lkpd.judul || ("LKPD: " + (ctx.topik || "")))}</div>
+        <p class="doc-p"><strong>Petunjuk Kerja:</strong> ${_escHtml(lkpd.petunjuk || "-")}</p>
+        ${_renderListHtml(lkpd.aktivitas_soal, true)}
+      </div>`;
+    }
+
+    if (jenis === "Prota & Promes") {
+      const prota = Array.isArray(d.prota) ? d.prota : [];
+      const promes = Array.isArray(d.promes) ? d.promes : [];
+      let sumIntra = 0, sumKoku = 0, sumTot = 0;
+      const protaRows = prota.map((r, i) => {
+        const jI = Number(r.jp_intra) || 0;
+        const jK = Number(r.jp_kokurikuler) || 0;
+        const jT = Number(r.total_jp) || (jI + jK);
+        sumIntra += jI; sumKoku += jK; sumTot += jT;
+        return `<tr>
+          <td style="text-align:center;">${i + 1}</td>
+          <td><strong>${_escHtml(r.bab_topik || "-")}</strong></td>
+          <td>${_escHtml(r.tp || "-")}</td>
+          <td style="text-align:center;">${jI}</td>
+          <td style="text-align:center;">${jK}</td>
+          <td style="text-align:center;"><strong>${jT}</strong></td>
+          <td style="text-align:center;">${_escHtml(r.semester || "-")}</td>
+        </tr>`;
+      }).join("") || `<tr><td colspan="7">-</td></tr>`;
+
+      let sumPromesJp = 0;
+      const promesRows = promes.map((r, i) => {
+        const jp = Number(r.jp) || 0;
+        sumPromesJp += jp;
+        return `<tr>
+          <td style="text-align:center;">${i + 1}</td>
+          <td><strong>${_escHtml(r.bab_topik || "-")}</strong></td>
+          <td>${_escHtml(r.sub_topik || "-")}</td>
+          <td style="text-align:center;"><strong>${jp}</strong></td>
+          <td style="text-align:center;">${_escHtml(r.semester || "-")}</td>
+          <td>${_escHtml(r.waktu_pelaksanaan || "-")}</td>
+        </tr>`;
+      }).join("") || `<tr><td colspan="6">-</td></tr>`;
+
+      const jpInfo = ctx.strInfo
+        ? `${ctx.strInfo.jp_intrakurikuler} JP Intra + ${ctx.strInfo.jp_kokurikuler} JP Kokurikuler = ${ctx.strInfo.jp_intrakurikuler + ctx.strInfo.jp_kokurikuler} JP/Minggu`
+        : "Menyesuaikan Struktur Kurikulum SD";
+
+      return `<div class="doc-formatted">
+        <div class="doc-h2">A. IDENTITAS PROGRAM &amp; STRUKTUR JP BAKU</div>
+        ${_renderIdentitasTable([
+          ["Penyusun", penyusun],
+          ["Instansi / Sekolah", instansi],
+          ["Tahun Pelajaran", ta],
+          ["Jenjang / Kelas / Fase", klsFase],
+          ["Mata Pelajaran", ctx.mapel],
+          ["Fokus Semester", ctx.smtPil || "-"],
+          ["Struktur JP Baku", jpInfo],
+          ["Minggu Efektif Baku", `Semester 1: ${ctx.m1 || 18} Minggu | Semester 2: ${ctx.m2 || 18} Minggu`]
+        ])}
+
+        <div class="doc-h2">B. PROGRAM TAHUNAN (PROTA)</div>
+        <table class="doc-table">
+          <thead><tr><th style="width:5%;">No</th><th style="width:22%;">Bab / Topik</th><th>Tujuan Pembelajaran (TP)</th><th style="width:9%;">JP Intra</th><th style="width:9%;">JP Koku</th><th style="width:9%;">Total JP</th><th style="width:11%;">Semester</th></tr></thead>
+          <tbody>
+            ${protaRows}
+            <tr class="doc-total-row"><td colspan="3" style="text-align:right;"><strong>TOTAL ALOKASI JP PROTA</strong></td><td style="text-align:center;"><strong>${sumIntra}</strong></td><td style="text-align:center;"><strong>${sumKoku}</strong></td><td style="text-align:center;"><strong>${sumTot}</strong></td><td></td></tr>
+          </tbody>
+        </table>
+
+        <div class="doc-h2">C. PROGRAM SEMESTER (PROMES)</div>
+        <table class="doc-table">
+          <thead><tr><th style="width:5%;">No</th><th style="width:22%;">Bab / Topik</th><th>Sub Topik</th><th style="width:8%;">JP</th><th style="width:11%;">Semester</th><th style="width:22%;">Bulan / Minggu Pelaksanaan</th></tr></thead>
+          <tbody>
+            ${promesRows}
+            <tr class="doc-total-row"><td colspan="3" style="text-align:right;"><strong>TOTAL ALOKASI JP PROMES</strong></td><td style="text-align:center;"><strong>${sumPromesJp}</strong></td><td colspan="2"></td></tr>
+          </tbody>
+        </table>
+      </div>`;
+    }
+
+    if (jenis === "LKPD & Asesmen") {
+      const akts = Array.isArray(d.aktivitas_soal) ? d.aktivitas_soal : [];
+      const rubs = Array.isArray(d.rubrik_penilaian) ? d.rubrik_penilaian : [];
+      const aktRows = akts.map((a, i) => `<tr>
+        <td style="width:6%;text-align:center;"><strong>${i + 1}</strong></td>
+        <td><strong>${_escHtml(a.judul || ("Aktivitas " + (i + 1)))}</strong><div style="margin-top:4px;">${_escHtml(a.instruksi || a.soal || "-")}</div></td>
+      </tr>`).join("") || `<tr><td colspan="2">-</td></tr>`;
+      const rubRows = rubs.map(r => `<tr>
+        <td><strong>${_escHtml(r.aspek || "-")}</strong></td>
+        <td>${_escHtml(r.perlu_bimbingan || "-")}</td>
+        <td>${_escHtml(r.cukup || "-")}</td>
+        <td>${_escHtml(r.baik || "-")}</td>
+        <td>${_escHtml(r.sangat_baik || "-")}</td>
+      </tr>`).join("") || `<tr><td colspan="5">-</td></tr>`;
+
+      return `<div class="doc-formatted">
+        <div class="doc-h2">A. IDENTITAS LEMBAR KERJA PESERTA DIDIK (LKPD)</div>
+        ${_renderIdentitasTable([
+          ["Judul LKPD", d.judul_lkpd || ("LKPD " + (ctx.topik || ""))],
+          ["Sekolah / Kelas / Fase", `${instansi} — ${klsFase}`],
+          ["Mata Pelajaran", ctx.mapel],
+          ["Topik / Sub Topik", `${ctx.topik || "-"} / ${ctx.subTopik || "-"}`],
+          ["Bentuk LKPD", ctx.bentuk || "-"],
+          ["Nama Siswa / Kelompok", "........................................................................  |  Tanggal: ........................"]
+        ])}
+
+        <div class="doc-h2">B. TUJUAN &amp; PETUNJUK PENGERJAAN</div>
+        <p class="doc-p"><strong>Tujuan Pembelajaran:</strong> ${_escHtml(d.tujuan_pembelajaran || ctx.tp || "-")}</p>
+        <div class="doc-h3">Petunjuk Pengerjaan</div>
+        ${_renderListHtml(d.petunjuk_pengerjaan, true)}
+
+        <div class="doc-h2">C. RINGKASAN MATERI &amp; AKTIVITAS / SOAL</div>
+        <p class="doc-p">${_escHtml(d.ringkasan_materi || "-")}</p>
+        <table class="doc-table">
+          <thead><tr><th style="width:6%;">No</th><th>Uraian Aktivitas / Pertanyaan Peserta Didik</th></tr></thead>
+          <tbody>${aktRows}</tbody>
+        </table>
+
+        <div class="doc-h2">D. RUBRIK PENILAIAN (${_escHtml(ctx.rubrik || "Skala 1-4")})</div>
+        <table class="doc-table">
+          <thead><tr><th>Kriteria / Aspek</th><th>Perlu Bimbingan (1)</th><th>Cukup (2)</th><th>Baik (3)</th><th>Sangat Baik (4)</th></tr></thead>
+          <tbody>${rubRows}</tbody>
+        </table>
+      </div>`;
+    }
+
+    // Default: "Bank Soal & Kisi-Kisi"
+    const kisi = Array.isArray(d.kisi_kisi) ? d.kisi_kisi : [];
+    const pg = Array.isArray(d.soal_pg) ? d.soal_pg : [];
+    const isian = Array.isArray(d.soal_isian) ? d.soal_isian : [];
+    const uraian = Array.isArray(d.soal_uraian) ? d.soal_uraian : [];
+    const kunci = Array.isArray(d.kunci_jawaban) ? d.kunci_jawaban : [];
+
+    const kisiRows = kisi.map((k, i) => `<tr>
+      <td style="text-align:center;">${i + 1}</td>
+      <td>${_escHtml(k.materi_tp || "-")}</td>
+      <td>${_escHtml(k.indikator_soal || "-")}</td>
+      <td style="text-align:center;">${_escHtml(k.level_kognitif || "-")}</td>
+      <td style="text-align:center;">${_escHtml(k.bentuk_soal || "-")}</td>
+      <td style="text-align:center;">${_escHtml(k.nomor_soal || "-")}</td>
+    </tr>`).join("") || `<tr><td colspan="6">-</td></tr>`;
+
+    const pgHtml = pg.length ? `<div class="doc-h3">I. Pilihan Ganda</div><ol class="doc-list">${pg.map(s => `
+      <li style="margin-bottom:8px;">
+        <div>${_escHtml(s.pertanyaan || "-")}</div>
+        <div class="doc-pg-opts">
+          <div>A. ${_escHtml(s.opsi_a || "-")}</div>
+          <div>B. ${_escHtml(s.opsi_b || "-")}</div>
+          <div>C. ${_escHtml(s.opsi_c || "-")}</div>
+          <div>D. ${_escHtml(s.opsi_d || "-")}</div>
+        </div>
+      </li>`).join("")}</ol>` : "";
+
+    const isianHtml = isian.length ? `<div class="doc-h3">II. Isian Singkat</div>${_renderListHtml(isian.map(x => typeof x === "string" ? x : (x.pertanyaan || x.soal || "")), true)}` : "";
+    const uraianHtml = uraian.length ? `<div class="doc-h3">III. Uraian</div>${_renderListHtml(uraian.map(x => typeof x === "string" ? x : (x.pertanyaan || x.soal || "")), true)}` : "";
+
+    let totSkor = 0;
+    const kunciRows = kunci.map((k, i) => {
+      const sk = Number(k.skor) || 0;
+      totSkor += sk;
+      return `<tr>
+        <td style="text-align:center;">${_escHtml(k.nomor || (i + 1))}</td>
+        <td style="text-align:center;">${_escHtml(k.bentuk || "-")}</td>
+        <td>${_escHtml(k.jawaban || "-")}</td>
+        <td style="text-align:center;">${sk || "-"}</td>
+      </tr>`;
+    }).join("") || `<tr><td colspan="4">-</td></tr>`;
+
+    return `<div class="doc-formatted">
+      <div class="doc-h2">A. IDENTITAS ASESMEN</div>
+      ${_renderIdentitasTable([
+        ["Jenis Asesmen", ctx.ujian || "-"],
+        ["Sekolah / Kelas / Fase", `${instansi} — ${klsFase}`],
+        ["Mata Pelajaran", ctx.mapel],
+        ["Topik / Sub Topik", `${ctx.topik || "-"} / ${ctx.subTopik || "-"}`],
+        ["Komposisi Soal", ctx.komposisi || "-"],
+        ["Proporsi Kognitif", ctx.kognitif || "-"]
+      ])}
+
+      <div class="doc-h2">B. KISI-KISI SOAL</div>
+      <table class="doc-table">
+        <thead><tr><th style="width:5%;">No</th><th style="width:24%;">TP / Materi</th><th>Indikator Soal</th><th style="width:11%;">Level</th><th style="width:13%;">Bentuk</th><th style="width:9%;">No. Soal</th></tr></thead>
+        <tbody>${kisiRows}</tbody>
+      </table>
+
+      <div class="doc-h2">C. NASKAH SOAL</div>
+      ${pgHtml}${isianHtml}${uraianHtml}
+
+      <div class="doc-h2">D. KUNCI JAWABAN &amp; PEDOMAN PENSKORAN</div>
+      <table class="doc-table">
+        <thead><tr><th style="width:9%;">No</th><th style="width:18%;">Bentuk Soal</th><th>Kunci Jawaban / Kriteria</th><th style="width:11%;">Skor</th></tr></thead>
+        <tbody>
+          ${kunciRows}
+          ${totSkor ? `<tr class="doc-total-row"><td colspan="3" style="text-align:right;"><strong>TOTAL SKOR MAKSIMAL</strong></td><td style="text-align:center;"><strong>${totSkor}</strong></td></tr>` : ""}
+        </tbody>
+      </table>
+      <p class="doc-p"><strong>Rumus Nilai Akhir:</strong> ${_escHtml(d.pedoman_penskoran || "Nilai Akhir = (Skor Perolehan / Skor Maksimal) x 100")}</p>
+    </div>`;
+  };
+
+  // Konversi JSON Baku ke Markdown Terstruktur agar mudah diedit guru di mode "Edit Teks"
+  window.renderAiJsonToMarkdown = function (jenis, d, ctx) {
+    d = d || {}; ctx = ctx || {};
+    const sek = ctx.sekolah || {}, prof = ctx.profil || {};
+    const ta = ctx.ta || sek.tahun_ajaran || "2026/2027";
+    const klsFase = `SD / Kelas ${ctx.kelas || "-"} / Fase ${ctx.fase || "-"}`;
+    const mdCell = (v) => String(v ?? "-").replace(/\|/g, "/").replace(/\r?\n/g, " ");
+
+    if (jenis === "RPM - Modul Ajar") {
+      const lines = [
+        "## A. IDENTITAS MODUL",
+        "| Komponen | Keterangan |",
+        "| --- | --- |",
+        `| Penyusun | ${mdCell(prof.nama_lengkap)} |`,
+        `| Instansi / Sekolah | ${mdCell(sek.nama_sekolah)} |`,
+        `| Tahun Pelajaran | ${mdCell(ta)} |`,
+        `| Jenjang / Kelas / Fase | ${mdCell(klsFase)} |`,
+        `| Mata Pelajaran | ${mdCell(ctx.mapel)} |`,
+        `| Bab / Topik | ${mdCell(ctx.topik)} |`,
+        `| Sub Topik | ${mdCell(ctx.subTopik)} |`,
+        `| Model Pembelajaran | ${mdCell(ctx.model)} |`,
+        `| Alokasi Waktu | ${mdCell(ctx.alokasi)} |`,
+        "",
+        "## B. KOMPONEN INTI",
+        "### 1. Tujuan Pembelajaran (TP)",
+        String(d.tujuan_pembelajaran || ctx.tp || "-"),
+        "### 2. Kompetensi Awal",
+        String(d.kompetensi_awal || "-"),
+        "### 3. Dimensi Profil Lulusan",
+        String(d.dimensi_profil || ctx.dimensi || "-"),
+        "### 4. Sarana, Prasarana & Sumber Belajar",
+        ..._arr(d.sarana_prasarana).map(x => `- ${x}`),
+        "### 5. Pemahaman Bermakna",
+        String(d.pemahaman_bermakna || "-"),
+        "### 6. Pertanyaan Pemantik",
+        ..._arr(d.pertanyaan_pemantik).map((x, i) => `${i + 1}. ${x}`),
+        "",
+        "## C. KEGIATAN PEMBELAJARAN",
+        "| Tahap | Rincian Aktivitas Guru & Peserta Didik | Alokasi Waktu |",
+        "| --- | --- | --- |",
+        ...(Array.isArray(d.kegiatan_pembelajaran) ? d.kegiatan_pembelajaran : []).map(k => `| ${mdCell(k.tahap)} | ${mdCell(_arr(k.aktivitas).join("; "))} | ${mdCell(k.alokasi_waktu)} |`),
+        "",
+        "## D. ASESMEN & RUBRIK PENILAIAN",
+        `**Asesmen Diagnostik:** ${d.asesmen_diagnostik || "-"}`,
+        `**Asesmen Formatif:** ${d.asesmen_formatif || "-"}`,
+        `**Asesmen Sumatif:** ${d.asesmen_sumatif || "-"}`,
+        "",
+        "| Kriteria / Aspek | Perlu Bimbingan (1) | Cukup (2) | Baik (3) | Sangat Baik (4) |",
+        "| --- | --- | --- | --- | --- |",
+        ...(Array.isArray(d.rubrik_penilaian) ? d.rubrik_penilaian : []).map(r => `| ${mdCell(r.aspek)} | ${mdCell(r.perlu_bimbingan)} | ${mdCell(r.cukup)} | ${mdCell(r.baik)} | ${mdCell(r.sangat_baik)} |`),
+        "",
+        "## E. PENGAYAAN, REMEDIAL & REFLEKSI",
+        `**Pengayaan:** ${d.pengayaan || "-"}`,
+        `**Remedial:** ${d.remedial || "-"}`,
+        `**Refleksi Guru:** ${d.refleksi_guru || "-"}`,
+        `**Refleksi Peserta Didik:** ${d.refleksi_siswa || "-"}`,
+        "",
+        "## F. LAMPIRAN RINGKAS (LKPD & BAHAN BACAAN)",
+        `### ${(d.lkpd && d.lkpd.judul) || ("LKPD: " + (ctx.topik || ""))}`,
+        `**Petunjuk Kerja:** ${(d.lkpd && d.lkpd.petunjuk) || "-"}`,
+        ..._arr(d.lkpd && d.lkpd.aktivitas_soal).map((x, i) => `${i + 1}. ${x}`)
+      ];
+      return lines.join("\n");
+    }
+
+    if (jenis === "Prota & Promes") {
+      const prota = Array.isArray(d.prota) ? d.prota : [];
+      const promes = Array.isArray(d.promes) ? d.promes : [];
+      const lines = [
+        "## A. IDENTITAS PROGRAM & STRUKTUR JP BAKU",
+        "| Komponen | Keterangan |",
+        "| --- | --- |",
+        `| Penyusun | ${mdCell(prof.nama_lengkap)} |`,
+        `| Instansi / Sekolah | ${mdCell(sek.nama_sekolah)} |`,
+        `| Tahun Pelajaran | ${mdCell(ta)} |`,
+        `| Jenjang / Kelas / Fase | ${mdCell(klsFase)} |`,
+        `| Mata Pelajaran | ${mdCell(ctx.mapel)} |`,
+        `| Fokus Semester | ${mdCell(ctx.smtPil)} |`,
+        `| Minggu Efektif Baku | Smt 1: ${ctx.m1 || 18} Minggu, Smt 2: ${ctx.m2 || 18} Minggu |`,
+        "",
+        "## B. PROGRAM TAHUNAN (PROTA)",
+        "| No | Bab / Topik | Tujuan Pembelajaran (TP) | JP Intra | JP Kokurikuler | Total JP | Semester |",
+        "| --- | --- | --- | --- | --- | --- | --- |",
+        ...prota.map((r, i) => `| ${i + 1} | ${mdCell(r.bab_topik)} | ${mdCell(r.tp)} | ${Number(r.jp_intra)||0} | ${Number(r.jp_kokurikuler)||0} | ${Number(r.total_jp)||((Number(r.jp_intra)||0)+(Number(r.jp_kokurikuler)||0))} | ${mdCell(r.semester)} |`),
+        "",
+        "## C. PROGRAM SEMESTER (PROMES)",
+        "| No | Bab / Topik | Sub Topik | JP | Semester | Bulan / Minggu Pelaksanaan |",
+        "| --- | --- | --- | --- | --- | --- |",
+        ...promes.map((r, i) => `| ${i + 1} | ${mdCell(r.bab_topik)} | ${mdCell(r.sub_topik)} | ${Number(r.jp)||0} | ${mdCell(r.semester)} | ${mdCell(r.waktu_pelaksanaan)} |`)
+      ];
+      return lines.join("\n");
+    }
+
+    if (jenis === "LKPD & Asesmen") {
+      const akts = Array.isArray(d.aktivitas_soal) ? d.aktivitas_soal : [];
+      const rubs = Array.isArray(d.rubrik_penilaian) ? d.rubrik_penilaian : [];
+      const lines = [
+        "## A. IDENTITAS LKPD",
+        "| Komponen | Keterangan |",
+        "| --- | --- |",
+        `| Judul LKPD | ${mdCell(d.judul_lkpd || ("LKPD " + (ctx.topik || "")))} |`,
+        `| Sekolah / Kelas / Fase | ${mdCell(sek.nama_sekolah + " — " + klsFase)} |`,
+        `| Mata Pelajaran | ${mdCell(ctx.mapel)} |`,
+        `| Topik / Sub Topik | ${mdCell((ctx.topik || "-") + " / " + (ctx.subTopik || "-"))} |`,
+        `| Bentuk LKPD | ${mdCell(ctx.bentuk)} |`,
+        "",
+        "## B. TUJUAN & PETUNJUK PENGERJAAN",
+        `**Tujuan Pembelajaran:** ${d.tujuan_pembelajaran || ctx.tp || "-"}`,
+        ..._arr(d.petunjuk_pengerjaan).map((x, i) => `${i + 1}. ${x}`),
+        "",
+        "## C. RINGKASAN MATERI & AKTIVITAS / SOAL",
+        String(d.ringkasan_materi || "-"),
+        ...akts.map((a, i) => `${i + 1}. **${a.judul || ("Aktivitas " + (i + 1))}** — ${a.instruksi || a.soal || "-"}`),
+        "",
+        "## D. RUBRIK PENILAIAN",
+        "| Kriteria / Aspek | Perlu Bimbingan (1) | Cukup (2) | Baik (3) | Sangat Baik (4) |",
+        "| --- | --- | --- | --- | --- |",
+        ...rubs.map(r => `| ${mdCell(r.aspek)} | ${mdCell(r.perlu_bimbingan)} | ${mdCell(r.cukup)} | ${mdCell(r.baik)} | ${mdCell(r.sangat_baik)} |`)
+      ];
+      return lines.join("\n");
+    }
+
+    const kisi = Array.isArray(d.kisi_kisi) ? d.kisi_kisi : [];
+    const pg = Array.isArray(d.soal_pg) ? d.soal_pg : [];
+    const isian = Array.isArray(d.soal_isian) ? d.soal_isian : [];
+    const uraian = Array.isArray(d.soal_uraian) ? d.soal_uraian : [];
+    const kunci = Array.isArray(d.kunci_jawaban) ? d.kunci_jawaban : [];
+    const lines = [
+      "## A. IDENTITAS ASESMEN",
+      "| Komponen | Keterangan |",
+      "| --- | --- |",
+      `| Jenis Asesmen | ${mdCell(ctx.ujian)} |`,
+      `| Sekolah / Kelas / Fase | ${mdCell(sek.nama_sekolah + " — " + klsFase)} |`,
+      `| Mata Pelajaran | ${mdCell(ctx.mapel)} |`,
+      `| Topik | ${mdCell(ctx.topik)} |`,
+      "",
+      "## B. KISI-KISI SOAL",
+      "| No | TP / Materi | Indikator Soal | Level | Bentuk | No. Soal |",
+      "| --- | --- | --- | --- | --- | --- |",
+      ...kisi.map((k, i) => `| ${i + 1} | ${mdCell(k.materi_tp)} | ${mdCell(k.indikator_soal)} | ${mdCell(k.level_kognitif)} | ${mdCell(k.bentuk_soal)} | ${mdCell(k.nomor_soal)} |`),
+      "",
+      "## C. NASKAH SOAL",
+      ...(pg.length ? ["### I. Pilihan Ganda", ...pg.map((s, i) => `${i + 1}. ${s.pertanyaan} (A. ${s.opsi_a} | B. ${s.opsi_b} | C. ${s.opsi_c} | D. ${s.opsi_d})`)] : []),
+      ...(isian.length ? ["### II. Isian Singkat", ...isian.map((s, i) => `${i + 1}. ${typeof s === "string" ? s : (s.pertanyaan || s.soal || "")}`)] : []),
+      ...(uraian.length ? ["### III. Uraian", ...uraian.map((s, i) => `${i + 1}. ${typeof s === "string" ? s : (s.pertanyaan || s.soal || "")}`)] : []),
+      "",
+      "## D. KUNCI JAWABAN & PEDOMAN PENSKORAN",
+      "| No | Bentuk | Kunci Jawaban | Skor |",
+      "| --- | --- | --- | --- |",
+      ...kunci.map((k, i) => `| ${mdCell(k.nomor || (i + 1))} | ${mdCell(k.bentuk)} | ${mdCell(k.jawaban)} | ${Number(k.skor) || "-"} |`),
+      "",
+      `**Pedoman Penskoran:** ${d.pedoman_penskoran || "Nilai Akhir = (Skor Perolehan / Skor Maksimal) x 100"}`
+    ];
+    return lines.join("\n");
+  };
+
 })();
