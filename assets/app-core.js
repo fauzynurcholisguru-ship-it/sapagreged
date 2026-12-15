@@ -711,4 +711,44 @@
     return `<div class="doc-formatted">${out.join("")}</div>`;
   };
 
+
+  // ==================== HELPER HARI MINGGU, HARI LIBUR & MULTI-MAPEL (v7.8) ====================
+  window.isHariMingguISO = function (dateStr) {
+    if (!dateStr || !/^\d{4}-\d{2}-\d{2}/.test(String(dateStr))) return false;
+    const parts = String(dateStr).slice(0, 10).split("-");
+    const d = new Date(parseInt(parts[0], 10), parseInt(parts[1], 10) - 1, parseInt(parts[2], 10));
+    return d.getDay() === 0;
+  };
+
+  window.getStatusLiburTanggal = function (dateStr, kelasAktif, liburList) {
+    const tgl = String(dateStr || "").slice(0, 10);
+    if (!tgl) return { libur: false, jenis: "", alasan: "" };
+    if (window.isHariMingguISO(tgl)) {
+      return { libur: true, jenis: "minggu", alasan: "Hari Minggu (Absensi tidak dihitung)" };
+    }
+    const klsClean = String(kelasAktif || "").trim().toUpperCase();
+    const rec = (liburList || []).find(l => String(l.tanggal || "").slice(0, 10) === tgl);
+    if (rec) {
+      if (rec.semua_kelas === true) {
+        return { libur: true, jenis: "libur", alasan: rec.keterangan || "Absensi dimatikan Admin Sekolah" };
+      }
+      const listK = Array.isArray(rec.kelas_list) ? rec.kelas_list.map(x => String(x || "").trim().toUpperCase()) : [];
+      if (!klsClean || listK.includes(klsClean)) {
+        return { libur: true, jenis: "libur", alasan: rec.keterangan || "Absensi dimatikan Admin Sekolah" };
+      }
+    }
+    return { libur: false, jenis: "", alasan: "" };
+  };
+
+  window.parseMultiMapel = function (rawStr) {
+    const arr = String(rawStr || "").split(/[,;]+/).map(x => x.trim()).filter(Boolean);
+    const seen = new Set();
+    const out = [];
+    arr.forEach(m => {
+      const k = m.toLowerCase();
+      if (!seen.has(k)) { seen.add(k); out.push(m); }
+    });
+    return out;
+  };
+
 })();

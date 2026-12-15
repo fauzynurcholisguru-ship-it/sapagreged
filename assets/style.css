@@ -439,3 +439,22 @@ tr:hover td { background: var(--blue-50); }
     print-color-adjust: exact;
   }
 }
+
+
+/* ==================== v7.8: HARI MINGGU, LIBUR & CHECKLIST MULTI-MAPEL ==================== */
+.rekap-matrix th.col-minggu, .rekap-matrix td.col-minggu {
+  background: #fee2e2 !important; color: #991b1b !important; font-weight: 700;
+}
+.rekap-matrix th.col-libur, .rekap-matrix td.col-libur {
+  background: #fef3c7 !important; color: #92400e !important; font-weight: 700;
+}
+.chip-check-grid {
+  display: flex; flex-wrap: wrap; gap: 8px; padding: 10px;
+  background: #eff6ff; border: 1.5px solid #dbeafe; border-radius: 10px;
+}
+.chip-check-item {
+  display: inline-flex; align-items: center; gap: 6px; padding: 5px 10px;
+  background: #fff; border: 1.5px solid #cbd5e1; border-radius: 8px;
+  font-size: 13px; font-weight: 600; color: #1e3a8a; cursor: pointer;
+}
+.chip-check-item input { width: auto; min-height: auto; margin: 0; }
