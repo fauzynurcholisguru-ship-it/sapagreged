@@ -4,12 +4,12 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <title>SAPA GREGED — Dashboard Kepala Sekolah</title>
-  <link rel="stylesheet" href="assets/style.css?v=7.7" />
+  <link rel="stylesheet" href="assets/style.css?v=7.8" />
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.4/dist/chart.umd.min.js"></script>
   <script src="https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js"></script>
   <script src="config.js"></script>
-  <script src="assets/app-core.js?v=7.7"></script>
+  <script src="assets/app-core.js?v=7.8"></script>
 </head>
 <body>
   <header class="topbar no-print">
@@ -317,12 +317,14 @@
     async function loadRingkasanKepsek() {
       const today = window.todayISO(), d7 = new Date(); d7.setDate(d7.getDate() - 6);
       const start7 = d7.toISOString().slice(0, 10), bulan = today.slice(0, 7);
-      const [{ data: siswa }, { data: pres7 }, { data: guru }, { data: jurBulan }] = await Promise.all([
+      const [{ data: siswa }, { data: pres7 }, { data: guru }, { data: jurBulan }, { data: liburList }] = await Promise.all([
         window.sb.from("siswa").select("id, kelas, status").eq("sekolah_id", KS.sekolah.id).eq("status", "AKTIF"),
         window.sb.from("presensi").select("*").eq("sekolah_id", KS.sekolah.id).eq("mapel", "Tematik").gte("tanggal", start7),
         window.sb.from("profil_pengguna").select("*").eq("sekolah_id", KS.sekolah.id),
-        window.sb.from("jurnal_mengajar").select("id, guru_id, kelas").eq("sekolah_id", KS.sekolah.id).gte("tanggal", bulan+"-01")
+        window.sb.from("jurnal_mengajar").select("id, guru_id, kelas").eq("sekolah_id", KS.sekolah.id).gte("tanggal", bulan+"-01"),
+        window.sb.from("hari_libur_absensi").select("*").eq("sekolah_id", KS.sekolah.id)
       ]);
+      KS.hariLibur = liburList || [];
       const sList = siswa || [], pAll = pres7 || [], gList = guru || [], jList = jurBulan || [];
       const pToday = pAll.filter(p => p.tanggal === today), hadirToday = pToday.filter(p => p.status === "H").length;
       document.getElementById("ksTotSiswa").textContent = sList.length;
@@ -337,9 +339,13 @@
         const tot = sList.filter(s => s.kelas === k).length, pk = pToday.filter(p => p.kelas === k);
         const h = pk.filter(p => p.status === "H").length, s = pk.filter(p => p.status === "S").length, i = pk.filter(p => p.status === "I").length, a = pk.filter(p => p.status === "A").length;
         const pct = tot ? Math.round((h / tot) * 100) : 0;
-        labelsK.push("Kls " + k); valsK.push(pct); colorsK.push(pct >= 85 ? "#1d4ed8" : (pct >= 70 ? "#facc15" : "#dc2626"));
-        if (pct < 80) { lowCount++; alerts.push(`<strong>Kelas ${k}</strong>: Kehadiran rendah (${pct}%).`); }
-        return `<tr><td><strong>Kls ${k}</strong></td><td>${tot}</td><td>${h}</td><td>${s}</td><td>${i}</td><td>${a}</td><td><strong>${pct}%</strong></td><td><span class="badge ${pct>=85?'badge-green':(pct>=70?'badge-yellow':'badge-red')}">${pct>=85?'Baik':(pct>=70?'Sedang':'Kurang')}</span></td></tr>`;
+        const stLibK = window.getStatusLiburTanggal(today, k, KS.hariLibur || []);
+        labelsK.push("Kls " + k); valsK.push(pct); colorsK.push(stLibK.libur ? "#94a3b8" : (pct >= 85 ? "#1d4ed8" : (pct >= 70 ? "#facc15" : "#dc2626")));
+        if (!stLibK.libur && pct < 80) { lowCount++; alerts.push(`<strong>Kelas ${k}</strong>: Kehadiran rendah (${pct}%).`); }
+        const stBadgeHtml = stLibK.libur
+          ? `<span class="badge badge-yellow">${stLibK.jenis === 'minggu' ? 'Minggu (Libur)' : 'Libur / Nonaktif'}</span>`
+          : `<span class="badge ${pct>=85?'badge-green':(pct>=70?'badge-yellow':'badge-red')}">${pct>=85?'Baik':(pct>=70?'Sedang':'Kurang')}</span>`;
+        return `<tr><td><strong>Kls ${k}</strong></td><td>${tot}</td><td>${h}</td><td>${s}</td><td>${i}</td><td>${a}</td><td><strong>${stLibK.libur ? '-' : pct + '%'}</strong></td><td>${stBadgeHtml}</td></tr>`;
       }).join("") || `<tr><td colspan="8" style="text-align:center;">Belum ada data rombel.</td></tr>`;
       document.getElementById("ksPerluPerhatian").textContent = lowCount;
 

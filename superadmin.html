@@ -4,12 +4,12 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <title>SAPA GREGED — Dashboard Super Admin Pusat</title>
-  <link rel="stylesheet" href="assets/style.css?v=7.7" />
+  <link rel="stylesheet" href="assets/style.css?v=7.8" />
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.4/dist/chart.umd.min.js"></script>
   <script src="https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js"></script>
   <script src="config.js"></script>
-  <script src="assets/app-core.js?v=7.7"></script>
+  <script src="assets/app-core.js?v=7.8"></script>
 </head>
 <body>
   <header class="topbar no-print">
@@ -36,7 +36,8 @@
       <button class="nav-item" onclick="switchTab('sa-admin', this)">Kelola Akun Admin Sekolah</button>
       <button class="nav-item" onclick="switchTab('sa-guru', this); loadGuruPerSekolahSa();">Kelola Guru Per Sekolah</button>
       <button class="nav-item" onclick="switchTab('sa-nfc', this); loadNfcSiswaSuperAdmin();">Daftar Kartu NFC Siswa</button>
-      <button class="nav-item" onclick="switchTab('sa-atp', this)">Master Materi Global (Topik &amp; Sub Topik)</button>
+      <button class="nav-item" onclick="switchTab('sa-atp', this)">Master Materi Global (Bab &amp; Topik)</button>
+      <button class="nav-item" onclick="switchTab('sa-struktur', this); loadStrukturMapelSa();">Struktur Mapel &amp; Minggu Efektif</button>
       <button class="nav-item" onclick="switchTab('sa-pengumuman', this)">Pengumuman Pusat</button>
       <button class="nav-item" onclick="switchTab('sa-tampilan', this)">Tampilan, Logo &amp; Google Drive</button>
       <button class="nav-item" onclick="switchTab('sa-arsip', this)">Arsip &amp; Reset Tahun Ajaran</button>
@@ -240,6 +241,99 @@
         </div>
       </section>
 
+
+      <!-- 4B. STRUKTUR MATA PELAJARAN (JP INTRA + KOKURIKULER) & MINGGU EFEKTIF SMT 1-2 -->
+      <section id="sa-struktur" class="tab-panel hidden">
+        <div class="card" style="border-left:5px solid #facc15;">
+          <div class="card-header">
+            <div class="card-title">Pengaturan Minggu Efektif Baku (Semester 1 &amp; Semester 2)</div>
+            <span class="badge badge-blue">Otomatis Sinkron ke Semua Guru</span>
+          </div>
+          <p style="font-size:13px;color:#475569;margin-bottom:12px;">
+            Minggu efektif yang ditetapkan di sini otomatis dipakai di Panel Guru saat menyusun <strong>Prota &amp; Promes</strong> serta perhitungan total JP, sehingga guru tidak perlu mengisi ulang secara manual.
+          </p>
+          <form id="formMingguEfektifSa" class="grid-3">
+            <div class="form-group">
+              <label>Minggu Efektif Semester 1 (Ganjil) *</label>
+              <input type="number" id="saMggSmt1" class="input" min="1" max="30" value="18" required />
+            </div>
+            <div class="form-group">
+              <label>Minggu Efektif Semester 2 (Genap) *</label>
+              <input type="number" id="saMggSmt2" class="input" min="1" max="30" value="18" required />
+            </div>
+            <div style="display:flex;align-items:flex-end;margin-bottom:14px;">
+              <button type="submit" class="btn btn-blue" style="width:100%;">Simpan Minggu Efektif</button>
+            </div>
+          </form>
+        </div>
+
+        <div class="card">
+          <div class="card-header">
+            <div class="card-title">Struktur Mata Pelajaran (JP Intrakurikuler + JP Kokurikuler Per Kelas)</div>
+            <div class="flex" style="gap:8px;flex-wrap:wrap;">
+              <button type="button" class="btn btn-yellow btn-sm" onclick="isiDefaultStrukturMapelSa()">Isi Default Kurikulum SD (Kls 1–6)</button>
+              <button type="button" class="btn btn-outline btn-sm" onclick="downloadFormatStrukturSa()">Format (.xlsx)</button>
+              <label class="btn btn-blue btn-sm" style="margin:0;">Upload (.xlsx)<input type="file" accept=".xlsx,.xls" class="hidden" onchange="uploadStrukturSaXlsx(this)" /></label>
+            </div>
+          </div>
+          <form id="formStrukturSa" class="grid-4">
+            <input type="hidden" id="strId" />
+            <div class="form-group">
+              <label>Kelas (1-6) *</label>
+              <select id="strKelas" class="input" required>
+                <option value="1">Kelas 1</option><option value="2">Kelas 2</option><option value="3" selected>Kelas 3</option>
+                <option value="4">Kelas 4</option><option value="5">Kelas 5</option><option value="6">Kelas 6</option>
+              </select>
+            </div>
+            <div class="form-group">
+              <label>Mata Pelajaran *</label>
+              <input id="strMapel" list="datalistMapelSa" class="input" placeholder="Matematika" required />
+              <datalist id="datalistMapelSa"></datalist>
+            </div>
+            <div class="form-group">
+              <label>JP Intrakurikuler / Mgg *</label>
+              <input type="number" id="strJpIntra" class="input" min="0" max="20" value="4" required />
+            </div>
+            <div class="form-group">
+              <label>JP Kokurikuler / Mgg *</label>
+              <input type="number" id="strJpKoku" class="input" min="0" max="20" value="1" required />
+            </div>
+            <div class="form-group">
+              <label>Urutan Tampil</label>
+              <input type="number" id="strUrutan" class="input" min="1" max="50" value="1" />
+            </div>
+            <div class="flex" style="gap:8px;align-items:flex-end;margin-bottom:14px;grid-column:span 3;">
+              <button type="submit" class="btn btn-blue">Simpan Struktur Mapel</button>
+              <button type="button" class="btn btn-outline" onclick="resetFormStrukturSa()">Reset</button>
+            </div>
+          </form>
+        </div>
+
+        <div class="card">
+          <div class="card-header">
+            <div class="card-title">Daftar Struktur Mata Pelajaran Baku (<span id="totStrukturSa">0</span>)</div>
+            <div class="flex" style="gap:8px;align-items:center;">
+              <select id="strFltKelas" class="input" style="width:150px;" onchange="renderStrukturMapelSa()">
+                <option value="">Semua Kelas</option>
+                <option value="1">Kelas 1</option><option value="2">Kelas 2</option><option value="3">Kelas 3</option>
+                <option value="4">Kelas 4</option><option value="5">Kelas 5</option><option value="6">Kelas 6</option>
+              </select>
+            </div>
+          </div>
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>Kelas</th><th>Mata Pelajaran</th><th>JP Intra/Mgg</th><th>JP Kokurikuler/Mgg</th>
+                  <th>Total JP/Mgg</th><th>Total Smt 1</th><th>Total Smt 2</th><th>Aksi</th>
+                </tr>
+              </thead>
+              <tbody id="tbStrukturSa"></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
       <!-- 5. PENGUMUMAN PUSAT (KE SEMUA / PILIH ADMIN, GURU, ORANG TUA) -->
       <section id="sa-pengumuman" class="tab-panel hidden">
         <div class="card">
@@ -401,6 +495,10 @@
         document.getElementById("sysFooter").value = sys.footer_text || "";
         document.getElementById("sysDriveUrl").value = sys.drive_bridge_url || "";
         document.getElementById("sysDriveFolder").value = sys.drive_root_folder_id || "";
+        SA.mingguSmt1 = Number(sys.minggu_efektif_smt1) || 18;
+        SA.mingguSmt2 = Number(sys.minggu_efektif_smt2) || 18;
+        if (document.getElementById("saMggSmt1")) document.getElementById("saMggSmt1").value = SA.mingguSmt1;
+        if (document.getElementById("saMggSmt2")) document.getElementById("saMggSmt2").value = SA.mingguSmt2;
         SA.logoList = Array.isArray(sys.logo_sekolah_list) ? sys.logo_sekolah_list : [];
         renderLogoListPreview();
       }
@@ -424,10 +522,11 @@
         const h = pList.filter(x => x.sekolah_id === sk.id && x.status === "H").length;
         const j = jList.filter(x => x.sekolah_id === sk.id).length;
         const pct = tot ? Math.round((h / tot) * 100) : 0;
-        const isLow = (tot === 0 || pct < 80 || j === 0);
+        const isMingguToday = window.isHariMingguISO(today);
+        const isLow = (tot === 0 || (!isMingguToday && pct < 80) || j === 0);
         if (isLow) {
           lowPerfCount++;
-          const r = []; if (tot === 0) r.push("0 Siswa"); else if (pct < 80) r.push(`Hadir ${pct}%`); if (j === 0) r.push("0 Jurnal");
+          const r = []; if (tot === 0) r.push("0 Siswa"); else if (!isMingguToday && pct < 80) r.push(`Hadir ${pct}%`); if (j === 0) r.push("0 Jurnal");
           alerts.push(`<strong>${sk.nama_sekolah}</strong>: ${r.join(" • ")}`);
         }
         labelsS.push(sk.nama_sekolah.replace(/^SD\s*Negeri\s*/i, "SDN ").slice(0, 18));
@@ -1075,6 +1174,156 @@
       const rows = list.slice((p - 1) * ps, p * ps);
       document.getElementById("tbSaArsip").innerHTML = rows.map(a => `<tr><td>${window.formatTanggalID(a.created_at)}</td><td><strong>${a.sekolah?.nama_sekolah||"-"}</strong></td><td>${a.tahun_ajaran}</td><td><span class="badge badge-blue">${a.tipe_arsip}</span></td><td>Siswa:${a.ringkasan?.siswa_aktif||0} | Presensi:${a.ringkasan?.total_presensi||0} | Eskul:${a.ringkasan?.total_eskul||0}</td></tr>`).join("") || `<tr><td colspan="5" style="text-align:center;">Belum ada arsip.</td></tr>`;
       window.renderPaginationBar("saArsipPagination", total, p, ps, "renderSaArsipPage");
+    }
+
+
+    // ==================== STRUKTUR MATA PELAJARAN & MINGGU EFEKTIF (SUPER ADMIN v7.8) ====================
+    let SA_STRUKTUR = [];
+
+    document.getElementById("formMingguEfektifSa").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const s1 = parseInt(document.getElementById("saMggSmt1").value, 10) || 18;
+      const s2 = parseInt(document.getElementById("saMggSmt2").value, 10) || 18;
+      const { error } = await window.sb.from("pengaturan_sistem").update({
+        minggu_efektif_smt1: s1, minggu_efektif_smt2: s2, updated_at: new Date().toISOString()
+      }).eq("id", 1);
+      if (error) return alert("Gagal menyimpan minggu efektif: " + error.message);
+      SA.mingguSmt1 = s1; SA.mingguSmt2 = s2;
+      renderStrukturMapelSa();
+      alert(`Minggu efektif baku tersimpan! (Semester 1: ${s1} minggu, Semester 2: ${s2} minggu)`);
+    });
+
+    async function loadStrukturMapelSa() {
+      const [{ data: rows }, { data: sys }] = await Promise.all([
+        window.sb.from("struktur_mapel").select("*").order("kelas").order("urutan").order("mata_pelajaran"),
+        window.sb.from("pengaturan_sistem").select("minggu_efektif_smt1, minggu_efektif_smt2").eq("id", 1).maybeSingle()
+      ]);
+      if (sys) {
+        SA.mingguSmt1 = Number(sys.minggu_efektif_smt1) || 18;
+        SA.mingguSmt2 = Number(sys.minggu_efektif_smt2) || 18;
+        document.getElementById("saMggSmt1").value = SA.mingguSmt1;
+        document.getElementById("saMggSmt2").value = SA.mingguSmt2;
+      }
+      SA_STRUKTUR = rows || [];
+      const mapelHints = [...new Set([
+        "Pendidikan Agama Islam", "Pendidikan Pancasila", "Bahasa Indonesia", "Matematika",
+        "IPAS", "PJOK", "Seni Budaya", "Bahasa Inggris", "Koding dan KA", "Bahasa Daerah",
+        ...(SA.globalAtpAll || []).map(x => x.mata_pelajaran).filter(Boolean)
+      ])].sort();
+      document.getElementById("datalistMapelSa").innerHTML = mapelHints.map(m => `<option value="${m}"></option>`).join("");
+      renderStrukturMapelSa();
+    }
+
+    function renderStrukturMapelSa() {
+      const fltK = document.getElementById("strFltKelas").value;
+      const m1 = SA.mingguSmt1 || 18, m2 = SA.mingguSmt2 || 18;
+      const list = SA_STRUKTUR
+        .filter(r => !fltK || String(r.kelas) === fltK)
+        .slice()
+        .sort((a, b) => Number(a.kelas) - Number(b.kelas) || (Number(a.urutan) - Number(b.urutan)) || String(a.mata_pelajaran).localeCompare(String(b.mata_pelajaran)));
+
+      document.getElementById("totStrukturSa").textContent = `${list.length} mapel`;
+      document.getElementById("tbStrukturSa").innerHTML = list.map(r => {
+        const intra = Number(r.jp_intrakurikuler) || 0;
+        const koku = Number(r.jp_kokurikuler) || 0;
+        const totMgg = intra + koku;
+        return `<tr>
+          <td><strong>Kelas ${r.kelas}</strong></td>
+          <td><strong>${r.mata_pelajaran}</strong></td>
+          <td>${intra} JP</td>
+          <td>${koku} JP</td>
+          <td><span class="badge badge-blue">${totMgg} JP/mgg</span></td>
+          <td><strong>${totMgg * m1} JP</strong><br><small style="color:#64748b;">(${intra*m1} + ${koku*m1})</small></td>
+          <td><strong>${totMgg * m2} JP</strong><br><small style="color:#64748b;">(${intra*m2} + ${koku*m2})</small></td>
+          <td style="white-space:nowrap;">
+            <button class="btn btn-outline btn-sm" onclick='editStrukturSa(${JSON.stringify(r).replace(/'/g,"&#39;")})'>Edit</button>
+            <button class="btn btn-danger btn-sm" onclick="hapusStrukturSa('${r.id}')">Hapus</button>
+          </td>
+        </tr>`;
+      }).join("") || `<tr><td colspan="8" style="text-align:center;">Belum ada Struktur Mata Pelajaran. Klik "Isi Default Kurikulum SD" atau tambahkan manual di atas.</td></tr>`;
+    }
+
+    function editStrukturSa(r) {
+      document.getElementById("strId").value = r.id;
+      document.getElementById("strKelas").value = r.kelas;
+      document.getElementById("strMapel").value = r.mata_pelajaran;
+      document.getElementById("strJpIntra").value = r.jp_intrakurikuler;
+      document.getElementById("strJpKoku").value = r.jp_kokurikuler;
+      document.getElementById("strUrutan").value = r.urutan || 1;
+    }
+    function resetFormStrukturSa() {
+      document.getElementById("formStrukturSa").reset();
+      document.getElementById("strId").value = "";
+    }
+    document.getElementById("formStrukturSa").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const id = document.getElementById("strId").value;
+      const payload = {
+        kelas: document.getElementById("strKelas").value.trim(),
+        mata_pelajaran: document.getElementById("strMapel").value.trim(),
+        jp_intrakurikuler: parseInt(document.getElementById("strJpIntra").value, 10) || 0,
+        jp_kokurikuler: parseInt(document.getElementById("strJpKoku").value, 10) || 0,
+        urutan: parseInt(document.getElementById("strUrutan").value, 10) || 1
+      };
+      const res = id
+        ? await window.sb.from("struktur_mapel").update(payload).eq("id", id)
+        : await window.sb.from("struktur_mapel").upsert(payload, { onConflict: "kelas,mata_pelajaran" });
+      if (res.error) return alert(res.error.message);
+      resetFormStrukturSa();
+      await loadStrukturMapelSa();
+    });
+    async function hapusStrukturSa(id) {
+      if (!confirm("Hapus baris struktur mata pelajaran ini?")) return;
+      await window.sb.from("struktur_mapel").delete().eq("id", id);
+      await loadStrukturMapelSa();
+    }
+    function downloadFormatStrukturSa() {
+      window.exportToXlsx("format_struktur_mapel.xlsx", {
+        Struktur_Mapel: [
+          { kelas: "3", mapel: "Matematika", jp_intrakurikuler: 5, jp_kokurikuler: 1, urutan: 4 },
+          { kelas: "3", mapel: "Bahasa Indonesia", jp_intrakurikuler: 6, jp_kokurikuler: 1, urutan: 3 }
+        ]
+      });
+    }
+    async function uploadStrukturSaXlsx(input) {
+      const file = input.files[0]; if (!file) return;
+      try {
+        const rows = await window.readXlsxFile(file);
+        const payload = rows.map((r, idx) => ({
+          kelas: String(r.kelas || r.Kelas || "3").trim(),
+          mata_pelajaran: String(r.mapel || r.Mapel || r.mata_pelajaran || "").trim(),
+          jp_intrakurikuler: parseInt(r.jp_intrakurikuler ?? r.jp_intra ?? r.JP_Intra ?? 0, 10) || 0,
+          jp_kokurikuler: parseInt(r.jp_kokurikuler ?? r.jp_koku ?? r.JP_Kokurikuler ?? 0, 10) || 0,
+          urutan: parseInt(r.urutan || (idx + 1), 10) || (idx + 1)
+        })).filter(x => x.mata_pelajaran);
+        if (!payload.length) return alert("Tidak ada baris valid. Pastikan kolom: kelas, mapel, jp_intrakurikuler, jp_kokurikuler.");
+        const { error } = await window.sb.from("struktur_mapel").upsert(payload, { onConflict: "kelas,mata_pelajaran" });
+        if (error) throw error;
+        alert(`Berhasil mengunggah ${payload.length} struktur mata pelajaran!`);
+        await loadStrukturMapelSa();
+      } catch (err) { alert("Gagal upload: " + err.message); }
+      finally { input.value = ""; }
+    }
+    async function isiDefaultStrukturMapelSa() {
+      if (!confirm("Isi / perbarui struktur JP baku Kurikulum Merdeka SD untuk Kelas 1 sampai 6?")) return;
+      const base = [
+        ["1", [["Pendidikan Agama Islam",3,1],["Pendidikan Pancasila",4,1],["Bahasa Indonesia",6,2],["Matematika",4,1],["PJOK",3,1],["Seni Budaya",3,1]]],
+        ["2", [["Pendidikan Agama Islam",3,1],["Pendidikan Pancasila",4,1],["Bahasa Indonesia",7,2],["Matematika",5,1],["PJOK",3,1],["Seni Budaya",3,1]]],
+        ["3", [["Pendidikan Agama Islam",3,1],["Pendidikan Pancasila",4,1],["Bahasa Indonesia",6,1],["Matematika",5,1],["IPAS",5,1],["PJOK",3,1],["Seni Budaya",3,1],["Bahasa Inggris",2,0],["Koding dan KA",2,0]]],
+        ["4", [["Pendidikan Agama Islam",3,1],["Pendidikan Pancasila",4,1],["Bahasa Indonesia",6,1],["Matematika",5,1],["IPAS",5,1],["PJOK",3,1],["Seni Budaya",3,1],["Bahasa Inggris",2,0],["Koding dan KA",2,0]]],
+        ["5", [["Pendidikan Agama Islam",3,1],["Pendidikan Pancasila",4,1],["Bahasa Indonesia",6,1],["Matematika",5,1],["IPAS",5,1],["PJOK",3,1],["Seni Budaya",3,1],["Bahasa Inggris",2,0],["Koding dan KA",2,0]]],
+        ["6", [["Pendidikan Agama Islam",3,1],["Pendidikan Pancasila",4,1],["Bahasa Indonesia",6,1],["Matematika",5,1],["IPAS",5,1],["PJOK",3,1],["Seni Budaya",3,1],["Bahasa Inggris",2,0],["Koding dan KA",2,0]]]
+      ];
+      const payload = [];
+      base.forEach(([kls, items]) => {
+        items.forEach(([mp, intra, koku], i) => {
+          payload.push({ kelas: kls, mata_pelajaran: mp, jp_intrakurikuler: intra, jp_kokurikuler: koku, urutan: i + 1 });
+        });
+      });
+      const { error } = await window.sb.from("struktur_mapel").upsert(payload, { onConflict: "kelas,mata_pelajaran" });
+      if (error) return alert(error.message);
+      alert("Struktur Mapel Default Kurikulum Merdeka SD (Kelas 1–6) berhasil diisi!");
+      await loadStrukturMapelSa();
     }
 
     async function logout() { await window.sb.auth.signOut(); window.location.href = "index.html"; }

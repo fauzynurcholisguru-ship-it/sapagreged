@@ -4,10 +4,10 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <title>SAPA GREGED — Portal Orang Tua</title>
-  <link rel="stylesheet" href="assets/style.css?v=7.7" />
+  <link rel="stylesheet" href="assets/style.css?v=7.8" />
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <script src="config.js"></script>
-  <script src="assets/app-core.js?v=7.7"></script>
+  <script src="assets/app-core.js?v=7.8"></script>
 </head>
 <body>
   <header class="topbar no-print">
@@ -244,9 +244,16 @@
         tBadge.textContent = labelSt;
         tBadge.className = "badge " + (todayRec.status === "H" ? "badge-green" : (todayRec.status === "A" ? "badge-red" : "badge-yellow"));
       } else {
-        tText.textContent = "Belum Tap / Belum Ada Presensi Hari Ini";
-        tBadge.textContent = "Belum Tap";
-        tBadge.className = "badge badge-red";
+        const libToday = d.libur_hari_ini || (window.isHariMingguISO(todayIso) ? { libur: true, jenis: "minggu", alasan: "Hari Minggu (Libur Sekolah)" } : { libur: false });
+        if (libToday && libToday.libur) {
+          tText.textContent = libToday.alasan || "Hari Libur / Absensi Dimatikan Sekolah";
+          tBadge.textContent = libToday.jenis === "minggu" ? "Hari Minggu" : "Libur / Nonaktif";
+          tBadge.className = "badge badge-yellow";
+        } else {
+          tText.textContent = "Belum Tap / Belum Ada Presensi Hari Ini";
+          tBadge.textContent = "Belum Tap";
+          tBadge.className = "badge badge-red";
+        }
       }
 
       // Cek Kunci Absensi dari Super Admin

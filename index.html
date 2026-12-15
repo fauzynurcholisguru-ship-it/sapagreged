@@ -4,10 +4,10 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <title>SAPA GREGED — Sistem Absensi dan Pengelolaan Administrasi Guru</title>
-  <link rel="stylesheet" href="assets/style.css?v=7.7" />
+  <link rel="stylesheet" href="assets/style.css?v=7.8" />
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <script src="config.js"></script>
-  <script src="assets/app-core.js?v=7.7"></script>
+  <script src="assets/app-core.js?v=7.8"></script>
 </head>
 <body class="portal-page">
   <header class="portal-header">
@@ -144,7 +144,7 @@
           <select id="regPeran" class="input" onchange="toggleRegMapel()"><option value="Guru Kelas">Guru Kelas</option><option value="Guru Mapel">Guru Mapel</option></select>
         </div>
         <div class="form-group"><label>Kelas Pengampu *</label><input id="regKelas" class="input" value="3A" required /></div>
-        <div id="wrapRegMapel" class="form-group hidden" style="grid-column:1/-1;"><label>Mata Pelajaran Pengampu</label><input id="regMapel" class="input" placeholder="Contoh: PJOK, PAI" /></div>
+        <div id="wrapRegMapel" class="form-group hidden" style="grid-column:1/-1;"><label>Mata Pelajaran Pengampu</label><input id="regMapel" class="input" placeholder="Contoh: PJOK, Bahasa Inggris (pisahkan koma jika 2+ mapel)" /></div>
         <div id="regMsg" class="alert-box hidden" style="grid-column:1/-1;"></div>
         <div style="grid-column:1/-1;"><button type="submit" id="btnDaftar" class="btn btn-yellow" style="width:100%;">Daftarkan Akun Guru</button></div>
       </form>

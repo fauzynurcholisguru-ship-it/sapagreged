@@ -4,11 +4,11 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <title>SAPA GREGED — Panel Admin Sekolah</title>
-  <link rel="stylesheet" href="assets/style.css?v=7.7" />
+  <link rel="stylesheet" href="assets/style.css?v=7.8" />
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <script src="https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js"></script>
   <script src="config.js"></script>
-  <script src="assets/app-core.js?v=7.7"></script>
+  <script src="assets/app-core.js?v=7.8"></script>
 </head>
 <body>
   <header class="topbar no-print">
@@ -34,6 +34,7 @@
       <button class="nav-item" onclick="switchTab('adm-siswa', this)">Data Siswa &amp; Roll Mutasi</button>
       <button class="nav-item" onclick="switchTab('adm-guru', this)">Kelola Akun Guru &amp; Kepsek</button>
       <button class="nav-item" onclick="switchTab('adm-eskul', this)">Eskul &amp; Kokurikuler</button>
+      <button class="nav-item" onclick="switchTab('adm-libur', this); loadAdminLibur();">Hari Libur &amp; Matikan Absen</button>
       <button class="nav-item" onclick="switchTab('adm-pengumuman', this)">Pengumuman Sekolah</button>
       <button class="nav-item" onclick="switchTab('adm-arsip', this)">Arsip &amp; Backup Tahunan</button>
     </aside>
@@ -157,7 +158,11 @@
               <select id="ngPeran" class="input" onchange="onNgPeranChange()"><option value="Guru Kelas">Guru Kelas (Wali Kelas)</option><option value="Guru Mapel">Guru Mapel</option><option value="Kepala Sekolah">Kepala Sekolah</option></select>
             </div>
             <div id="wrapNgKelas" class="form-group"><label>Kelas Ampu</label><input id="ngKelas" class="input" value="3A" placeholder="Contoh: 3A atau 1,2,3,4,5,6" /></div>
-            <div id="wrapNgMapel" class="form-group hidden"><label>Mapel Ampu (Khusus Guru Mapel)</label><input id="ngMapel" class="input" placeholder="Contoh: PJOK, Pendidikan Agama Islam" /></div>
+            <div id="wrapNgMapel" class="form-group hidden" style="grid-column:1/-1;">
+              <label>Mapel Ampu — Khusus Guru Mapel (Bisa pilih 2 mapel atau lebih)</label>
+              <div id="admMultiMapelChecks" class="chip-check-grid" style="margin-bottom:8px;"></div>
+              <input id="ngMapel" class="input" placeholder="Otomatis terisi dari ceklis di atas, atau ketik pisahkan koma (Contoh: PJOK, Bahasa Inggris)" />
+            </div>
             <div style="display:flex;align-items:flex-end;margin-bottom:14px;">
               <button type="submit" id="btnAddGuru" class="btn btn-blue" style="width:100%;">Buat Akun</button>
             </div>
@@ -209,6 +214,52 @@
             <table>
               <thead><tr><th>Jenis</th><th>Nama Kegiatan</th><th>Pembina</th><th>Status</th><th>Aksi</th></tr></thead>
               <tbody id="tbAdmEskul"></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+
+      <!-- 3C. PENGATURAN HARI LIBUR & MATIKAN ABSENSI (CEKLIS KELAS DEFAULT SEMUA KELAS) -->
+      <section id="adm-libur" class="tab-panel hidden">
+        <div class="card" style="border-left:5px solid #facc15;">
+          <div class="card-header">
+            <div class="card-title">Matikan Absensi / Jadwal Hari Libur &amp; Kegiatan Sekolah</div>
+            <span class="badge badge-yellow">Hari Minggu Otomatis Libur</span>
+          </div>
+          <p style="font-size:13px;color:#475569;margin-bottom:14px;">
+            <strong>Hari Minggu otomatis tidak dihitung absensi.</strong> Gunakan form ini jika pada hari kerja (misal besok) ada kegiatan <em>Rapat Dewan Guru, Libur Nasional, Classmeeting,</em> atau kegiatan khusus agar absensi dimatikan pada tanggal tersebut.
+          </p>
+          <form id="formLiburAdm" class="grid-2">
+            <div class="form-group">
+              <label>Tanggal Absensi Dimatikan *</label>
+              <input type="date" id="libTgl" class="input" required />
+            </div>
+            <div class="form-group">
+              <label>Keterangan / Alasan *</label>
+              <input type="text" id="libKet" class="input" placeholder="Contoh: Rapat Dewan Guru / Libur Hari Besar" required />
+            </div>
+            <div class="form-group" style="grid-column:1/-1;">
+              <div class="flex-between" style="margin-bottom:6px;">
+                <label style="margin:0;">Pilih Kelas yang Dimatikan Absennya:</label>
+                <label style="display:inline-flex;align-items:center;gap:6px;font-weight:700;color:#1d4ed8;cursor:pointer;">
+                  <input type="checkbox" id="chkLibSemuaKelas" checked onchange="toggleLibSemuaKelas(this)" /> Semua Kelas (Default)
+                </label>
+              </div>
+              <div id="libKelasCheckWrap" class="chip-check-grid"></div>
+            </div>
+            <div style="grid-column:1/-1;">
+              <button type="submit" class="btn btn-blue">Matikan Absensi pada Tanggal Ini</button>
+            </div>
+          </form>
+        </div>
+
+        <div class="card">
+          <div class="card-header"><div class="card-title">Daftar Tanggal Absensi Dimatikan / Hari Libur Sekolah</div></div>
+          <div class="table-wrap">
+            <table>
+              <thead><tr><th>Tanggal</th><th>Keterangan / Alasan</th><th>Kelas Terdampak</th><th>Aksi</th></tr></thead>
+              <tbody id="tbAdmLibur"></tbody>
             </table>
           </div>
         </div>
@@ -306,7 +357,7 @@
       }
 
       window.muatPengumumanBanner("admPengumumanBanner", "admin", ADM.sekolah.id);
-      await Promise.all([loadAdminSiswa(), loadAdminGuru(), loadAdminEskul(), loadAdminPengumuman(), loadAdminArsip()]);
+      await Promise.all([loadAdminSiswa(), loadAdminGuru(), loadAdminEskul(), loadAdminPengumuman(), loadAdminArsip(), loadAdminLibur(), initAdmMultiMapelChecks()]);
     }
 
     function switchTab(id, btn) {
@@ -610,6 +661,90 @@
       if (!confirm(`Hapus kegiatan "${nama}"? Nilai siswa pada kegiatan ini juga akan ikut terhapus.`)) return;
       await window.sb.from("master_eskul_kokurikuler").delete().eq("id", id);
       await loadAdminEskul();
+    }
+
+
+    // ==================== MULTI-MAPEL CHECKLIST GURU MAPEL (ADMIN v7.8) ====================
+    async function initAdmMultiMapelChecks() {
+      const { data } = await window.sb.from("struktur_mapel").select("mata_pelajaran").order("urutan");
+      const mapels = [...new Set([
+        "Pendidikan Agama Islam", "PJOK", "Bahasa Inggris", "Koding dan KA",
+        "Seni Budaya", "Bahasa Daerah", "Matematika", "IPAS", "Bahasa Indonesia", "Pendidikan Pancasila",
+        ...(data || []).map(x => x.mata_pelajaran).filter(Boolean)
+      ])];
+      const wrap = document.getElementById("admMultiMapelChecks");
+      if (!wrap) return;
+      wrap.innerHTML = mapels.map(m => `
+        <label class="chip-check-item">
+          <input type="checkbox" class="chk-adm-mapel" value="${m.replace(/"/g,'&quot;')}" onchange="syncAdmMultiMapelInput()" />
+          <span>${m}</span>
+        </label>`).join("");
+    }
+    function syncAdmMultiMapelInput() {
+      const picked = [...document.querySelectorAll(".chk-adm-mapel:checked")].map(c => c.value);
+      document.getElementById("ngMapel").value = picked.join(", ");
+    }
+
+    // ==================== HARI LIBUR & MATIKAN ABSENSI (ADMIN v7.8) ====================
+    function renderLiburKelasChecks() {
+      const kelasSet = [...new Set((ADM.siswaAll || []).filter(s => s.status === "AKTIF").map(s => s.kelas).filter(Boolean))].sort();
+      const list = kelasSet.length ? kelasSet : ["1","2","3","4","5","6"];
+      const wrap = document.getElementById("libKelasCheckWrap");
+      if (!wrap) return;
+      const isAll = document.getElementById("chkLibSemuaKelas").checked;
+      wrap.innerHTML = list.map(k => `
+        <label class="chip-check-item">
+          <input type="checkbox" class="chk-lib-kelas" value="${k}" ${isAll ? "checked" : ""} onchange="onSingleLibKelasToggle()" />
+          <span>Kelas ${k}</span>
+        </label>`).join("");
+    }
+    function toggleLibSemuaKelas(el) {
+      document.querySelectorAll(".chk-lib-kelas").forEach(c => c.checked = el.checked);
+    }
+    function onSingleLibKelasToggle() {
+      const all = [...document.querySelectorAll(".chk-lib-kelas")];
+      const checked = all.filter(c => c.checked);
+      document.getElementById("chkLibSemuaKelas").checked = all.length > 0 && checked.length === all.length;
+    }
+    async function loadAdminLibur() {
+      const tglInp = document.getElementById("libTgl");
+      if (tglInp && !tglInp.value) {
+        const besok = new Date(); besok.setDate(besok.getDate() + 1);
+        const offset = besok.getTimezoneOffset() * 60000;
+        tglInp.value = new Date(besok.getTime() - offset).toISOString().slice(0, 10);
+      }
+      renderLiburKelasChecks();
+      const { data } = await window.sb.from("hari_libur_absensi")
+        .select("*").eq("sekolah_id", ADM.sekolah.id).order("tanggal", { ascending: false });
+      document.getElementById("tbAdmLibur").innerHTML = (data || []).map(l => `
+        <tr>
+          <td><strong>${window.formatTanggalID(l.tanggal)}</strong></td>
+          <td>${l.keterangan || "-"}</td>
+          <td>${l.semua_kelas ? '<span class="badge badge-blue">Semua Kelas</span>' : (l.kelas_list || []).map(k => `<span class="badge badge-yellow" style="margin:2px;">Kls ${k}</span>`).join("")}</td>
+          <td><button class="btn btn-danger btn-sm" onclick="hapusLiburAdm('${l.id}')">Aktifkan Kembali</button></td>
+        </tr>`).join("") || `<tr><td colspan="4" style="text-align:center;color:#64748b;">Belum ada tanggal libur / absen dimatikan. (Hari Minggu otomatis libur).</td></tr>`;
+    }
+    document.getElementById("formLiburAdm").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const tgl = document.getElementById("libTgl").value;
+      const ket = document.getElementById("libKet").value.trim();
+      const allBoxes = [...document.querySelectorAll(".chk-lib-kelas")];
+      const picked = allBoxes.filter(c => c.checked).map(c => c.value);
+      const semuaKelas = document.getElementById("chkLibSemuaKelas").checked || (allBoxes.length > 0 && picked.length === allBoxes.length);
+      if (!semuaKelas && !picked.length) return alert("Pilih minimal satu kelas atau centang Semua Kelas.");
+      const { error } = await window.sb.from("hari_libur_absensi").upsert({
+        sekolah_id: ADM.sekolah.id, tanggal: tgl, keterangan: ket,
+        semua_kelas: semuaKelas, kelas_list: semuaKelas ? [] : picked, dibuat_oleh: ADM.profil.id
+      }, { onConflict: "sekolah_id,tanggal" });
+      if (error) return alert(error.message);
+      document.getElementById("libKet").value = "";
+      alert(`Absensi pada ${window.formatTanggalID(tgl)} berhasil dimatikan (${semuaKelas ? 'Semua Kelas' : 'Kelas ' + picked.join(', ')}).`);
+      await loadAdminLibur();
+    });
+    async function hapusLiburAdm(id) {
+      if (!confirm("Aktifkan kembali absensi pada tanggal tersebut?")) return;
+      await window.sb.from("hari_libur_absensi").delete().eq("id", id);
+      await loadAdminLibur();
     }
 
     async function logout() { await window.sb.auth.signOut(); window.location.href = "index.html"; }
