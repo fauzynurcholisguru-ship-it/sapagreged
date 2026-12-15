@@ -317,18 +317,27 @@
     });
   };
 
-  // Download Dokumen Versi Microsoft Word (.doc)
+  // Download Dokumen Versi Microsoft Word (.doc) dengan format rapi
   window.downloadAsDoc = function (filename, htmlContent) {
     const cleanName = String(filename || "Dokumen_SAPA_GREGED").replace(/[\\/:*?"<>|]/g, "_") + ".doc";
     const wordHtml = `
       <html xmlns:o='urn:schemas-microsoft-com:office:office' xmlns:w='urn:schemas-microsoft-com:office:word' xmlns='http://www.w3.org/TR/REC-html40'>
       <head><meta charset='utf-8'><title>${cleanName}</title>
       <style>
-        body { font-family: 'Times New Roman', serif; font-size: 11pt; color: #000; }
-        table { width: 100%; border-collapse: collapse; margin-top: 8px; }
-        th, td { border: 1px solid #000; padding: 4px 6px; }
+        @page { size: 215mm 330mm; margin: 15mm 18mm; }
+        body { font-family: 'Times New Roman', serif; font-size: 11pt; line-height: 1.45; color: #000; }
+        table { width: 100%; border-collapse: collapse; margin: 8px 0 12px; font-size: 10.5pt; }
+        th, td { border: 1px solid #000; padding: 5px 7px; vertical-align: top; }
+        th { background-color: #e2e8f0; font-weight: bold; text-align: left; }
         .kop-surat { text-align: center; border-bottom: 3px double #000; padding-bottom: 8px; margin-bottom: 12px; }
         .print-title { text-align: center; font-weight: bold; font-size: 13pt; margin: 10px 0 14px; text-transform: uppercase; }
+        .doc-h2 { font-size: 11.5pt; font-weight: bold; text-transform: uppercase; background-color: #f1f5f9; border-left: 4px solid #1e3a8a; padding: 5px 8px; margin: 14px 0 8px; }
+        .doc-h3 { font-size: 11pt; font-weight: bold; margin: 10px 0 5px; color: #0f172a; }
+        .doc-p { margin: 0 0 6px; text-align: justify; }
+        .doc-list { margin: 4px 0 8px 22px; padding: 0; }
+        .doc-list li { margin-bottom: 4px; text-align: justify; }
+        .doc-hr { border: 0; border-top: 1px solid #94a3b8; margin: 10px 0; }
+        .ttd-grid { width: 100%; margin-top: 24px; }
       </style></head><body>${htmlContent}</body></html>`;
     const blob = new Blob(['\ufeff', wordHtml], { type: 'application/msword' });
     const url = URL.createObjectURL(blob);
@@ -547,6 +556,159 @@
         <div class="page-info">Menampilkan ${startIdx}–${endIdx} dari ${totalItems} data (Halaman ${page} / ${totalPages})</div>
         <div class="page-controls">${btns}</div>
       </div>`;
+  };
+
+
+  // ==================== SORTING NATURAL MASTER MATERI (SESUAI URUTAN EXCEL & BAB — v7.7) ====================
+  window.parseBabOrder = function (babStr) {
+    const s = String(babStr || "").trim();
+    if (!s) return { num: 999999, raw: "" };
+    const m = s.match(/\d+/);
+    if (m) return { num: parseInt(m[0], 10), raw: s.toLowerCase() };
+    // Dukungan angka Romawi sederhana (I - XX)
+    const romanMatch = s.match(/\b(XX|XIX|XVIII|XVII|XVI|XV|XIV|XIII|XII|XI|X|IX|VIII|VII|VI|V|IV|III|II|I)\b/i);
+    if (romanMatch) {
+      const rMap = { I:1, II:2, III:3, IV:4, V:5, VI:6, VII:7, VIII:8, IX:9, X:10, XI:11, XII:12, XIII:13, XIV:14, XV:15, XVI:16, XVII:17, XVIII:18, XIX:19, XX:20 };
+      const val = rMap[romanMatch[1].toUpperCase()];
+      if (val) return { num: val, raw: s.toLowerCase() };
+    }
+    return { num: 999998, raw: s.toLowerCase() };
+  };
+
+  window.sortMasterMateri = function (list) {
+    return (list || []).slice().sort((a, b) => {
+      // 1. Kelas (numerik: 1, 2, 3, 4, 5, 6)
+      const kA = parseInt(String(a.kelas || "").match(/\d+/)?.[0] || "99", 10);
+      const kB = parseInt(String(b.kelas || "").match(/\d+/)?.[0] || "99", 10);
+      if (kA !== kB) return kA - kB;
+
+      // 2. Mata Pelajaran (alfabetis konsisten)
+      const mCmp = String(a.mata_pelajaran || "").localeCompare(String(b.mata_pelajaran || ""), "id", { sensitivity: "base" });
+      if (mCmp !== 0) return mCmp;
+
+      // 3. Bab (natural numeric: Bab 1 kumpul dengan Bab 1, Bab 2 dengan Bab 2, dst.)
+      const babA = window.parseBabOrder(a.bab);
+      const babB = window.parseBabOrder(b.bab);
+      if (babA.num !== babB.num) return babA.num - babB.num;
+      if (babA.raw !== babB.raw) return babA.raw.localeCompare(babB.raw, "id", { numeric: true });
+
+      // 4. Urutan baris persis dari Excel (kolom urutan)
+      const uA = Number(a.urutan) > 0 ? Number(a.urutan) : 9999999;
+      const uB = Number(b.urutan) > 0 ? Number(b.urutan) : 9999999;
+      if (uA !== uB) return uA - uB;
+
+      // 5. Waktu input (created_at ascending)
+      const tA = String(a.created_at || "");
+      const tB = String(b.created_at || "");
+      if (tA !== tB) return tA.localeCompare(tB);
+
+      return String(a.id || "").localeCompare(String(b.id || ""));
+    });
+  };
+
+  // ==================== FORMATTER MARKDOWN AI -> HTML DOKUMEN RESMI RAPI (v7.7) ====================
+  window.formatAiMarkdownToHtml = function (rawText) {
+    if (!rawText) return "";
+    const esc = (s) => String(s || "")
+      .replace(/&/g, "&amp;")
+      .replace(/</g, "&lt;")
+      .replace(/>/g, "&gt;");
+
+    const inlineFmt = (s) => {
+      let t = esc(s);
+      // Bold **text** dan __text__
+      t = t.replace(/\*\*([^*]+?)\*\*/g, "<strong>$1</strong>");
+      t = t.replace(/__([^_]+?)__/g, "<strong>$1</strong>");
+      // Italic *text*
+      t = t.replace(/(^|[^\*])\*([^\*\n]+?)\*(?!\*)/g, "$1<em>$2</em>");
+      // Inline code
+      t = t.replace(/`([^`]+)`/g, "<code>$1</code>");
+      return t;
+    };
+
+    const lines = String(rawText).replace(/\r\n/g, "\n").split("\n");
+    const out = [];
+    let i = 0;
+
+    const isTableSep = (line) => /^\s*\|?[\s:\-]+(\|[\s:\-]+)+\|?\s*$/.test(line);
+    const parseTableRow = (line) => {
+      let s = line.trim();
+      if (s.startsWith("|")) s = s.slice(1);
+      if (s.endsWith("|")) s = s.slice(0, -1);
+      return s.split("|").map(c => c.trim());
+    };
+
+    while (i < lines.length) {
+      const line = lines[i];
+      const trimmed = line.trim();
+
+      if (!trimmed) { i++; continue; }
+
+      // Horizontal Rule
+      if (/^([-*_]){3,}$/.test(trimmed)) {
+        out.push(`<hr class="doc-hr" />`);
+        i++; continue;
+      }
+
+      // Markdown Table
+      if (trimmed.includes("|") && i + 1 < lines.length && isTableSep(lines[i + 1])) {
+        const headers = parseTableRow(trimmed);
+        i += 2;
+        const bodyRows = [];
+        while (i < lines.length && lines[i].trim() && lines[i].includes("|")) {
+          if (!isTableSep(lines[i])) bodyRows.push(parseTableRow(lines[i]));
+          i++;
+        }
+        const thead = `<thead><tr>${headers.map(h => `<th>${inlineFmt(h)}</th>`).join("")}</tr></thead>`;
+        const tbody = `<tbody>${bodyRows.map(r => `<tr>${headers.map((_, ci) => `<td>${inlineFmt(r[ci] || "")}</td>`).join("")}</tr>`).join("")}</tbody>`;
+        out.push(`<table class="doc-table">${thead}${tbody}</table>`);
+        continue;
+      }
+
+      // Headings (#, ##, ###, ####)
+      const hMatch = trimmed.match(/^(#{1,4})\s+(.+)$/);
+      if (hMatch) {
+        const lvl = hMatch[1].length;
+        const text = hMatch[2].replace(/#+\s*$/, "").trim();
+        if (lvl <= 2) out.push(`<div class="doc-h2">${inlineFmt(text)}</div>`);
+        else out.push(`<div class="doc-h3">${inlineFmt(text)}</div>`);
+        i++; continue;
+      }
+
+      // Heading bergaya huruf besar penuh dengan awalan A. / B. / I. / II. (tanpa #)
+      if (/^([A-Z]|I{1,3}|IV|V|VI{0,3}|IX|X)\.\s+[A-Z0-9\s,&/()-]{4,}$/.test(trimmed) && !trimmed.includes(":")) {
+        out.push(`<div class="doc-h2">${inlineFmt(trimmed)}</div>`);
+        i++; continue;
+      }
+
+      // Ordered List (1. ... atau 1) ...)
+      if (/^\d+[.)]\s+/.test(trimmed)) {
+        const items = [];
+        while (i < lines.length && /^\s*\d+[.)]\s+/.test(lines[i])) {
+          items.push(lines[i].replace(/^\s*\d+[.)]\s+/, "").trim());
+          i++;
+        }
+        out.push(`<ol class="doc-list">${items.map(it => `<li>${inlineFmt(it)}</li>`).join("")}</ol>`);
+        continue;
+      }
+
+      // Unordered List (- ... atau * ... atau • ...)
+      if (/^[-*•]\s+/.test(trimmed)) {
+        const items = [];
+        while (i < lines.length && /^\s*[-*•]\s+/.test(lines[i])) {
+          items.push(lines[i].replace(/^\s*[-*•]\s+/, "").trim());
+          i++;
+        }
+        out.push(`<ul class="doc-list">${items.map(it => `<li>${inlineFmt(it)}</li>`).join("")}</ul>`);
+        continue;
+      }
+
+      // Paragraf biasa
+      out.push(`<p class="doc-p">${inlineFmt(trimmed)}</p>`);
+      i++;
+    }
+
+    return `<div class="doc-formatted">${out.join("")}</div>`;
   };
 
 })();

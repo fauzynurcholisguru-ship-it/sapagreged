@@ -346,3 +346,96 @@ tr:hover td { background: var(--blue-50); }
   body.print-landscape .ttd-grid { margin-top: 16px; font-size: 9.5pt; }
   body.print-landscape .ttd-space { height: 46px; }
 }
+
+
+/* ==================== FORMAT DOKUMEN MODUL AJAR & PERANGKAT AI RAPI (v7.7) ==================== */
+.ai-preview-paper {
+  background: #ffffff;
+  border: 1.5px solid var(--blue-100);
+  border-radius: 12px;
+  padding: 26px 28px;
+  box-shadow: 0 4px 18px rgba(30, 58, 138, 0.06);
+  font-family: 'Times New Roman', Georgia, serif;
+  font-size: 14.5px;
+  line-height: 1.6;
+  color: #0f172a;
+  max-height: 620px;
+  overflow-y: auto;
+}
+.doc-formatted .doc-h2 {
+  font-size: 14px;
+  font-weight: 800;
+  text-transform: uppercase;
+  color: #1e3a8a;
+  background: #eff6ff;
+  border-left: 4px solid #1d4ed8;
+  padding: 6px 10px;
+  margin: 16px 0 8px;
+  border-radius: 0 6px 6px 0;
+  page-break-after: avoid;
+}
+.doc-formatted .doc-h3 {
+  font-size: 13.5px;
+  font-weight: 700;
+  color: #0f172a;
+  margin: 11px 0 5px;
+  page-break-after: avoid;
+}
+.doc-formatted .doc-p {
+  margin: 0 0 7px;
+  text-align: justify;
+}
+.doc-formatted .doc-list {
+  margin: 4px 0 10px 22px;
+  padding: 0;
+}
+.doc-formatted .doc-list li {
+  margin-bottom: 4px;
+  text-align: justify;
+}
+.doc-formatted .doc-hr {
+  border: 0;
+  border-top: 1.5px solid #cbd5e1;
+  margin: 12px 0;
+}
+.doc-formatted table.doc-table {
+  width: 100%;
+  border-collapse: collapse;
+  margin: 8px 0 14px;
+  font-size: 13px;
+}
+.doc-formatted table.doc-table th,
+.doc-formatted table.doc-table td {
+  border: 1px solid #475569;
+  padding: 6px 9px;
+  vertical-align: top;
+  text-align: left;
+}
+.doc-formatted table.doc-table th {
+  background: #e2e8f0;
+  color: #0f172a;
+  font-weight: 700;
+}
+
+@media print {
+  #print-area .doc-formatted { font-size: 10.5pt; line-height: 1.45; }
+  #print-area .doc-formatted .doc-h2 {
+    font-size: 11pt;
+    color: #000 !important;
+    background: #f1f5f9 !important;
+    border-left: 3.5px solid #000 !important;
+    padding: 4px 8px;
+    margin: 12px 0 6px;
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+  }
+  #print-area .doc-formatted .doc-h3 { font-size: 10.5pt; color: #000 !important; margin: 8px 0 4px; }
+  #print-area .doc-formatted table.doc-table { font-size: 9.8pt; page-break-inside: auto; }
+  #print-area .doc-formatted table.doc-table tr { page-break-inside: avoid; }
+  #print-area .doc-formatted table.doc-table th {
+    background: #e2e8f0 !important;
+    color: #000 !important;
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+  }
+}
