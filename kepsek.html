@@ -4,12 +4,12 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <title>SAPA GREGED — Dashboard Kepala Sekolah</title>
-  <link rel="stylesheet" href="assets/style.css?v=7.5" />
+  <link rel="stylesheet" href="assets/style.css?v=7.6" />
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.4/dist/chart.umd.min.js"></script>
   <script src="https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js"></script>
   <script src="config.js"></script>
-  <script src="assets/app-core.js?v=7.5"></script>
+  <script src="assets/app-core.js?v=7.6"></script>
 </head>
 <body>
   <header class="topbar no-print">
@@ -364,7 +364,7 @@
       const ps = 10, total = KS_JURNAL_ALL.length;
       const p = Math.min(Math.max(1, page || 1), Math.max(1, Math.ceil(total / ps)));
       const rows = KS_JURNAL_ALL.slice((p - 1) * ps, p * ps);
-      document.getElementById("tbKsJurnal").innerHTML = rows.map(j => `<tr><td>${window.formatTanggalID(j.tanggal)}</td><td><strong>${j.kelas}</strong></td><td>${j.profil_pengguna?.nama_lengkap||"-"}</td><td>${j.mapel}</td><td>${j.topik||j.materi||"-"}</td><td>${j.tp||"-"}<br><small style="color:#475569;">${j.sub_topik||j.atp||""}</small></td><td><span class="badge ${j.status_tuntas==='Tuntas'?'badge-green':'badge-yellow'}">${j.status_tuntas}</span></td></tr>`).join("") || `<tr><td colspan="7" style="text-align:center;">Belum ada jurnal.</td></tr>`;
+      document.getElementById("tbKsJurnal").innerHTML = rows.map(j => `<tr><td>${window.formatTanggalID(j.tanggal)}</td><td><strong>${j.kelas}</strong></td><td>${j.profil_pengguna?.nama_lengkap||"-"}</td><td>${j.mapel}</td><td>${j.bab ? `<span class="badge badge-blue" style="margin-right:4px;">${j.bab}</span>` : ""}${j.topik||j.materi||"-"}</td><td>${j.tp||"-"}<br><small style="color:#475569;">${j.sub_topik||j.atp||""}</small></td><td><span class="badge ${j.status_tuntas==='Tuntas'?'badge-green':'badge-yellow'}">${j.status_tuntas}</span></td></tr>`).join("") || `<tr><td colspan="7" style="text-align:center;">Belum ada jurnal.</td></tr>`;
       window.renderPaginationBar("ksJurnalPagination", total, p, ps, "renderSupervisiJurnalPage");
     }
     let KS_NILAI = { raw: [], kkmMap: {}, filtered: [], page: 1, pageSize: 10 };
@@ -564,7 +564,7 @@
     }
     function cetakLaporanKepsek() { window.cetakDokumenResmi({ sekolah: KS.sekolah, profil: KS.profil, jabatanKanan: "Kepala Sekolah", judul: "LAPORAN KEHADIRAN HARIAN SEKOLAH", subJudul: `Tanggal: ${window.formatTanggalID(window.todayISO())}`, kontenHTML: `<table><thead><tr><th>Kelas</th><th>Siswa</th><th>H</th><th>S</th><th>I</th><th>A</th><th>% Hadir</th><th>Status</th></tr></thead><tbody>${document.getElementById("tbKsRombel").innerHTML}</tbody></table>` }); }
     function cetakSupervisiJurnal() {
-      const rows = KS_JURNAL_ALL.map(j => `<tr><td>${window.formatTanggalID(j.tanggal)}</td><td>${j.kelas}</td><td>${j.profil_pengguna?.nama_lengkap||"-"}</td><td>${j.mapel}</td><td>${j.topik||j.materi||"-"}</td><td>${j.tp||"-"}<br><small style="color:#475569;">${j.sub_topik||j.atp||""}</small></td><td>${j.status_tuntas}</td></tr>`).join("") || `<tr><td colspan="7">Belum ada jurnal</td></tr>`;
+      const rows = KS_JURNAL_ALL.map(j => `<tr><td>${window.formatTanggalID(j.tanggal)}</td><td>${j.kelas}</td><td>${j.profil_pengguna?.nama_lengkap||"-"}</td><td>${j.mapel}</td><td>${j.bab ? `<span class="badge badge-blue" style="margin-right:4px;">${j.bab}</span>` : ""}${j.topik||j.materi||"-"}</td><td>${j.tp||"-"}<br><small style="color:#475569;">${j.sub_topik||j.atp||""}</small></td><td>${j.status_tuntas}</td></tr>`).join("") || `<tr><td colspan="7">Belum ada jurnal</td></tr>`;
       window.cetakDokumenResmi({ sekolah: KS.sekolah, profil: KS.profil, jabatanKanan: "Kepala Sekolah", judul: "LAPORAN SUPERVISI JURNAL", subJudul: `Periode: ${document.getElementById("ksFilterBulan").value}`, kontenHTML: `<table><thead><tr><th>Tanggal</th><th>Kelas</th><th>Pendidik</th><th>Mapel</th><th>Topik</th><th>TP / Sub Topik</th><th>Status</th></tr></thead><tbody>${rows}</tbody></table>` });
     }
 
