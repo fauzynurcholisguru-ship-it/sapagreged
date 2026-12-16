@@ -4,12 +4,12 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <title>SAPA GREGED — Dashboard Super Admin Pusat</title>
-  <link rel="stylesheet" href="assets/style.css?v=8.0" />
+  <link rel="stylesheet" href="assets/style.css?v=8.1" />
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.4/dist/chart.umd.min.js"></script>
   <script src="https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js"></script>
   <script src="config.js"></script>
-  <script src="assets/app-core.js?v=8.0"></script>
+  <script src="assets/app-core.js?v=8.1"></script>
 </head>
 <body>
   <header class="topbar no-print">
@@ -42,6 +42,7 @@
       <button class="nav-item" onclick="switchTab('sa-pengumuman', this)">Pengumuman Pusat</button>
       <button class="nav-item" onclick="switchTab('sa-tampilan', this)">Tampilan, Logo &amp; Google Drive</button>
       <button class="nav-item" onclick="switchTab('sa-arsip', this)">Arsip &amp; Reset Tahun Ajaran</button>
+      <button class="nav-item" onclick="switchTab('sa-pengaturan', this)">Pengaturan Akun</button>
     </aside>
 
     <main class="main-content">
@@ -517,7 +518,65 @@
           <div id="saArsipPagination"></div>
         </div>
       </section>
+
+      <!-- 8. PENGATURAN AKUN SUPER ADMIN -->
+      <section id="sa-pengaturan" class="tab-panel hidden">
+        <div class="card" style="max-width:580px;border-left:5px solid #1d4ed8;">
+          <div class="card-header"><div class="card-title">Pengaturan Akun Super Admin (Email &amp; Password)</div></div>
+          <div class="alert-box" style="margin-bottom:14px;">
+            Email login saat ini: <strong id="saEmailNow">-</strong>
+          </div>
+          <form id="formAkunSa" autocomplete="off">
+            <div class="form-group">
+              <label>Alamat Email Baru (Kosongkan jika tidak mengubah)</label>
+              <input id="saNewEmail" name="sa_new_email_x" type="email" class="input" autocomplete="off" readonly onfocus="this.removeAttribute('readonly')" placeholder="superadmin.baru@domain.sch.id" />
+            </div>
+            <div class="form-group">
+              <label>Password Baru (min. 6 karakter — Kosongkan jika tidak mengubah)</label>
+              <input id="saNewPass" name="sa_new_pass_x" type="password" minlength="6" class="input" autocomplete="new-password" readonly onfocus="this.removeAttribute('readonly')" placeholder="Masukkan password baru" />
+            </div>
+            <div class="form-group">
+              <label>Konfirmasi Password Baru</label>
+              <input id="saNewPass2" name="sa_new_pass2_x" type="password" minlength="6" class="input" autocomplete="new-password" readonly onfocus="this.removeAttribute('readonly')" placeholder="Ulangi password baru" />
+            </div>
+            <div id="msgAkunSa" class="alert-box hidden"></div>
+            <button type="submit" id="btnSimpanAkunSa" class="btn btn-blue" style="width:100%;">Simpan Email / Password Baru</button>
+          </form>
+        </div>
+      </section>
     </main>
+  </div>
+
+  <!-- MODAL KELOLA EMAIL MANUAL & RESET PASSWORD DEFAULT (abc12345) -->
+  <div id="modalResetAkunSa" class="modal-backdrop hidden">
+    <div class="modal-box" style="max-width:480px;">
+      <div class="flex-between" style="margin-bottom:12px;">
+        <h3 style="color:#1e3a8a;">Edit Email &amp; Reset Password</h3>
+        <button type="button" class="btn btn-outline btn-sm" onclick="document.getElementById('modalResetAkunSa').classList.add('hidden')">Tutup</button>
+      </div>
+      <div class="alert-box" style="margin-bottom:12px;">
+        Akun: <strong id="rstSaNama">-</strong>
+      </div>
+      <form id="formResetAkunSa" autocomplete="off">
+        <input type="hidden" id="rstSaUid" />
+        <input type="hidden" id="rstSaCtx" />
+        <div class="form-group">
+          <label>Alamat Email Akun (Isi / Edit Manual) *</label>
+          <input id="rstSaEmail" type="email" class="input" autocomplete="off" required />
+        </div>
+        <div class="form-group">
+          <label style="display:flex;align-items:center;gap:8px;cursor:pointer;background:#fefce8;padding:10px 12px;border-radius:10px;border:1.5px solid #facc15;">
+            <input type="checkbox" id="chkRstSaPass" style="width:auto;min-height:auto;" />
+            <span>Reset password akun ini ke default <strong><code>abc12345</code></strong></span>
+          </label>
+        </div>
+        <div id="msgResetAkunSa" class="alert-box hidden"></div>
+        <div class="flex" style="gap:8px;flex-wrap:wrap;">
+          <button type="submit" id="btnSimpanResetSa" class="btn btn-blue" style="flex:1;">Simpan Perubahan</button>
+          <button type="button" class="btn btn-yellow" onclick="resetPasswordCepatSa()">Reset Pass ke abc12345</button>
+        </div>
+      </form>
+    </div>
   </div>
 
   <div id="print-area"></div>
@@ -530,6 +589,7 @@
       if (!auth) return;
       SA.profil = auth.profil;
       document.getElementById("saUser").textContent = `${SA.profil.nama_lengkap} — Super Admin Independen`;
+      if (document.getElementById("saEmailNow")) document.getElementById("saEmailNow").textContent = SA.profil.email || "-";
       const savedKey = SA.profil.gemini_api_key || localStorage.getItem("sa_gemini_api_key") || "";
       if (document.getElementById("saGeminiKey")) document.getElementById("saGeminiKey").value = savedKey;
       if (document.getElementById("kalSaBulan")) document.getElementById("kalSaBulan").value = window.todayISO().slice(0, 7);
@@ -645,7 +705,7 @@
         </td>
       </tr>`).join("");
       document.getElementById("adSekolah").innerHTML = SA.sekolahList.map(sk => `<option value="${sk.id}">${sk.nama_sekolah} (${sk.npsn})</option>`).join("");
-      document.getElementById("tbSaAdmin").innerHTML = (admins || []).map(u => `<tr><td><strong>${u.nama_lengkap}</strong></td><td>${u.email}</td><td>${u.sekolah?.nama_sekolah||"-"}</td><td><span class="badge ${u.status==='Aktif'?'badge-green':'badge-red'}">${u.status}</span></td><td style="white-space:nowrap;"><button class="btn btn-yellow btn-sm" onclick="resetPassAdmin('${u.email}')">Reset</button> <button class="btn btn-outline btn-sm" onclick="toggleAdmin('${u.id}','${u.status}')">${u.status==='Aktif'?'Nonaktif':'Aktif'}</button> <button class="btn btn-danger btn-sm" onclick="hapusAdmin('${u.id}','${u.nama_lengkap.replace(/'/g,"")}')">Hapus</button></td></tr>`).join("") || `<tr><td colspan="5" style="text-align:center;">Belum ada Admin Sekolah.</td></tr>`;
+      document.getElementById("tbSaAdmin").innerHTML = (admins || []).map(u => `<tr><td><strong>${u.nama_lengkap}</strong></td><td>${u.email}</td><td>${u.sekolah?.nama_sekolah||"-"}</td><td><span class="badge ${u.status==='Aktif'?'badge-green':'badge-red'}">${u.status}</span></td><td style="white-space:nowrap;"><button class="btn btn-yellow btn-sm" onclick="bukaModalResetSa('${u.id}','${u.nama_lengkap.replace(/'/g,"")}','${(u.email||"").replace(/'/g,"")}','admin')">Email &amp; Reset</button> <button class="btn btn-outline btn-sm" onclick="toggleAdmin('${u.id}','${u.status}')">${u.status==='Aktif'?'Nonaktif':'Aktif'}</button> <button class="btn btn-danger btn-sm" onclick="hapusAdmin('${u.id}','${u.nama_lengkap.replace(/'/g,"")}')">Hapus</button></td></tr>`).join("") || `<tr><td colspan="5" style="text-align:center;">Belum ada Admin Sekolah.</td></tr>`;
 
       SA.globalAtpAll = atps || [];
       initFilterAtpSa();
@@ -750,7 +810,53 @@
     });
     async function toggleAdmin(id, c) { await window.sb.from("profil_pengguna").update({ status: c === "Aktif" ? "Nonaktif" : "Aktif" }).eq("id", id); await loadSemuaDataSuperAdmin(); }
     async function hapusAdmin(id, n) { if (!confirm(`Hapus admin "${n}"?`)) return; await window.sb.from("profil_pengguna").delete().eq("id", id); await loadSemuaDataSuperAdmin(); }
-    async function resetPassAdmin(email) { if (!confirm(`Reset password ${email}?`)) return; const { error } = await window.sb.auth.resetPasswordForEmail(email, { redirectTo: window.location.origin + window.location.pathname.replace(/[^/]+$/, "index.html") }); alert(error ? error.message : "Tautan reset dikirim!"); }
+    function bukaModalResetSa(uid, nama, email, ctx) {
+      document.getElementById("rstSaUid").value = uid;
+      document.getElementById("rstSaCtx").value = ctx || "admin";
+      document.getElementById("rstSaNama").textContent = nama;
+      document.getElementById("rstSaEmail").value = email;
+      document.getElementById("chkRstSaPass").checked = false;
+      document.getElementById("msgResetAkunSa").classList.add("hidden");
+      document.getElementById("modalResetAkunSa").classList.remove("hidden");
+    }
+    async function jalankanResetAkunSa(resetPassFlag) {
+      const uid = document.getElementById("rstSaUid").value;
+      const ctx = document.getElementById("rstSaCtx").value;
+      const emailBaru = document.getElementById("rstSaEmail").value.trim();
+      const msg = document.getElementById("msgResetAkunSa");
+      const btn = document.getElementById("btnSimpanResetSa");
+      msg.classList.add("hidden");
+      btn.disabled = true;
+      try {
+        const { data, error } = await window.sb.rpc("admin_reset_akun_pengguna", {
+          p_target_user_id: uid,
+          p_email_baru: emailBaru || null,
+          p_reset_password: !!resetPassFlag
+        });
+        if (error) throw error;
+        if (!data || !data.sukses) throw new Error(data?.pesan || "Gagal memperbarui akun.");
+        msg.className = "alert-box alert-success";
+        msg.textContent = data.pesan;
+        msg.classList.remove("hidden");
+        if (ctx === "guru") await loadGuruPerSekolahSa();
+        else await loadSemuaDataSuperAdmin();
+      } catch (err) {
+        msg.className = "alert-box alert-error";
+        msg.textContent = err.message;
+        msg.classList.remove("hidden");
+      } finally {
+        btn.disabled = false;
+      }
+    }
+    document.getElementById("formResetAkunSa").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      await jalankanResetAkunSa(document.getElementById("chkRstSaPass").checked);
+    });
+    async function resetPasswordCepatSa() {
+      const nama = document.getElementById("rstSaNama").textContent;
+      if (!confirm(`Reset password "${nama}" ke default abc12345?`)) return;
+      await jalankanResetAkunSa(true);
+    }
 
     function editGlobalAtp(a) {
       document.getElementById("gId").value = a.id;
@@ -938,9 +1044,9 @@
         <tr>
           <td><strong>${g.nama_lengkap}</strong><br><small style="color:#64748b;">${g.sekolah?.nama_sekolah || '-'}</small></td>
           <td>${g.email}</td>
-          <td><span class="badge badge-blue">${g.role}</span><br><small>${g.peran_guru}</small></td>
+          <td>${g.role === 'kepsek' ? '<span class="badge badge-blue">kepsek</span><br><small>Kepala Sekolah</small>' : `<select class="input" style="width:125px;min-height:36px;padding:4px;font-weight:600;" onchange="ubahPeranGuruSa('${g.id}', this.value)"><option value="Guru Kelas" ${g.peran_guru!=='Guru Mapel'?'selected':''}>Guru Kelas</option><option value="Guru Mapel" ${g.peran_guru==='Guru Mapel'?'selected':''}>Guru Mapel</option></select>`}</td>
           <td>${g.role === 'kepsek' ? '<span class="badge badge-yellow">Semua Kelas (Dashboard)</span>' : `<input class="input" style="width:90px;min-height:36px;padding:4px;" value="${g.kelas_pengampu || ''}" onchange="updateGuruSa('${g.id}', {kelas_pengampu: this.value.trim()})" />`}</td>
-          <td>${g.role === 'kepsek' ? '-' : `<input class="input" style="width:120px;min-height:36px;padding:4px;" placeholder="Wali Kelas" value="${g.mapel_pengampu || ''}" onchange="updateGuruSa('${g.id}', {mapel_pengampu: this.value.trim()})" />`}</td>
+          <td>${g.role === 'kepsek' ? '-' : `<input class="input" style="width:120px;min-height:36px;padding:4px;" placeholder="${g.peran_guru==='Guru Mapel'?'Isi mapel...':'Wali Kelas'}" value="${g.mapel_pengampu || ''}" onchange="updateGuruSa('${g.id}', {mapel_pengampu: this.value.trim()})" />`}</td>
           <td>
             ${g.role === 'pendidik' ? `<button type="button" class="btn btn-sm ${g.kunci_absensi?'btn-danger':'btn-outline'}" onclick="toggleKunciPersonalGuru('${g.id}','kunci_absensi',${!!g.kunci_absensi})">${g.kunci_absensi?'Terkunci':'Terbuka'}</button>` : '-'}
           </td>
@@ -950,7 +1056,7 @@
           <td><span class="badge ${g.status==='Aktif'?'badge-green':'badge-red'}">${g.status}</span></td>
           <td style="white-space:nowrap;">
             ${g.role === 'pendidik' ? `<button class="btn btn-blue btn-sm" onclick="window.bukaModalQrSupervisi('${g.id}','${g.nama_lengkap.replace(/'/g,"")}','${(g.sekolah?.nama_sekolah||'').replace(/'/g,"")}')">QR</button>` : ''}
-            <button class="btn btn-yellow btn-sm" onclick="resetPassAdmin('${g.email}')">Reset Pass</button>
+            <button class="btn btn-yellow btn-sm" onclick="bukaModalResetSa('${g.id}','${g.nama_lengkap.replace(/'/g,"")}','${(g.email||'').replace(/'/g,"")}','guru')">Email &amp; Reset</button>
             <button class="btn btn-outline btn-sm" onclick="toggleGuruSa('${g.id}','${g.status}')">${g.status==='Aktif'?'Nonaktif':'Aktifkan'}</button>
             <button class="btn btn-danger btn-sm" onclick="hapusGuruSa('${g.id}','${g.nama_lengkap.replace(/'/g,"")}')">Hapus</button>
           </td>
@@ -1505,6 +1611,43 @@
     }
     function cetakBriefingSa() { if (SA_BRIEFING_HTML) window.cetakDokumenResmi(buildBriefingSaOpts()); }
     function downloadBriefingSaDoc() { if (SA_BRIEFING_HTML) window.downloadAsDoc(`Briefing_Kecamatan_${window.todayISO()}`, window.buildDokumenResmiHTML(buildBriefingSaOpts())); }
+
+    async function ubahPeranGuruSa(id, peranBaru) {
+      const payload = { peran_guru: peranBaru };
+      if (peranBaru !== "Guru Mapel") payload.mapel_pengampu = "";
+      const { error } = await window.sb.from("profil_pengguna").update(payload).eq("id", id);
+      if (error) return alert("Gagal mengubah peran guru: " + error.message);
+      await loadGuruPerSekolahSa();
+    }
+
+    document.getElementById("formAkunSa").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const emailBaru = document.getElementById("saNewEmail").value.trim();
+      const passBaru = document.getElementById("saNewPass").value;
+      const passBaru2 = document.getElementById("saNewPass2").value;
+      const msg = document.getElementById("msgAkunSa");
+      const btn = document.getElementById("btnSimpanAkunSa");
+      msg.classList.add("hidden");
+      if (!emailBaru && !passBaru) {
+        msg.className = "alert-box alert-error"; msg.textContent = "Isi alamat email baru atau password baru."; msg.classList.remove("hidden"); return;
+      }
+      if (passBaru && passBaru !== passBaru2) {
+        msg.className = "alert-box alert-error"; msg.textContent = "Konfirmasi password baru tidak cocok."; msg.classList.remove("hidden"); return;
+      }
+      btn.disabled = true; btn.textContent = "Menyimpan...";
+      try {
+        const { data, error } = await window.sb.rpc("ubah_kredensial_sendiri", { p_email_baru: emailBaru || null, p_password_baru: passBaru || null });
+        if (error) throw error;
+        if (!data || !data.sukses) throw new Error(data?.pesan || "Gagal memperbarui akun.");
+        if (data.email) { SA.profil.email = data.email; document.getElementById("saEmailNow").textContent = data.email; }
+        ["saNewEmail", "saNewPass", "saNewPass2"].forEach(id => document.getElementById(id).value = "");
+        msg.className = "alert-box alert-success"; msg.textContent = data.pesan; msg.classList.remove("hidden");
+      } catch (err) {
+        msg.className = "alert-box alert-error"; msg.textContent = err.message; msg.classList.remove("hidden");
+      } finally {
+        btn.disabled = false; btn.textContent = "Simpan Email / Password Baru";
+      }
+    });
 
     async function logout() { await window.sb.auth.signOut(); window.location.href = "index.html"; }
     initSuperAdmin();

@@ -4,11 +4,11 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <title>SAPA GREGED — Dashboard Pendidik</title>
-  <link rel="stylesheet" href="assets/style.css?v=8.0" />
+  <link rel="stylesheet" href="assets/style.css?v=8.1" />
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <script src="https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js"></script>
   <script src="config.js"></script>
-  <script src="assets/app-core.js?v=8.0"></script>
+  <script src="assets/app-core.js?v=8.1"></script>
 </head>
 <body>
   <header class="topbar no-print">
@@ -551,28 +551,62 @@
 
       <!-- 10. PENGATURAN -->
       <section id="tab-pengaturan" class="tab-panel hidden">
-        <div class="card" style="max-width:680px;">
-          <div class="card-header"><div class="card-title">Pengaturan Profil Pendidik &amp; Gemini API Key</div></div>
-          <form id="formSetting">
-            <div class="form-group"><label>Nama Lengkap Guru</label><input id="setNama" class="input" required /></div>
-            <div class="form-group"><label>NIP Guru</label><input id="setNip" class="input" /></div>
-            <div class="grid-2">
-              <div class="form-group"><label>Peran Pendidik</label>
-                <select id="setPeran" class="input"><option value="Guru Kelas">Guru Kelas</option><option value="Guru Mapel">Guru Mapel</option></select>
+        <div class="grid-2" style="align-items:start;">
+          <div class="card">
+            <div class="card-header"><div class="card-title">Pengaturan Profil Pendidik &amp; Gemini API Key</div></div>
+            <form id="formSetting" autocomplete="off">
+              <div class="form-group"><label>Nama Lengkap Guru</label><input id="setNama" name="guru_nama_x" class="input" autocomplete="off" required /></div>
+              <div class="form-group"><label>NIP Guru</label><input id="setNip" name="guru_nip_x" class="input" autocomplete="off" /></div>
+              <div class="grid-2">
+                <div class="form-group">
+                  <label>Peran Pendidik <span class="badge badge-yellow" style="margin-left:4px;">Dikunci Admin</span></label>
+                  <select id="setPeran" class="input" disabled style="background:#f1f5f9;cursor:not-allowed;color:#334155;">
+                    <option value="Guru Kelas">Guru Kelas</option>
+                    <option value="Guru Mapel">Guru Mapel</option>
+                  </select>
+                  <small style="color:#64748b;font-size:11.5px;display:block;margin-top:4px;">Peran Guru Kelas / Guru Mapel hanya dapat diubah oleh Admin Sekolah.</small>
+                </div>
+                <div class="form-group"><label>Kelas Pengampu</label><input id="setKelas" name="guru_kelas_x" class="input" autocomplete="off" required /></div>
               </div>
-              <div class="form-group"><label>Kelas Pengampu</label><input id="setKelas" class="input" required /></div>
+              <div class="form-group">
+                <label>Mata Pelajaran Pengampu — Khusus Guru Mapel (Bisa pilih 2 mapel atau lebih)</label>
+                <div id="guruSetMapelChecks" class="chip-check-grid" style="margin-bottom:8px;"></div>
+                <input id="setMapelAmpu" name="guru_mapel_x" class="input" autocomplete="off" placeholder="Contoh: PJOK, Bahasa Inggris (pisahkan koma jika mengajar 2+ mapel)" />
+              </div>
+              <div class="form-group">
+                <div class="flex-between" style="margin-bottom:5px;">
+                  <label style="margin:0;">Gemini API Key (Opsional — Generator AI)</label>
+                  <span id="badgeStatusApiKey" class="badge badge-yellow">Belum Ada API Key</span>
+                </div>
+                <input id="setApiKey" name="gemini_api_override_x" class="input" type="password" autocomplete="new-password" readonly onfocus="this.removeAttribute('readonly')" placeholder="Kosongkan jika tidak mengubah — tempel API Key baru untuk menimpa" />
+                <small id="hintStatusApiKey" style="color:#64748b;font-size:12px;display:block;margin-top:4px;">Tempelkan API Key dari Google AI Studio (AIza...) lalu klik Simpan.</small>
+              </div>
+              <button type="submit" class="btn btn-blue">Simpan Pengaturan</button>
+            </form>
+          </div>
+
+          <div class="card" style="border-left:5px solid #1d4ed8;">
+            <div class="card-header"><div class="card-title">Keamanan Akun (Ubah Email &amp; Password)</div></div>
+            <div class="alert-box" style="margin-bottom:14px;">
+              Email login saat ini: <strong id="guruEmailNow">-</strong>
             </div>
-            <div class="form-group">
-              <label>Mata Pelajaran Pengampu — Khusus Guru Mapel (Bisa pilih 2 mapel atau lebih)</label>
-              <div id="guruSetMapelChecks" class="chip-check-grid" style="margin-bottom:8px;"></div>
-              <input id="setMapelAmpu" class="input" placeholder="Contoh: PJOK, Bahasa Inggris (pisahkan koma jika mengajar 2+ mapel)" />
-            </div>
-            <div class="form-group">
-              <label>Gemini API Key (Opsional — untuk Generator Administrasi AI)</label>
-              <input id="setApiKey" class="input" type="password" placeholder="Tempelkan API Key dari Google AI Studio (AIza...)" />
-            </div>
-            <button type="submit" class="btn btn-blue">Simpan Pengaturan</button>
-          </form>
+            <form id="formAkunGuru" autocomplete="off">
+              <div class="form-group">
+                <label>Alamat Email Baru (Kosongkan jika tidak mengubah)</label>
+                <input id="guruNewEmail" name="new_email_x" type="email" class="input" autocomplete="off" readonly onfocus="this.removeAttribute('readonly')" placeholder="nama.baru@sekolah.sch.id" />
+              </div>
+              <div class="form-group">
+                <label>Password Baru (min. 6 karakter — Kosongkan jika tidak mengubah)</label>
+                <input id="guruNewPass" name="new_pass_x" type="password" minlength="6" class="input" autocomplete="new-password" readonly onfocus="this.removeAttribute('readonly')" placeholder="Masukkan password baru" />
+              </div>
+              <div class="form-group">
+                <label>Konfirmasi Password Baru</label>
+                <input id="guruNewPass2" name="new_pass2_x" type="password" minlength="6" class="input" autocomplete="new-password" readonly onfocus="this.removeAttribute('readonly')" placeholder="Ulangi password baru" />
+              </div>
+              <div id="msgAkunGuru" class="alert-box hidden"></div>
+              <button type="submit" id="btnSimpanAkunGuru" class="btn btn-yellow" style="width:100%;">Simpan Email / Password Baru</button>
+            </form>
+          </div>
         </div>
       </section>
     </main>
@@ -628,7 +662,10 @@
       document.getElementById("setPeran").value = STATE.profil.peran_guru === "Guru Mapel" ? "Guru Mapel" : "Guru Kelas";
       document.getElementById("setKelas").value = STATE.profil.kelas_pengampu || "3";
       document.getElementById("setMapelAmpu").value = STATE.profil.mapel_pengampu || "";
-      document.getElementById("setApiKey").value = STATE.profil.gemini_api_key || localStorage.getItem("gemini_api_key") || "";
+      // Jangan autofill API Key & kolom keamanan akun — kosongkan selalu
+      bersihkanInputSensitifGuru();
+      setTimeout(bersihkanInputSensitifGuru, 200);
+      if (document.getElementById("guruEmailNow")) document.getElementById("guruEmailNow").textContent = STATE.profil.email || "-";
 
       cekStatusAi();
       terapkanKunciFiturGuru();
@@ -642,11 +679,28 @@
       await loadArsipDriveGuru();
     }
 
+    function bersihkanInputSensitifGuru() {
+      ["setApiKey", "guruNewEmail", "guruNewPass", "guruNewPass2"].forEach(id => {
+        const el = document.getElementById(id);
+        if (el) el.value = "";
+      });
+    }
     function getActiveApiKey() { return String(STATE.profil?.gemini_api_key || localStorage.getItem("gemini_api_key") || "").trim(); }
     function cekStatusAi() {
       const hasKey = getActiveApiKey().length > 10;
       document.getElementById("aiLockedBanner").classList.toggle("hidden", hasKey);
       document.getElementById("btnGenerateAi").disabled = !hasKey;
+      const badge = document.getElementById("badgeStatusApiKey");
+      const hint = document.getElementById("hintStatusApiKey");
+      if (badge) {
+        badge.textContent = hasKey ? "API Key Aktif" : "Belum Ada API Key";
+        badge.className = "badge " + (hasKey ? "badge-green" : "badge-yellow");
+      }
+      if (hint) {
+        hint.textContent = hasKey
+          ? "API Key Aktif dan tersimpan aman. Kosongkan kolom ini jika tidak ingin mengubah, atau tempel API Key baru untuk menimpa."
+          : "Tempelkan API Key dari Google AI Studio (AIza...) lalu klik Simpan Pengaturan.";
+      }
     }
 
     function switchTab(tabId, btnEl) {
@@ -2199,15 +2253,67 @@ WAJIB kembalikan HANYA objek JSON valid dengan skema PERSIS berikut:
     // ==================== PENGATURAN ====================
     document.getElementById("formSetting").addEventListener("submit", async (e) => {
       e.preventDefault();
-      const apiKey = document.getElementById("setApiKey").value.trim();
-      localStorage.setItem("gemini_api_key", apiKey);
-      const { error } = await window.sb.from("profil_pengguna").update({
-        nama_lengkap: document.getElementById("setNama").value.trim(), nip: document.getElementById("setNip").value.trim(),
-        peran_guru: document.getElementById("setPeran").value, kelas_pengampu: document.getElementById("setKelas").value.trim(),
-        mapel_pengampu: document.getElementById("setMapelAmpu").value.trim(), gemini_api_key: apiKey
-      }).eq("id", STATE.profil.id);
+      const newApiKey = document.getElementById("setApiKey").value.trim();
+      // Peran guru dikunci (hanya diatur Admin Sekolah), tidak dikirim dari sisi guru
+      const payload = {
+        nama_lengkap: document.getElementById("setNama").value.trim(),
+        nip: document.getElementById("setNip").value.trim(),
+        kelas_pengampu: document.getElementById("setKelas").value.trim(),
+        mapel_pengampu: document.getElementById("setMapelAmpu").value.trim()
+      };
+      if (newApiKey !== "") {
+        payload.gemini_api_key = newApiKey;
+        localStorage.setItem("gemini_api_key", newApiKey);
+      }
+      const { error } = await window.sb.from("profil_pengguna").update(payload).eq("id", STATE.profil.id);
       if (error) return alert(error.message);
-      alert("Pengaturan disimpan!"); window.location.reload();
+      alert(newApiKey ? "Pengaturan profil & API Key baru berhasil disimpan!" : "Pengaturan profil berhasil disimpan! (API Key aktif tetap dipertahankan).");
+      window.location.reload();
+    });
+
+    document.getElementById("formAkunGuru").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const emailBaru = document.getElementById("guruNewEmail").value.trim();
+      const passBaru = document.getElementById("guruNewPass").value;
+      const passBaru2 = document.getElementById("guruNewPass2").value;
+      const msg = document.getElementById("msgAkunGuru");
+      const btn = document.getElementById("btnSimpanAkunGuru");
+      msg.classList.add("hidden");
+      if (!emailBaru && !passBaru) {
+        msg.className = "alert-box alert-error";
+        msg.textContent = "Isi alamat email baru atau password baru terlebih dahulu.";
+        msg.classList.remove("hidden");
+        return;
+      }
+      if (passBaru && passBaru !== passBaru2) {
+        msg.className = "alert-box alert-error";
+        msg.textContent = "Konfirmasi password baru tidak cocok.";
+        msg.classList.remove("hidden");
+        return;
+      }
+      btn.disabled = true; btn.textContent = "Menyimpan...";
+      try {
+        const { data, error } = await window.sb.rpc("ubah_kredensial_sendiri", {
+          p_email_baru: emailBaru || null,
+          p_password_baru: passBaru || null
+        });
+        if (error) throw error;
+        if (!data || !data.sukses) throw new Error(data?.pesan || "Gagal memperbarui akun.");
+        if (data.email) {
+          STATE.profil.email = data.email;
+          document.getElementById("guruEmailNow").textContent = data.email;
+        }
+        bersihkanInputSensitifGuru();
+        msg.className = "alert-box alert-success";
+        msg.textContent = data.pesan + " Gunakan kredensial baru Anda saat login berikutnya.";
+        msg.classList.remove("hidden");
+      } catch (err) {
+        msg.className = "alert-box alert-error";
+        msg.textContent = err.message;
+        msg.classList.remove("hidden");
+      } finally {
+        btn.disabled = false; btn.textContent = "Simpan Email / Password Baru";
+      }
     });
 
 

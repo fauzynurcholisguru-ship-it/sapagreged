@@ -4,11 +4,11 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <title>SAPA GREGED — Panel Admin Sekolah</title>
-  <link rel="stylesheet" href="assets/style.css?v=8.0" />
+  <link rel="stylesheet" href="assets/style.css?v=8.1" />
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <script src="https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js"></script>
   <script src="config.js"></script>
-  <script src="assets/app-core.js?v=8.0"></script>
+  <script src="assets/app-core.js?v=8.1"></script>
 </head>
 <body>
   <header class="topbar no-print">
@@ -41,6 +41,7 @@
       <button class="nav-item" onclick="switchTab('adm-kalender', this); loadAdminKalender();">Kalender Pendidikan</button>
       <button class="nav-item" onclick="switchTab('adm-pengumuman', this)">Pengumuman Sekolah</button>
       <button class="nav-item" onclick="switchTab('adm-arsip', this)">Arsip &amp; Backup Tahunan</button>
+      <button class="nav-item" onclick="switchTab('adm-pengaturan', this)">Pengaturan Akun</button>
     </aside>
 
     <main class="main-content">
@@ -148,8 +149,25 @@
 
       <!-- 3. KELOLA AKUN GURU & KEPSEK -->
       <section id="adm-guru" class="tab-panel hidden">
+        <div class="card" style="border-left:5px solid #facc15;">
+          <div class="card-header">
+            <div class="card-title">Tambah Guru Massal via Excel (.xlsx)</div>
+            <div class="flex" style="gap:8px;flex-wrap:wrap;">
+              <button type="button" class="btn btn-outline btn-sm" onclick="downloadTemplateGuruXlsx()">Template Guru (.xlsx)</button>
+              <label class="btn btn-blue btn-sm" style="margin:0;">
+                Upload Guru Massal (.xlsx)
+                <input type="file" id="xlsxGuruFile" accept=".xlsx,.xls" class="hidden" onchange="uploadGuruXlsx(this)" />
+              </label>
+            </div>
+          </div>
+          <p style="font-size:13px;color:#475569;margin-bottom:0;">
+            Kolom Excel: <code>nama</code>, <code>email</code>, <code>password</code> (min. 6 karakter; kosong = <code>abc12345</code>), dan <code>role</code> (<strong>opsional</strong>: <em>Guru Kelas</em> / <em>Guru Mapel</em> / <em>Kepala Sekolah</em>). Setelah diunggah, Role (Guru Kelas / Guru Mapel), Kelas Ampu, dan Mapel Ampu dapat langsung diedit pada tabel di bawah.
+          </p>
+          <div id="admGuruMassalMsg" class="alert-box hidden" style="margin-top:10px;margin-bottom:0;"></div>
+        </div>
+
         <div class="card">
-          <div class="card-header"><div class="card-title">Tambah Akun Guru / Kepala Sekolah Baru</div></div>
+          <div class="card-header"><div class="card-title">Tambah 1 Akun Guru / Kepala Sekolah Baru</div></div>
           <form id="formTambahGuru" class="grid-3">
             <div class="form-group"><label>Nama Lengkap &amp; Gelar *</label><input id="ngNama" class="input" required /></div>
             <div class="form-group"><label>Email Akun *</label><input id="ngEmail" type="email" class="input" required /></div>
@@ -339,7 +357,64 @@
           <div id="admArsipPagination"></div>
         </div>
       </section>
+
+      <!-- 6. PENGATURAN AKUN ADMIN -->
+      <section id="adm-pengaturan" class="tab-panel hidden">
+        <div class="card" style="max-width:580px;border-left:5px solid #1d4ed8;">
+          <div class="card-header"><div class="card-title">Pengaturan Akun Admin Sekolah (Email &amp; Password)</div></div>
+          <div class="alert-box" style="margin-bottom:14px;">
+            Email login saat ini: <strong id="admEmailNow">-</strong>
+          </div>
+          <form id="formAkunAdmin" autocomplete="off">
+            <div class="form-group">
+              <label>Alamat Email Baru (Kosongkan jika tidak mengubah)</label>
+              <input id="admNewEmail" name="adm_new_email_x" type="email" class="input" autocomplete="off" readonly onfocus="this.removeAttribute('readonly')" placeholder="admin.baru@sekolah.sch.id" />
+            </div>
+            <div class="form-group">
+              <label>Password Baru (min. 6 karakter — Kosongkan jika tidak mengubah)</label>
+              <input id="admNewPass" name="adm_new_pass_x" type="password" minlength="6" class="input" autocomplete="new-password" readonly onfocus="this.removeAttribute('readonly')" placeholder="Masukkan password baru" />
+            </div>
+            <div class="form-group">
+              <label>Konfirmasi Password Baru</label>
+              <input id="admNewPass2" name="adm_new_pass2_x" type="password" minlength="6" class="input" autocomplete="new-password" readonly onfocus="this.removeAttribute('readonly')" placeholder="Ulangi password baru" />
+            </div>
+            <div id="msgAkunAdmin" class="alert-box hidden"></div>
+            <button type="submit" id="btnSimpanAkunAdmin" class="btn btn-blue" style="width:100%;">Simpan Email / Password Baru</button>
+          </form>
+        </div>
+      </section>
     </main>
+  </div>
+
+  <!-- MODAL KELOLA EMAIL MANUAL & RESET PASSWORD DEFAULT (abc12345) -->
+  <div id="modalResetAkunAdm" class="modal-backdrop hidden">
+    <div class="modal-box" style="max-width:480px;">
+      <div class="flex-between" style="margin-bottom:12px;">
+        <h3 style="color:#1e3a8a;">Edit Email &amp; Reset Password</h3>
+        <button type="button" class="btn btn-outline btn-sm" onclick="document.getElementById('modalResetAkunAdm').classList.add('hidden')">Tutup</button>
+      </div>
+      <div class="alert-box" style="margin-bottom:12px;">
+        Akun: <strong id="rstAdmNama">-</strong>
+      </div>
+      <form id="formResetAkunAdm" autocomplete="off">
+        <input type="hidden" id="rstAdmUid" />
+        <div class="form-group">
+          <label>Alamat Email Akun (Isi / Edit Manual) *</label>
+          <input id="rstAdmEmail" type="email" class="input" autocomplete="off" required />
+        </div>
+        <div class="form-group">
+          <label style="display:flex;align-items:center;gap:8px;cursor:pointer;background:#fefce8;padding:10px 12px;border-radius:10px;border:1.5px solid #facc15;">
+            <input type="checkbox" id="chkRstAdmPass" style="width:auto;min-height:auto;" />
+            <span>Reset password akun ini ke default <strong><code>abc12345</code></strong></span>
+          </label>
+        </div>
+        <div id="msgResetAkunAdm" class="alert-box hidden"></div>
+        <div class="flex" style="gap:8px;flex-wrap:wrap;">
+          <button type="submit" id="btnSimpanResetAdm" class="btn btn-blue" style="flex:1;">Simpan Perubahan</button>
+          <button type="button" class="btn btn-yellow" onclick="resetPasswordCepatAdm()">Reset Pass ke abc12345</button>
+        </div>
+      </form>
+    </div>
   </div>
 
   <!-- MODAL TAMBAH / EDIT 1 SISWA -->
@@ -371,6 +446,7 @@
       const auth = await window.requireAuthRole(["admin"]);
       if (!auth) return;
       ADM.profil = auth.profil; ADM.sekolah = auth.sekolah || {};
+      if (document.getElementById("admEmailNow")) document.getElementById("admEmailNow").textContent = ADM.profil.email || "-";
       isiFormSekolah();
       const locks = [];
       if (ADM.sekolah?.kunci_absensi) locks.push("Absensi");
@@ -562,27 +638,155 @@
         alert("Akun berhasil dibuat!"); e.target.reset(); onNgRoleChange(); setTimeout(loadAdminGuru, 700);
       } catch (err) { alert(err.message); } finally { btn.disabled = false; btn.textContent = "Buat Akun"; }
     });
+    function downloadTemplateGuruXlsx() {
+      window.exportToXlsx("template_data_guru.xlsx", {
+        Data_Guru: [
+          { nama: "Siti Aminah, S.Pd.", email: "siti.aminah@sekolah.sch.id", password: "abc12345", role: "Guru Kelas" },
+          { nama: "Budi Santoso, S.Pd.", email: "budi.pjok@sekolah.sch.id", password: "abc12345", role: "Guru Mapel" },
+          { nama: "Dewi Lestari, S.Pd.", email: "dewi.lestari@sekolah.sch.id", password: "abc12345", role: "" }
+        ]
+      });
+    }
+    async function uploadGuruXlsx(input) {
+      const file = input.files[0]; if (!file) return;
+      const msgEl = document.getElementById("admGuruMassalMsg");
+      msgEl.className = "alert-box";
+      msgEl.textContent = "Membaca & mengimpor akun guru dari Excel...";
+      msgEl.classList.remove("hidden");
+      try {
+        const rows = await window.readXlsxFile(file);
+        const payload = rows.map(r => ({
+          nama: String(r.nama ?? r.Nama ?? r.nama_lengkap ?? r["Nama Lengkap"] ?? "").trim(),
+          email: String(r.email ?? r.Email ?? r["Email Akun"] ?? "").trim(),
+          password: String(r.password ?? r.Password ?? "").trim(),
+          role: String(r.role ?? r.Role ?? r.peran ?? r.Peran ?? r.peran_guru ?? "").trim()
+        })).filter(x => x.nama || x.email);
+        if (!payload.length) throw new Error("Tidak ada baris valid. Pastikan kolom: nama, email, password, role (opsional).");
+        const { data, error } = await window.sb.rpc("admin_tambah_guru_massal", {
+          p_rows: payload,
+          p_sekolah_id: ADM.sekolah.id
+        });
+        if (error) throw error;
+        if (!data || !data.sukses) throw new Error(data?.pesan || "Gagal mengimpor data guru.");
+        let detailHtml = "";
+        if (Array.isArray(data.detail_gagal) && data.detail_gagal.length) {
+          detailHtml = "<br><small>" + data.detail_gagal.slice(0, 8).map(d => `Baris ${d.baris} (${d.email || '-'}): ${d.alasan}`).join(" | ") + "</small>";
+        }
+        msgEl.className = "alert-box " + (data.gagal > 0 && data.berhasil === 0 ? "alert-error" : "alert-success");
+        msgEl.innerHTML = `<strong>${data.pesan}</strong>${detailHtml}`;
+        await loadAdminGuru();
+      } catch (err) {
+        msgEl.className = "alert-box alert-error";
+        msgEl.textContent = "Gagal impor Excel: " + err.message;
+      } finally {
+        input.value = "";
+      }
+    }
     async function loadAdminGuru() {
       const { data } = await window.sb.from("profil_pengguna").select("*").eq("sekolah_id", ADM.sekolah.id).in("role", ["pendidik", "kepsek"]).order("nama_lengkap");
-      document.getElementById("tbAdmGuru").innerHTML = (data || []).map(g => `
-        <tr><td><strong>${g.nama_lengkap}</strong></td><td>${g.email}</td><td><span class="badge badge-blue">${g.role}</span><br><small>${g.peran_guru}</small></td>
+      document.getElementById("tbAdmGuru").innerHTML = (data || []).map(g => {
+        const safeNama = String(g.nama_lengkap || "").replace(/'/g, "");
+        const safeEmail = String(g.email || "").replace(/'/g, "");
+        const peranCell = g.role === "kepsek"
+          ? `<span class="badge badge-blue">kepsek</span><br><small>Kepala Sekolah</small>`
+          : `<select class="input" style="width:130px;min-height:36px;padding:4px;font-weight:600;" onchange="ubahPeranGuruAdm('${g.id}', this.value)">
+               <option value="Guru Kelas" ${g.peran_guru !== 'Guru Mapel' ? 'selected' : ''}>Guru Kelas</option>
+               <option value="Guru Mapel" ${g.peran_guru === 'Guru Mapel' ? 'selected' : ''}>Guru Mapel</option>
+             </select>`;
+        return `
+        <tr><td><strong>${g.nama_lengkap}</strong></td><td>${g.email}</td><td>${peranCell}</td>
         <td>${g.role === 'kepsek' ? '<span class="badge badge-yellow">Semua Kelas (Dashboard)</span>' : `<input class="input" style="width:90px;min-height:36px;padding:4px;" value="${g.kelas_pengampu || ''}" onchange="updateAkunGuru('${g.id}', {kelas_pengampu: this.value.trim()})" />`}</td>
         <td>${g.role === 'kepsek' ? '-' : `<input class="input" style="width:130px;min-height:36px;padding:4px;" placeholder="${g.peran_guru==='Guru Mapel'?'Isi mapel...':'Wali Kelas'}" value="${g.mapel_pengampu || ''}" onchange="updateAkunGuru('${g.id}', {mapel_pengampu: this.value.trim()})" />`}</td>
         <td><span class="badge ${g.status==='Aktif'?'badge-green':'badge-red'}">${g.status}</span></td>
         <td style="white-space:nowrap;">
-          <button class="btn btn-yellow btn-sm" onclick="resetPassGuru('${g.email}')">Reset Pass</button>
+          <button class="btn btn-yellow btn-sm" onclick="bukaModalResetAdm('${g.id}','${safeNama}','${safeEmail}')">Email &amp; Reset</button>
           <button class="btn btn-outline btn-sm" onclick="toggleStatusGuru('${g.id}','${g.status}')">${g.status==='Aktif'?'Nonaktif':'Aktifkan'}</button>
-          <button class="btn btn-danger btn-sm" onclick="hapusAkunGuru('${g.id}','${g.nama_lengkap.replace(/'/g,"")}')">Hapus</button>
-        </td></tr>`).join("") || `<tr><td colspan="7" style="text-align:center;">Belum ada akun pendidik.</td></tr>`;
+          <button class="btn btn-danger btn-sm" onclick="hapusAkunGuru('${g.id}','${safeNama}')">Hapus</button>
+        </td></tr>`;
+      }).join("") || `<tr><td colspan="7" style="text-align:center;">Belum ada akun pendidik.</td></tr>`;
     }
-    async function updateAkunGuru(id, f) { await window.sb.from("profil_pengguna").update(f).eq("id", id); }
+    async function ubahPeranGuruAdm(id, peranBaru) {
+      const payload = { peran_guru: peranBaru };
+      if (peranBaru !== "Guru Mapel") payload.mapel_pengampu = "";
+      const { error } = await window.sb.from("profil_pengguna").update(payload).eq("id", id);
+      if (error) return alert("Gagal mengubah peran guru: " + error.message);
+      await loadAdminGuru();
+    }
+    async function updateAkunGuru(id, f) { const { error } = await window.sb.from("profil_pengguna").update(f).eq("id", id); if (error) alert(error.message); }
     async function toggleStatusGuru(id, c) { await window.sb.from("profil_pengguna").update({ status: c === "Aktif" ? "Nonaktif" : "Aktif" }).eq("id", id); await loadAdminGuru(); }
     async function hapusAkunGuru(id, n) { if (!confirm(`Hapus akun "${n}"?`)) return; await window.sb.from("profil_pengguna").delete().eq("id", id); await loadAdminGuru(); }
-    async function resetPassGuru(email) {
-      if (!confirm(`Kirim tautan reset password ke ${email}?`)) return;
-      const { error } = await window.sb.auth.resetPasswordForEmail(email, { redirectTo: window.location.origin + window.location.pathname.replace(/[^/]+$/, "index.html") });
-      if (error) return alert(error.message); alert("Tautan reset password dikirim!");
+    function bukaModalResetAdm(uid, nama, email) {
+      document.getElementById("rstAdmUid").value = uid;
+      document.getElementById("rstAdmNama").textContent = nama;
+      document.getElementById("rstAdmEmail").value = email;
+      document.getElementById("chkRstAdmPass").checked = false;
+      document.getElementById("msgResetAkunAdm").classList.add("hidden");
+      document.getElementById("modalResetAkunAdm").classList.remove("hidden");
     }
+    async function jalankanResetAkunAdm(resetPassFlag) {
+      const uid = document.getElementById("rstAdmUid").value;
+      const emailBaru = document.getElementById("rstAdmEmail").value.trim();
+      const msg = document.getElementById("msgResetAkunAdm");
+      const btn = document.getElementById("btnSimpanResetAdm");
+      msg.classList.add("hidden");
+      btn.disabled = true;
+      try {
+        const { data, error } = await window.sb.rpc("admin_reset_akun_pengguna", {
+          p_target_user_id: uid,
+          p_email_baru: emailBaru || null,
+          p_reset_password: !!resetPassFlag
+        });
+        if (error) throw error;
+        if (!data || !data.sukses) throw new Error(data?.pesan || "Gagal memperbarui akun.");
+        msg.className = "alert-box alert-success";
+        msg.textContent = data.pesan;
+        msg.classList.remove("hidden");
+        await loadAdminGuru();
+      } catch (err) {
+        msg.className = "alert-box alert-error";
+        msg.textContent = err.message;
+        msg.classList.remove("hidden");
+      } finally {
+        btn.disabled = false;
+      }
+    }
+    document.getElementById("formResetAkunAdm").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      await jalankanResetAkunAdm(document.getElementById("chkRstAdmPass").checked);
+    });
+    async function resetPasswordCepatAdm() {
+      const nama = document.getElementById("rstAdmNama").textContent;
+      if (!confirm(`Reset password "${nama}" ke default abc12345?`)) return;
+      await jalankanResetAkunAdm(true);
+    }
+    document.getElementById("formAkunAdmin").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const emailBaru = document.getElementById("admNewEmail").value.trim();
+      const passBaru = document.getElementById("admNewPass").value;
+      const passBaru2 = document.getElementById("admNewPass2").value;
+      const msg = document.getElementById("msgAkunAdmin");
+      const btn = document.getElementById("btnSimpanAkunAdmin");
+      msg.classList.add("hidden");
+      if (!emailBaru && !passBaru) {
+        msg.className = "alert-box alert-error"; msg.textContent = "Isi alamat email baru atau password baru."; msg.classList.remove("hidden"); return;
+      }
+      if (passBaru && passBaru !== passBaru2) {
+        msg.className = "alert-box alert-error"; msg.textContent = "Konfirmasi password baru tidak cocok."; msg.classList.remove("hidden"); return;
+      }
+      btn.disabled = true; btn.textContent = "Menyimpan...";
+      try {
+        const { data, error } = await window.sb.rpc("ubah_kredensial_sendiri", { p_email_baru: emailBaru || null, p_password_baru: passBaru || null });
+        if (error) throw error;
+        if (!data || !data.sukses) throw new Error(data?.pesan || "Gagal memperbarui akun.");
+        if (data.email) { ADM.profil.email = data.email; document.getElementById("admEmailNow").textContent = data.email; }
+        ["admNewEmail", "admNewPass", "admNewPass2"].forEach(id => document.getElementById(id).value = "");
+        msg.className = "alert-box alert-success"; msg.textContent = data.pesan; msg.classList.remove("hidden");
+      } catch (err) {
+        msg.className = "alert-box alert-error"; msg.textContent = err.message; msg.classList.remove("hidden");
+      } finally {
+        btn.disabled = false; btn.textContent = "Simpan Email / Password Baru";
+      }
+    });
 
     // ==================== PENGUMUMAN SEKOLAH ====================
     document.getElementById("formPengumumanAdm").addEventListener("submit", async (e) => {

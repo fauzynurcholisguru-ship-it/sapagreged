@@ -4,12 +4,12 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <title>SAPA GREGED — Dashboard Kepala Sekolah</title>
-  <link rel="stylesheet" href="assets/style.css?v=8.0" />
+  <link rel="stylesheet" href="assets/style.css?v=8.1" />
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.4/dist/chart.umd.min.js"></script>
   <script src="https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js"></script>
   <script src="config.js"></script>
-  <script src="assets/app-core.js?v=8.0"></script>
+  <script src="assets/app-core.js?v=8.1"></script>
 </head>
 <body>
   <header class="topbar no-print">
@@ -42,6 +42,7 @@
       <button class="nav-item" onclick="switchTab('ks-pengumuman', this); loadPengumumanKepsek();">Pengumuman Sekolah</button>
       <button class="nav-item" onclick="switchTab('ks-kalender', this); loadKalenderKepsek();">Kalender Pendidikan</button>
       <button class="nav-item" onclick="switchTab('ks-ptk', this)">Daftar Pendidik &amp; QR Supervisi</button>
+      <button class="nav-item" onclick="switchTab('ks-pengaturan', this)">Pengaturan Akun</button>
     </aside>
 
     <main class="main-content">
@@ -411,6 +412,32 @@
           <div id="ksKalenderWrap"></div>
         </div>
       </section>
+
+      <!-- PENGATURAN AKUN KEPALA SEKOLAH -->
+      <section id="ks-pengaturan" class="tab-panel hidden">
+        <div class="card" style="max-width:580px;border-left:5px solid #1d4ed8;">
+          <div class="card-header"><div class="card-title">Pengaturan Akun Kepala Sekolah (Email &amp; Password)</div></div>
+          <div class="alert-box" style="margin-bottom:14px;">
+            Email login saat ini: <strong id="ksEmailNow">-</strong>
+          </div>
+          <form id="formAkunKepsek" autocomplete="off">
+            <div class="form-group">
+              <label>Alamat Email Baru (Kosongkan jika tidak mengubah)</label>
+              <input id="ksNewEmail" name="ks_new_email_x" type="email" class="input" autocomplete="off" readonly onfocus="this.removeAttribute('readonly')" placeholder="kepsek.baru@sekolah.sch.id" />
+            </div>
+            <div class="form-group">
+              <label>Password Baru (min. 6 karakter — Kosongkan jika tidak mengubah)</label>
+              <input id="ksNewPass" name="ks_new_pass_x" type="password" minlength="6" class="input" autocomplete="new-password" readonly onfocus="this.removeAttribute('readonly')" placeholder="Masukkan password baru" />
+            </div>
+            <div class="form-group">
+              <label>Konfirmasi Password Baru</label>
+              <input id="ksNewPass2" name="ks_new_pass2_x" type="password" minlength="6" class="input" autocomplete="new-password" readonly onfocus="this.removeAttribute('readonly')" placeholder="Ulangi password baru" />
+            </div>
+            <div id="msgAkunKepsek" class="alert-box hidden"></div>
+            <button type="submit" id="btnSimpanAkunKepsek" class="btn btn-blue" style="width:100%;">Simpan Email / Password Baru</button>
+          </form>
+        </div>
+      </section>
     </main>
   </div>
 
@@ -422,6 +449,7 @@
       const auth = await window.requireAuthRole(["kepsek", "admin"]);
       if (!auth) return;
       KS.profil = auth.profil; KS.sekolah = auth.sekolah || {};
+      if (document.getElementById("ksEmailNow")) document.getElementById("ksEmailNow").textContent = KS.profil.email || "-";
       document.getElementById("ksSekolah").textContent = "SAPA GREGED — " + (KS.sekolah.nama_sekolah || "Sekolah");
       document.getElementById("ksUser").textContent = `${KS.profil.nama_lengkap} (${KS.profil.role === "admin" ? "Admin Sekolah — Monitoring" : "Kepala Sekolah — Semua Kelas"})`;
       if (KS.profil.role === "admin") document.getElementById("btnKsBackAdmin").classList.remove("hidden");
@@ -1103,6 +1131,35 @@
       await window.sb.from("kalender_pendidikan").delete().eq("id", id);
       await loadKalenderKepsek();
     }
+
+    document.getElementById("formAkunKepsek").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const emailBaru = document.getElementById("ksNewEmail").value.trim();
+      const passBaru = document.getElementById("ksNewPass").value;
+      const passBaru2 = document.getElementById("ksNewPass2").value;
+      const msg = document.getElementById("msgAkunKepsek");
+      const btn = document.getElementById("btnSimpanAkunKepsek");
+      msg.classList.add("hidden");
+      if (!emailBaru && !passBaru) {
+        msg.className = "alert-box alert-error"; msg.textContent = "Isi alamat email baru atau password baru."; msg.classList.remove("hidden"); return;
+      }
+      if (passBaru && passBaru !== passBaru2) {
+        msg.className = "alert-box alert-error"; msg.textContent = "Konfirmasi password baru tidak cocok."; msg.classList.remove("hidden"); return;
+      }
+      btn.disabled = true; btn.textContent = "Menyimpan...";
+      try {
+        const { data, error } = await window.sb.rpc("ubah_kredensial_sendiri", { p_email_baru: emailBaru || null, p_password_baru: passBaru || null });
+        if (error) throw error;
+        if (!data || !data.sukses) throw new Error(data?.pesan || "Gagal memperbarui akun.");
+        if (data.email) { KS.profil.email = data.email; document.getElementById("ksEmailNow").textContent = data.email; }
+        ["ksNewEmail", "ksNewPass", "ksNewPass2"].forEach(id => document.getElementById(id).value = "");
+        msg.className = "alert-box alert-success"; msg.textContent = data.pesan; msg.classList.remove("hidden");
+      } catch (err) {
+        msg.className = "alert-box alert-error"; msg.textContent = err.message; msg.classList.remove("hidden");
+      } finally {
+        btn.disabled = false; btn.textContent = "Simpan Email / Password Baru";
+      }
+    });
 
     async function logout() { await window.sb.auth.signOut(); window.location.href = "index.html"; }
     initKepsek();

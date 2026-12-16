@@ -4,10 +4,10 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <title>SAPA GREGED — Portal Orang Tua</title>
-  <link rel="stylesheet" href="assets/style.css?v=8.0" />
+  <link rel="stylesheet" href="assets/style.css?v=8.1" />
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <script src="config.js"></script>
-  <script src="assets/app-core.js?v=8.0"></script>
+  <script src="assets/app-core.js?v=8.1"></script>
 </head>
 <body>
   <header class="topbar no-print">
@@ -23,7 +23,8 @@
         &#128276;<span id="notifBellDot" class="bell-dot hidden"></span><span id="notifBellCount" class="bell-count hidden">0</span>
       </button>
       <button id="btnRefreshOrtu" class="btn btn-yellow btn-sm" onclick="refreshDataOrtu(false)">Refresh</button>
-      <button class="btn btn-outline btn-sm" onclick="cetakLaporanOrtu()">Cetak</button>
+      <button type="button" class="btn btn-outline btn-sm" style="background:#fff;" onclick="bukaModalGantiPin()">Ganti PIN</button>
+      <button class="btn btn-outline btn-sm" style="background:#fff;" onclick="cetakLaporanOrtu()">Cetak</button>
       <button class="btn btn-danger btn-sm" onclick="logoutOrtu()">Keluar</button>
     </div>
   </header>
@@ -136,6 +137,35 @@
       <div id="ortuKalenderWrap"></div>
     </div>
   </main>
+
+  <!-- MODAL GANTI PIN WALI SISWA (v8.1) -->
+  <div id="modalGantiPin" class="modal-backdrop hidden">
+    <div class="modal-box" style="max-width:440px;">
+      <div class="flex-between" style="margin-bottom:12px;">
+        <h3 style="color:#1e3a8a;">Ganti PIN Portal Wali Siswa</h3>
+        <button type="button" class="btn btn-outline btn-sm" onclick="document.getElementById('modalGantiPin').classList.add('hidden')">Tutup</button>
+      </div>
+      <p style="font-size:13px;color:#64748b;margin-bottom:14px;">
+        Ubah PIN akses Anda (4–10 karakter tanpa spasi) untuk menjaga keamanan data kehadiran dan nilai putra/putri Anda.
+      </p>
+      <form id="formGantiPinOrtu" autocomplete="off">
+        <div class="form-group">
+          <label>PIN Lama *</label>
+          <input id="pinLamaOrtu" type="password" class="input" autocomplete="new-password" readonly onfocus="this.removeAttribute('readonly')" placeholder="Masukkan PIN saat ini" required />
+        </div>
+        <div class="form-group">
+          <label>PIN Baru (4–10 karakter) *</label>
+          <input id="pinBaruOrtu" type="password" minlength="4" maxlength="10" class="input" autocomplete="new-password" readonly onfocus="this.removeAttribute('readonly')" placeholder="Contoh: 246810" required />
+        </div>
+        <div class="form-group">
+          <label>Konfirmasi PIN Baru *</label>
+          <input id="pinBaruOrtu2" type="password" minlength="4" maxlength="10" class="input" autocomplete="new-password" readonly onfocus="this.removeAttribute('readonly')" placeholder="Ulangi PIN baru" required />
+        </div>
+        <div id="msgGantiPinOrtu" class="alert-box hidden"></div>
+        <button type="submit" id="btnSimpanPinOrtu" class="btn btn-blue" style="width:100%;">Simpan PIN Baru</button>
+      </form>
+    </div>
+  </div>
 
   <div id="print-area"></div>
 
@@ -354,6 +384,54 @@
       const ym = document.getElementById("ortuKalBulan")?.value || window.todayISO().slice(0, 7);
       window.renderKalenderPendidikan("ortuKalenderWrap", window.ORTU_KALENDER || [], ym, {});
     }
+
+    function bukaModalGantiPin() {
+      ["pinLamaOrtu", "pinBaruOrtu", "pinBaruOrtu2"].forEach(id => {
+        const el = document.getElementById(id);
+        if (el) el.value = "";
+      });
+      document.getElementById("msgGantiPinOrtu").classList.add("hidden");
+      document.getElementById("modalGantiPin").classList.remove("hidden");
+    }
+
+    document.getElementById("formGantiPinOrtu").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const pinLama = document.getElementById("pinLamaOrtu").value.trim();
+      const pinBaru = document.getElementById("pinBaruOrtu").value.trim();
+      const pinBaru2 = document.getElementById("pinBaruOrtu2").value.trim();
+      const msg = document.getElementById("msgGantiPinOrtu");
+      const btn = document.getElementById("btnSimpanPinOrtu");
+      msg.classList.add("hidden");
+      if (pinBaru.length < 4 || pinBaru.length > 10 || /\s/.test(pinBaru)) {
+        msg.className = "alert-box alert-error"; msg.textContent = "PIN baru harus 4–10 karakter tanpa spasi."; msg.classList.remove("hidden"); return;
+      }
+      if (pinBaru !== pinBaru2) {
+        msg.className = "alert-box alert-error"; msg.textContent = "Konfirmasi PIN baru tidak cocok."; msg.classList.remove("hidden"); return;
+      }
+      btn.disabled = true; btn.textContent = "Menyimpan...";
+      try {
+        const key = ortuState.nipd || ortuState.nisn;
+        const { data, error } = await window.sb.rpc("ganti_pin_ortu", {
+          p_nipd: key,
+          p_pin_lama: pinLama,
+          p_pin_baru: pinBaru
+        });
+        if (error) throw error;
+        if (!data || !data.sukses) throw new Error(data?.pesan || "Gagal mengganti PIN.");
+        ortuState.pin = data.pin_baru || pinBaru;
+        localStorage.setItem("ortu_session", JSON.stringify(ortuState));
+        ["pinLamaOrtu", "pinBaruOrtu", "pinBaruOrtu2"].forEach(id => document.getElementById(id).value = "");
+        msg.className = "alert-box alert-success";
+        msg.textContent = data.pesan + " PIN baru langsung aktif untuk login berikutnya.";
+        msg.classList.remove("hidden");
+      } catch (err) {
+        msg.className = "alert-box alert-error";
+        msg.textContent = err.message;
+        msg.classList.remove("hidden");
+      } finally {
+        btn.disabled = false; btn.textContent = "Simpan PIN Baru";
+      }
+    });
 
     function logoutOrtu() { localStorage.removeItem("ortu_session"); sessionStorage.removeItem("ortu_session"); window.location.href = "index.html"; }
     initOrtu();
