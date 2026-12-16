@@ -4,10 +4,10 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <title>SAPA GREGED — Sistem Absensi dan Pengelolaan Administrasi Guru</title>
-  <link rel="stylesheet" href="assets/style.css?v=8.1" />
+  <link rel="stylesheet" href="assets/style.css?v=8.2" />
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <script src="config.js"></script>
-  <script src="assets/app-core.js?v=8.1"></script>
+  <script src="assets/app-core.js?v=8.2"></script>
 </head>
 <body class="portal-page">
   <header class="portal-header">
@@ -55,12 +55,12 @@
         <div id="paneOrtu">
           <h2 style="font-size:19px;color:#1e3a8a;margin-bottom:4px;">Login Orang Tua / Wali Murid</h2>
           <p style="font-size:13px;color:#64748b;margin-bottom:16px;">
-            Masukkan <strong>NIPD</strong> dan <strong>PIN Akses</strong> siswa untuk melihat kehadiran, nilai, dan pengumuman sekolah.
+            Masukkan <strong>NISN</strong> dan <strong>PIN Akses</strong> siswa untuk melihat kehadiran, nilai, dan pengumuman sekolah.
           </p>
           <form id="formOrtu" autocomplete="off">
             <div class="form-group">
-              <label for="ortuNisn">NIPD Siswa</label>
-              <input id="ortuNisn" class="input" type="text" autocomplete="off" placeholder="Contoh: 2026301" required />
+              <label for="ortuNisn">NISN Siswa</label>
+              <input id="ortuNisn" class="input" type="text" autocomplete="off" placeholder="Contoh: 0031234501" required />
             </div>
             <div class="form-group">
               <label for="ortuPin">PIN Akses</label>
@@ -245,14 +245,14 @@
       errBox.classList.add("hidden"); btn.disabled = true; btn.textContent = "Memeriksa...";
       try {
         const nisn = document.getElementById("ortuNisn").value.trim(), pin = document.getElementById("ortuPin").value.trim();
-        let resOrtu = await window.sb.rpc("cek_data_anak", { p_nipd: nisn, p_pin: pin });
-        if (resOrtu.error && /p_nipd|Could not find the function/i.test(resOrtu.error.message || "")) {
-          resOrtu = await window.sb.rpc("cek_data_anak", { p_nisn: nisn, p_pin: pin });
+        let resOrtu = await window.sb.rpc("cek_data_anak", { p_nisn: nisn, p_pin: pin });
+        if (resOrtu.error && /p_nisn|Could not find the function/i.test(resOrtu.error.message || "")) {
+          resOrtu = await window.sb.rpc("cek_data_anak", { p_nipd: nisn, p_pin: pin });
         }
         const { data, error } = resOrtu;
         if (error) throw error;
-        if (!data || !data.sukses) throw new Error(data?.pesan || "NIPD atau PIN tidak sesuai.");
-        localStorage.setItem("ortu_session", JSON.stringify({ nipd: nisn, pin, data }));
+        if (!data || !data.sukses) throw new Error(data?.pesan || "NISN atau PIN tidak sesuai.");
+        localStorage.setItem("ortu_session", JSON.stringify({ nisn, pin, data }));
         window.location.href = "ortu.html";
       } catch (err) { errBox.textContent = err.message; errBox.classList.remove("hidden"); }
       finally { btn.disabled = false; btn.textContent = "Masuk sebagai Orang Tua"; }

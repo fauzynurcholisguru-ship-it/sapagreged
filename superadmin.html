@@ -4,12 +4,12 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <title>SAPA GREGED — Dashboard Super Admin Pusat</title>
-  <link rel="stylesheet" href="assets/style.css?v=8.1" />
+  <link rel="stylesheet" href="assets/style.css?v=8.2" />
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.4/dist/chart.umd.min.js"></script>
   <script src="https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js"></script>
   <script src="config.js"></script>
-  <script src="assets/app-core.js?v=8.1"></script>
+  <script src="assets/app-core.js?v=8.2"></script>
 </head>
 <body>
   <header class="topbar no-print">
@@ -202,12 +202,12 @@
                 <option value="BELUM" selected>Belum Terdaftar</option>
                 <option value="SUDAH">Sudah Terdaftar</option>
               </select>
-              <input id="nfcCari" class="input" style="width:180px;" placeholder="Cari nama / NIPD..." oninput="renderSaNfcTable()" />
+              <input id="nfcCari" class="input" style="width:180px;" placeholder="Cari nama / NISN..." oninput="renderSaNfcTable()" />
             </div>
           </div>
           <div class="table-wrap">
             <table>
-              <thead><tr><th>Kelas</th><th>NIPD</th><th>Nama Siswa</th><th>Nomor Kartu (UID)</th><th>Aksi</th></tr></thead>
+              <thead><tr><th>Kelas</th><th>NISN</th><th>Nama Siswa</th><th>Nomor Kartu (UID)</th><th>Aksi</th></tr></thead>
               <tbody id="tbSaNfcSiswa"></tbody>
             </table>
           </div>
@@ -1091,7 +1091,7 @@
     async function onNfcSekolahChange() {
       const sekId = document.getElementById("nfcFltSekolah").value;
       if (!sekId) return;
-      const { data } = await window.sb.from("siswa").select("id, sekolah_id, kelas, nipd, nama_siswa, uid_rfid, status")
+      const { data } = await window.sb.from("siswa").select("id, sekolah_id, kelas, nisn, nipd, nama_siswa, uid_rfid, status")
         .eq("sekolah_id", sekId).eq("status", "AKTIF").order("kelas").order("nama_siswa");
       SA_NFC.siswaAll = data || [];
       SA_NFC.activeTargetId = null;
@@ -1111,7 +1111,7 @@
         if (kls && s.kelas !== kls) return false;
         if (st === "BELUM" && hasUid) return false;
         if (st === "SUDAH" && !hasUid) return false;
-        if (q && !s.nama_siswa.toLowerCase().includes(q) && !String(s.nipd || "").toLowerCase().includes(q)) return false;
+        if (q && !s.nama_siswa.toLowerCase().includes(q) && !String(s.nisn || "").toLowerCase().includes(q) && !String(s.nipd || "").toLowerCase().includes(q)) return false;
         return true;
       });
 
@@ -1128,7 +1128,7 @@
         const rowStyle = isTarget ? 'style="background:#fefce8;outline:2px solid #facc15;"' : '';
         return `<tr ${rowStyle}>
           <td><span class="badge badge-blue">${s.kelas}</span></td>
-          <td><strong>${s.nipd}</strong></td>
+          <td><strong>${s.nisn || s.nipd || "-"}</strong></td>
           <td><strong>${s.nama_siswa}</strong> ${isTarget ? '<span class="badge badge-yellow">TARGET SCAN</span>' : ''}</td>
           <td>${s.uid_rfid ? `<span class="badge badge-green">${s.uid_rfid}</span>` : `<span class="badge badge-red">Belum Ada</span>`}</td>
           <td style="white-space:nowrap;">
@@ -1143,7 +1143,7 @@
       const target = SA_NFC.siswaAll.find(s => s.id === SA_NFC.activeTargetId);
       const lbl = document.getElementById("saNfcTargetLabel");
       if (target) {
-        lbl.innerHTML = `[Kelas ${target.kelas}] ${target.nama_siswa} (NIPD: ${target.nipd}) ${target.uid_rfid ? '— UID saat ini: ' + target.uid_rfid : '— Siap tempel kartu ke PN532!'}`;
+        lbl.innerHTML = `[Kelas ${target.kelas}] ${target.nama_siswa} (NISN: ${target.nisn || target.nipd || "-"}) ${target.uid_rfid ? '— UID saat ini: ' + target.uid_rfid : '— Siap tempel kartu ke PN532!'}`;
       } else {
         lbl.textContent = 'Belum ada siswa dipilih — klik tombol "Pilih & Scan" pada daftar di bawah';
       }

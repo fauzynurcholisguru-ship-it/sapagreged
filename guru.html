@@ -4,11 +4,11 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <title>SAPA GREGED — Dashboard Pendidik</title>
-  <link rel="stylesheet" href="assets/style.css?v=8.1" />
+  <link rel="stylesheet" href="assets/style.css?v=8.2" />
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <script src="https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js"></script>
   <script src="config.js"></script>
-  <script src="assets/app-core.js?v=8.1"></script>
+  <script src="assets/app-core.js?v=8.2"></script>
 </head>
 <body>
   <header class="topbar no-print">
@@ -101,7 +101,7 @@
           </div>
           <div class="table-wrap">
             <table>
-              <thead><tr><th>No</th><th>NIPD</th><th>NISN</th><th>Nama Siswa</th><th>JK</th><th>Nomor Kartu</th><th>Status</th></tr></thead>
+              <thead><tr><th>No</th><th>NISN</th><th>NIPD</th><th>Nama Siswa</th><th>JK</th><th>Nomor Kartu</th><th>Status</th></tr></thead>
               <tbody id="tbSiswa"></tbody>
             </table>
           </div>
@@ -146,7 +146,7 @@
           <div id="presLiburBanner" class="alert-box hidden" style="border-color:#f59e0b;background:#fef3c7;color:#92400e;"></div>
           <div class="table-wrap">
             <table>
-              <thead><tr><th>NIPD</th><th>Nama Siswa</th><th>Status</th><th>Jam Presensi</th><th>Keterangan</th><th>Metode</th></tr></thead>
+              <thead><tr><th>NISN</th><th>Nama Siswa</th><th>Status</th><th>Jam Presensi</th><th>Keterangan</th><th>Metode</th></tr></thead>
               <tbody id="tbPresensiHarian"></tbody>
             </table>
           </div>
@@ -463,7 +463,7 @@
           </div>
           <div class="table-wrap">
             <table>
-              <thead><tr><th>No</th><th>NIPD</th><th>Nama Siswa</th><th>Nilai (0–100)</th><th>Predikat</th><th>Keterangan / Capaian</th></tr></thead>
+              <thead><tr><th>No</th><th>NISN</th><th>Nama Siswa</th><th>Nilai (0–100)</th><th>Predikat</th><th>Keterangan / Capaian</th></tr></thead>
               <tbody id="tbNilaiEskul"></tbody>
             </table>
           </div>
@@ -1111,14 +1111,14 @@
       STATE.siswa = data || [];
       const aktif = STATE.siswa.filter(s => s.status === "AKTIF");
       document.getElementById("tbSiswa").innerHTML = STATE.siswa.length ? STATE.siswa.map((s, i) => `
-        <tr><td>${i+1}</td><td><strong>${s.nipd}</strong></td><td>${s.nisn || "-"}</td><td><strong>${s.nama_siswa}</strong></td><td>${s.jk}</td>
+        <tr><td>${i+1}</td><td><strong>${s.nisn || "-"}</strong></td><td>${s.nipd || "-"}</td><td><strong>${s.nama_siswa}</strong></td><td>${s.jk}</td>
         <td><span class="badge badge-blue">${s.uid_rfid || "-"}</span></td>
         <td><span class="badge ${s.status==='AKTIF'?'badge-green':'badge-red'}">${s.status}</span></td></tr>`).join("") : `<tr><td colspan="7" style="text-align:center;">Belum ada siswa di kelas ${STATE.kelasAktif}.</td></tr>`;
-      document.getElementById("bkSiswa").innerHTML = aktif.map(s => `<option value="${s.id}">${s.nama_siswa} (${s.nipd})</option>`).join("");
+      document.getElementById("bkSiswa").innerHTML = aktif.map(s => `<option value="${s.id}">${s.nama_siswa} (${s.nisn || s.nipd || '-'})</option>`).join("");
     }
     function cetakDaftarSiswa() {
-      const rows = STATE.siswa.map((s, i) => `<tr><td>${i+1}</td><td>${s.nipd || "-"}</td><td>${s.nisn || "-"}</td><td>${s.nama_siswa}</td><td>${s.jk}</td><td>${s.uid_rfid || "-"}</td><td>${s.status}</td></tr>`).join("");
-      window.cetakDokumenResmi({ sekolah: STATE.sekolah, profil: STATE.profil, judul: `DAFTAR PESERTA DIDIK KELAS ${STATE.kelasAktif}`, subJudul: `Tahun Ajaran ${STATE.sekolah.tahun_ajaran || "-"}`, kontenHTML: `<table><thead><tr><th>No</th><th>NIPD</th><th>NISN</th><th>Nama Siswa</th><th>JK</th><th>No. Kartu</th><th>Status</th></tr></thead><tbody>${rows}</tbody></table>` });
+      const rows = STATE.siswa.map((s, i) => `<tr><td>${i+1}</td><td>${s.nisn || "-"}</td><td>${s.nipd || "-"}</td><td>${s.nama_siswa}</td><td>${s.jk}</td><td>${s.uid_rfid || "-"}</td><td>${s.status}</td></tr>`).join("");
+      window.cetakDokumenResmi({ sekolah: STATE.sekolah, profil: STATE.profil, judul: `DAFTAR PESERTA DIDIK KELAS ${STATE.kelasAktif}`, subJudul: `Tahun Ajaran ${STATE.sekolah.tahun_ajaran || "-"}`, kontenHTML: `<table><thead><tr><th>No</th><th>NISN</th><th>NIPD</th><th>Nama Siswa</th><th>JK</th><th>No. Kartu</th><th>Status</th></tr></thead><tbody>${rows}</tbody></table>` });
     }
 
     // ==================== DASHBOARD & EWS (TANPA CALISTUNG) ====================
@@ -1187,7 +1187,7 @@
           ? `<span class="badge badge-yellow">${stLibur.jenis === 'minggu' ? 'Minggu (Libur)' : 'Absen Dimatikan'}</span>`
           : (!rec ? '<span class="badge badge-red">Belum Tap</span>'
             : `<span class="badge ${rec.sumber_input==='Mesin Kartu'?'badge-yellow':(rec.sumber_input==='Pengajuan Ortu'?'badge-green':'badge-blue')}">${rec.sumber_input}</span>`);
-        return `<tr><td>${s.nipd}</td><td><strong>${s.nama_siswa}</strong></td>
+        return `<tr><td>${s.nisn || s.nipd || "-"}</td><td><strong>${s.nama_siswa}</strong></td>
           <td><select class="input pres-select" data-sid="${s.id}" ${isLocked ? 'disabled' : ''} style="width:130px;min-height:36px;padding:4px;">
             <option value="" ${st===''?'selected':''}>${stLibur.libur ? '-- Libur --' : '-- Belum Tap --'}</option>
             <option value="H" ${st==='H'?'selected':''}>Hadir (H)</option>
@@ -1269,7 +1269,7 @@
           thDays += `<th class="col-tgl" style="opacity:.4;">${d}</th>`;
         }
       }
-      document.getElementById("thRekapBulan").innerHTML = `<tr><th class="col-nipd">NIPD</th><th class="col-nama">Nama Siswa</th>${thDays}<th class="col-rekap">H</th><th class="col-rekap">S</th><th class="col-rekap">I</th><th class="col-rekap">A</th></tr>`;
+      document.getElementById("thRekapBulan").innerHTML = `<tr><th class="col-nipd">NISN</th><th class="col-nama">Nama Siswa</th>${thDays}<th class="col-rekap">H</th><th class="col-rekap">S</th><th class="col-rekap">I</th><th class="col-rekap">A</th></tr>`;
 
       document.getElementById("tbRekapBulan").innerHTML = aktif.map(s => {
         const ps = (data || []).filter(p => p.siswa_id === s.id);
@@ -1289,7 +1289,7 @@
           if (st === "H") H++; else if (st === "S") S++; else if (st === "I") I++; else if (st === "A") A++;
           tds += `<td class="col-tgl">${st || ""}</td>`;
         }
-        return `<tr><td class="col-nipd">${s.nipd}</td><td class="col-nama"><strong>${s.nama_siswa}</strong></td>${tds}<td class="col-rekap">${H}</td><td class="col-rekap">${S}</td><td class="col-rekap">${I}</td><td class="col-rekap">${A}</td></tr>`;
+        return `<tr><td class="col-nipd">${s.nisn || s.nipd || "-"}</td><td class="col-nama"><strong>${s.nama_siswa}</strong></td>${tds}<td class="col-rekap">${H}</td><td class="col-rekap">${S}</td><td class="col-rekap">${I}</td><td class="col-rekap">${A}</td></tr>`;
       }).join("");
     }
     function buildRekapPresensiOpts() {
@@ -1418,7 +1418,7 @@
     // ==================== CATATAN BK: FILTER + AI HANGAT ORTU + LAPORAN TINDAK LANJUT AI ====================
     let BK_ALL = [];
     async function loadBk() {
-      const { data } = await window.sb.from("catatan_siswa").select("*, siswa(nama_siswa, nipd)").eq("sekolah_id", STATE.sekolah.id).eq("kelas", STATE.kelasAktif).order("tanggal", { ascending: false });
+      const { data } = await window.sb.from("catatan_siswa").select("*, siswa(nama_siswa, nisn, nipd)").eq("sekolah_id", STATE.sekolah.id).eq("kelas", STATE.kelasAktif).order("tanggal", { ascending: false });
       BK_ALL = data || [];
       const fltSel = document.getElementById("fltBkSiswa");
       const cur = fltSel.value;
@@ -1496,7 +1496,7 @@
         const vals = {};
         tr.querySelectorAll(".n-inp").forEach(inp => { vals[inp.dataset.f] = inp.value === "" ? "" : Number(inp.value); });
         rows.push({
-          No: i + 1, NIPD: sw.nipd || "", NISN: sw.nisn || "", Nama_Siswa: sw.nama_siswa || tr.children[0].textContent,
+          No: i + 1, NISN: sw.nisn || "", NIPD: sw.nipd || "", Nama_Siswa: sw.nama_siswa || tr.children[0].textContent,
           UH_1: vals.uh_1, UH_2: vals.uh_2, UH_3: vals.uh_3, UH_4: vals.uh_4, UH_5: vals.uh_5,
           UTS_1: vals.uts_1, UAS_1: vals.uas_1, Raport_1: tr.children[8].textContent,
           UH_6: vals.uh_6, UH_7: vals.uh_7, UH_8: vals.uh_8, UH_9: vals.uh_9, UH_10: vals.uh_10,
@@ -2444,7 +2444,7 @@ WAJIB kembalikan HANYA objek JSON valid dengan skema PERSIS berikut:
         const pr = rec.predikat || "";
         return `<tr data-sid="${s.id}">
           <td>${idx + 1}</td>
-          <td>${s.nipd}</td>
+          <td>${s.nisn || s.nipd || "-"}</td>
           <td style="white-space:nowrap;"><strong>${s.nama_siswa}</strong></td>
           <td><input type="number" class="input-cell esk-nilai" value="${rec.nilai ?? ''}" min="0" max="100" style="width:72px;" /></td>
           <td>
@@ -2508,7 +2508,7 @@ WAJIB kembalikan HANYA objek JSON valid dengan skema PERSIS berikut:
         sekolah: STATE.sekolah, profil: STATE.profil,
         judul: `DAFTAR NILAI ${keg.jenis.toUpperCase()} — ${keg.nama_kegiatan.toUpperCase()}`,
         subJudul: `Kelas ${STATE.kelasAktif} | Semester ${smt} | Tahun Ajaran ${STATE.sekolah.tahun_ajaran || "-"}`,
-        kontenHTML: `<table><thead><tr><th>No</th><th>NIPD</th><th>Nama Siswa</th><th>Nilai</th><th>Predikat</th><th>Keterangan</th></tr></thead><tbody>${rows}</tbody></table>`
+        kontenHTML: `<table><thead><tr><th>No</th><th>NISN</th><th>Nama Siswa</th><th>Nilai</th><th>Predikat</th><th>Keterangan</th></tr></thead><tbody>${rows}</tbody></table>`
       };
     }
     function cetakNilaiEskul() { window.cetakDokumenResmi(buildEskulDocOpts()); }

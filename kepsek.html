@@ -4,12 +4,12 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <title>SAPA GREGED — Dashboard Kepala Sekolah</title>
-  <link rel="stylesheet" href="assets/style.css?v=8.1" />
+  <link rel="stylesheet" href="assets/style.css?v=8.2" />
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.4/dist/chart.umd.min.js"></script>
   <script src="https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js"></script>
   <script src="config.js"></script>
-  <script src="assets/app-core.js?v=8.1"></script>
+  <script src="assets/app-core.js?v=8.2"></script>
 </head>
 <body>
   <header class="topbar no-print">
@@ -135,8 +135,8 @@
               </select>
             </div>
             <div class="form-group" style="margin:0;">
-              <label>Cari Siswa / NIPD</label>
-              <input type="text" id="ksPresCari" class="input" placeholder="Ketik nama / NIPD..." oninput="applyFilterPresensiKs()" />
+              <label>Cari Siswa / NISN</label>
+              <input type="text" id="ksPresCari" class="input" placeholder="Ketik nama / NISN..." oninput="applyFilterPresensiKs()" />
             </div>
           </div>
         </div>
@@ -173,7 +173,7 @@
           </div>
           <div class="table-wrap">
             <table>
-              <thead><tr><th>Tanggal</th><th>Kelas</th><th>NIPD</th><th>Nama Siswa</th><th>Status</th><th>Jam Masuk</th><th>Keterangan</th><th>Metode</th></tr></thead>
+              <thead><tr><th>Tanggal</th><th>Kelas</th><th>NISN</th><th>Nama Siswa</th><th>Status</th><th>Jam Masuk</th><th>Keterangan</th><th>Metode</th></tr></thead>
               <tbody id="tbKsDetailPresensi"></tbody>
             </table>
           </div>
@@ -237,8 +237,8 @@
             </div>
           </div>
           <div class="form-group" style="margin:0;">
-            <label>Cari Nama Siswa / NIPD</label>
-            <input type="text" id="ksNilCari" class="input" placeholder="Ketik nama siswa atau NIPD..." oninput="applyFilterNilaiKs()" />
+            <label>Cari Nama Siswa / NISN</label>
+            <input type="text" id="ksNilCari" class="input" placeholder="Ketik nama siswa atau NISN..." oninput="applyFilterNilaiKs()" />
           </div>
         </div>
 
@@ -267,7 +267,7 @@
           </div>
           <div class="table-wrap">
             <table>
-              <thead><tr><th>Kelas</th><th>NIPD</th><th>Nama Siswa</th><th>Mapel</th><th>UTS 1</th><th>UAS 1</th><th>Rpt 1</th><th>UTS 2</th><th>UAS 2</th><th>Rpt 2</th><th>KKM</th><th>Status</th></tr></thead>
+              <thead><tr><th>Kelas</th><th>NISN</th><th>Nama Siswa</th><th>Mapel</th><th>UTS 1</th><th>UAS 1</th><th>Rpt 1</th><th>UTS 2</th><th>UAS 2</th><th>Rpt 2</th><th>KKM</th><th>Status</th></tr></thead>
               <tbody id="tbKsNilaiDetail"></tbody>
             </table>
           </div>
@@ -557,7 +557,7 @@
     async function loadAkademikKepsek() {
       const [{ data: grades }, { data: cfgs }] = await Promise.all([
         window.sb.from("nilai_rapor")
-          .select("id, kelas, mapel, uts_1, uas_1, nilai_raport_1, uts_2, uas_2, nilai_raport_2, siswa(nama_siswa, nipd)")
+          .select("id, kelas, mapel, uts_1, uas_1, nilai_raport_1, uts_2, uas_2, nilai_raport_2, siswa(nama_siswa, nisn, nipd)")
           .eq("sekolah_id", KS.sekolah.id)
           .order("kelas")
           .order("mapel"),
@@ -624,8 +624,9 @@
         if (stFlt && r.statusKkm !== stFlt) return false;
         if (cari) {
           const nm = (r.siswa?.nama_siswa || "").toLowerCase();
+          const nisn = String(r.siswa?.nisn || "").toLowerCase();
           const nipd = String(r.siswa?.nipd || "").toLowerCase();
-          if (!nm.includes(cari) && !nipd.includes(cari)) return false;
+          if (!nm.includes(cari) && !nisn.includes(cari) && !nipd.includes(cari)) return false;
         }
         return true;
       });
@@ -712,7 +713,7 @@
           : (r.statusKkm === "REMEDIAL" ? '<span class="badge badge-red">Remedial</span>' : '<span class="badge badge-blue">Belum</span>');
         return `<tr>
           <td><span class="badge badge-blue">${r.kelas}</span></td>
-          <td>${r.siswa?.nipd || "-"}</td>
+          <td>${r.siswa?.nisn || r.siswa?.nipd || "-"}</td>
           <td><strong>${r.siswa?.nama_siswa || "-"}</strong></td>
           <td>${r.mapel}</td>
           <td>${r.uts_1 ?? "-"}</td><td>${r.uas_1 ?? "-"}</td><td><strong>${r.nilai_raport_1 ?? "-"}</strong></td>
@@ -728,7 +729,7 @@
     function exportCapaianNilaiKsXlsx() {
       if (!KS_NILAI.filtered.length) return alert("Tidak ada data nilai untuk diunduh.");
       const rows = KS_NILAI.filtered.map((r, i) => ({
-        No: i + 1, Kelas: r.kelas, NIPD: r.siswa?.nipd || "", Nama_Siswa: r.siswa?.nama_siswa || "",
+        No: i + 1, Kelas: r.kelas, NISN: r.siswa?.nisn || "", NIPD: r.siswa?.nipd || "", Nama_Siswa: r.siswa?.nama_siswa || "",
         Mapel: r.mapel, UTS_1: r.uts_1 ?? "", UAS_1: r.uas_1 ?? "", Raport_1: r.nilai_raport_1 ?? "",
         UTS_2: r.uts_2 ?? "", UAS_2: r.uas_2 ?? "", Raport_2: r.nilai_raport_2 ?? "", KKM: r.kkm, Status: r.statusKkm
       }));
@@ -739,12 +740,12 @@
       const kls = document.getElementById("ksNilKelas").value;
       const mapel = document.getElementById("ksNilMapel").value;
       const rows = KS_NILAI.filtered.map((r, i) => `
-        <tr><td>${i + 1}</td><td>${r.kelas}</td><td>${r.siswa?.nipd || "-"}</td><td>${r.siswa?.nama_siswa || "-"}</td><td>${r.mapel}</td><td>${r.nilai_raport_1 ?? "-"}</td><td>${r.nilai_raport_2 ?? "-"}</td><td>${r.kkm}</td><td>${r.statusKkm}</td></tr>`).join("");
+        <tr><td>${i + 1}</td><td>${r.kelas}</td><td>${r.siswa?.nisn || r.siswa?.nipd || "-"}</td><td>${r.siswa?.nama_siswa || "-"}</td><td>${r.mapel}</td><td>${r.nilai_raport_1 ?? "-"}</td><td>${r.nilai_raport_2 ?? "-"}</td><td>${r.kkm}</td><td>${r.statusKkm}</td></tr>`).join("");
       window.cetakDokumenResmi({
         sekolah: KS.sekolah, profil: KS.profil, jabatanKanan: "Kepala Sekolah",
         judul: "LAPORAN CAPAIAN NILAI PESERTA DIDIK",
         subJudul: `${kls ? "Kelas " + kls : "Semua Kelas"} | ${mapel || "Semua Mapel"} | Rata-rata: ${document.getElementById("ksNilAvg").textContent} | Tuntas: ${document.getElementById("ksNilPctTuntas").textContent}`,
-        kontenHTML: `<table><thead><tr><th>No</th><th>Kls</th><th>NIPD</th><th>Nama Siswa</th><th>Mapel</th><th>Rpt 1</th><th>Rpt 2</th><th>KKM</th><th>Status</th></tr></thead><tbody>${rows || '<tr><td colspan="9">Belum ada data nilai</td></tr>'}</tbody></table>`
+        kontenHTML: `<table><thead><tr><th>No</th><th>Kls</th><th>NISN</th><th>Nama Siswa</th><th>Mapel</th><th>Rpt 1</th><th>Rpt 2</th><th>KKM</th><th>Status</th></tr></thead><tbody>${rows || '<tr><td colspan="9">Belum ada data nilai</td></tr>'}</tbody></table>`
       });
     }
     function cetakLaporanKepsek() { window.cetakDokumenResmi({ sekolah: KS.sekolah, profil: KS.profil, jabatanKanan: "Kepala Sekolah", judul: "LAPORAN KEHADIRAN HARIAN SEKOLAH", subJudul: `Tanggal: ${window.formatTanggalID(window.todayISO())}`, kontenHTML: `<table><thead><tr><th>Kelas</th><th>Siswa</th><th>H</th><th>S</th><th>I</th><th>A</th><th>% Hadir</th><th>Status</th></tr></thead><tbody>${document.getElementById("tbKsRombel").innerHTML}</tbody></table>` }); }
@@ -787,7 +788,7 @@
       const dari = document.getElementById("ksPresDari").value;
       const sampai = document.getElementById("ksPresSampai").value;
       let q = window.sb.from("presensi")
-        .select("id, tanggal, kelas, mapel, status, waktu_masuk, keterangan, sumber_input, siswa(nama_siswa, nipd)")
+        .select("id, tanggal, kelas, mapel, status, waktu_masuk, keterangan, sumber_input, siswa(nama_siswa, nisn, nipd)")
         .eq("sekolah_id", KS.sekolah.id)
         .order("tanggal", { ascending: false })
         .order("waktu_masuk", { ascending: false })
@@ -833,8 +834,9 @@
         }
         if (cari) {
           const nm = (r.siswa?.nama_siswa || "").toLowerCase();
+          const nisn = String(r.siswa?.nisn || "").toLowerCase();
           const nipd = String(r.siswa?.nipd || "").toLowerCase();
-          if (!nm.includes(cari) && !nipd.includes(cari)) return false;
+          if (!nm.includes(cari) && !nisn.includes(cari) && !nipd.includes(cari)) return false;
         }
         return true;
       });
@@ -926,7 +928,7 @@
         return `<tr>
           <td>${window.formatTanggalID(r.tanggal)}</td>
           <td><span class="badge badge-blue">${r.kelas || '-'}</span></td>
-          <td>${r.siswa?.nipd || '-'}</td>
+          <td>${r.siswa?.nisn || r.siswa?.nipd || '-'}</td>
           <td><strong>${r.siswa?.nama_siswa || '-'}</strong></td>
           <td><span class="badge ${stCls}">${stLbl}</span></td>
           <td><strong>${r.waktu_masuk ? String(r.waktu_masuk).slice(0, 8) : '-'}</strong></td>
@@ -941,7 +943,7 @@
     function exportDetailPresensiKsXlsx() {
       if (!KS_PRES.filtered.length) return alert("Tidak ada data untuk diunduh.");
       const rows = KS_PRES.filtered.map((r, i) => ({
-        No: i + 1, Tanggal: r.tanggal, Kelas: r.kelas, NIPD: r.siswa?.nipd || "", Nama_Siswa: r.siswa?.nama_siswa || "",
+        No: i + 1, Tanggal: r.tanggal, Kelas: r.kelas, NISN: r.siswa?.nisn || "", NIPD: r.siswa?.nipd || "", Nama_Siswa: r.siswa?.nama_siswa || "",
         Status: r.status, Jam_Masuk: r.waktu_masuk ? String(r.waktu_masuk).slice(0, 8) : "-", Keterangan: r.keterangan || "", Metode: r.sumber_input || ""
       }));
       window.exportToXlsx(`Detail_Presensi_${KS.sekolah.npsn || 'Sekolah'}.xlsx`, { Detail_Presensi: rows });
@@ -949,12 +951,12 @@
 
     function cetakDetailPresensiKs() {
       const rows = KS_PRES.filtered.map((r, i) => `
-        <tr><td>${i + 1}</td><td>${window.formatTanggalID(r.tanggal)}</td><td>${r.kelas}</td><td>${r.siswa?.nipd || '-'}</td><td>${r.siswa?.nama_siswa || '-'}</td><td>${r.status}</td><td>${r.waktu_masuk ? String(r.waktu_masuk).slice(0, 8) : '-'}</td><td>${r.keterangan || '-'}</td></tr>`).join("");
+        <tr><td>${i + 1}</td><td>${window.formatTanggalID(r.tanggal)}</td><td>${r.kelas}</td><td>${r.siswa?.nisn || r.siswa?.nipd || '-'}</td><td>${r.siswa?.nama_siswa || '-'}</td><td>${r.status}</td><td>${r.waktu_masuk ? String(r.waktu_masuk).slice(0, 8) : '-'}</td><td>${r.keterangan || '-'}</td></tr>`).join("");
       window.cetakDokumenResmi({
         sekolah: KS.sekolah, profil: KS.profil, jabatanKanan: "Kepala Sekolah",
         judul: "LAPORAN DETAIL PRESENSI PESERTA DIDIK",
         subJudul: `Periode: ${document.getElementById("ksPresDari").value || '-'} s.d. ${document.getElementById("ksPresSampai").value || '-'}${document.getElementById("ksPresKelas").value ? ' | Kelas ' + document.getElementById("ksPresKelas").value : ' | Semua Kelas'}`,
-        kontenHTML: `<table><thead><tr><th>No</th><th>Tanggal</th><th>Kls</th><th>NIPD</th><th>Nama Siswa</th><th>St</th><th>Jam</th><th>Keterangan</th></tr></thead><tbody>${rows || '<tr><td colspan="8">Kosong</td></tr>'}</tbody></table>`
+        kontenHTML: `<table><thead><tr><th>No</th><th>Tanggal</th><th>Kls</th><th>NISN</th><th>Nama Siswa</th><th>St</th><th>Jam</th><th>Keterangan</th></tr></thead><tbody>${rows || '<tr><td colspan="8">Kosong</td></tr>'}</tbody></table>`
       });
     }
 

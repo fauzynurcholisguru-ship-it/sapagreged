@@ -4,10 +4,10 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <title>SAPA GREGED — Portal Orang Tua</title>
-  <link rel="stylesheet" href="assets/style.css?v=8.1" />
+  <link rel="stylesheet" href="assets/style.css?v=8.2" />
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <script src="config.js"></script>
-  <script src="assets/app-core.js?v=8.1"></script>
+  <script src="assets/app-core.js?v=8.2"></script>
 </head>
 <body>
   <header class="topbar no-print">
@@ -196,11 +196,11 @@
       errEl.classList.add("hidden");
 
       try {
-        const key = ortuState.nipd || ortuState.nisn;
-        // Coba parameter p_nipd (v5/v6); jika database lama masih memakai p_nisn, otomatis fallback
-        let res = await window.sb.rpc("cek_data_anak", { p_nipd: key, p_pin: ortuState.pin });
-        if (res.error && /p_nipd|Could not find the function/i.test(res.error.message || "")) {
-          res = await window.sb.rpc("cek_data_anak", { p_nisn: key, p_pin: ortuState.pin });
+        const key = ortuState.nisn || ortuState.nipd;
+        // Gunakan p_nisn (v8.2); fallback ke p_nipd bila database belum menjalankan patch v8.2
+        let res = await window.sb.rpc("cek_data_anak", { p_nisn: key, p_pin: ortuState.pin });
+        if (res.error && /p_nisn|Could not find the function/i.test(res.error.message || "")) {
+          res = await window.sb.rpc("cek_data_anak", { p_nipd: key, p_pin: ortuState.pin });
         }
         if (res.error) throw res.error;
         if (!res.data || !res.data.sukses) {
@@ -230,14 +230,24 @@
       btn.disabled = true; btn.textContent = "Mengirim...";
       msg.classList.add("hidden");
       try {
-        const key = ortuState.nipd || ortuState.nisn;
-        const { data, error } = await window.sb.rpc("ajukan_izin_ortu", {
-          p_nipd: key,
+        const key = ortuState.nisn || ortuState.nipd;
+        let resIz = await window.sb.rpc("ajukan_izin_ortu", {
+          p_nisn: key,
           p_pin: ortuState.pin,
           p_tanggal: document.getElementById("izTgl").value,
           p_status: document.getElementById("izStatus").value,
           p_keterangan: document.getElementById("izKet").value.trim()
         });
+        if (resIz.error && /p_nisn|Could not find the function/i.test(resIz.error.message || "")) {
+          resIz = await window.sb.rpc("ajukan_izin_ortu", {
+            p_nipd: key,
+            p_pin: ortuState.pin,
+            p_tanggal: document.getElementById("izTgl").value,
+            p_status: document.getElementById("izStatus").value,
+            p_keterangan: document.getElementById("izKet").value.trim()
+          });
+        }
+        const { data, error } = resIz;
         if (error) throw error;
         if (!data || !data.sukses) throw new Error(data?.pesan || "Gagal mengirim pengajuan.");
         msg.className = "alert-box alert-success";
@@ -255,12 +265,12 @@
     function renderOrtu(d) {
       const s = d.siswa || {}, sek = d.sekolah || {};
       document.getElementById("namaSekolah").textContent = sek.nama_sekolah || "SAPA GREGED";
-      document.getElementById("infoSiswaTop").textContent = `${s.nama_siswa || '-'} • Kls ${s.kelas || '-'} (NIPD: ${s.nipd || s.nisn || '-'})`;
+      document.getElementById("infoSiswaTop").textContent = `${s.nama_siswa || '-'} • Kls ${s.kelas || '-'} (NISN: ${s.nisn || s.nipd || '-'})`;
       document.getElementById("badgeRfid").textContent = `Kartu: ${s.uid_rfid || "-"}`;
       if (sek.logo_url) { const img = document.getElementById("logoSekolah"); img.src = sek.logo_url; img.classList.remove("hidden"); }
 
       const pgs = d.pengumuman || [];
-      window.renderPengumumanTerpisah("ortuPengumuman", pgs, "ortu_" + (s.nipd || "anak"));
+      window.renderPengumumanTerpisah("ortuPengumuman", pgs, "ortu_" + (s.nisn || s.nipd || "anak"));
       window.ORTU_KALENDER = Array.isArray(d.kalender) ? d.kalender : [];
       const kalBln = document.getElementById("ortuKalBulan");
       if (kalBln && !kalBln.value) kalBln.value = window.todayISO().slice(0, 7);
@@ -334,7 +344,7 @@
       window.cetakDokumenResmi({
         sekolah: d.sekolah, profil: { nama_lengkap: "Wali Kelas " + d.siswa.kelas, nip: "-" },
         judul: "LAPORAN PERKEMBANGAN & KEHADIRAN PESERTA DIDIK",
-        subJudul: `Nama: ${d.siswa.nama_siswa} | NIPD: ${d.siswa.nipd || d.siswa.nisn} | Kelas: ${d.siswa.kelas}${bln ? ' | Periode: ' + bln : ''}`,
+        subJudul: `Nama: ${d.siswa.nama_siswa} | NISN: ${d.siswa.nisn || d.siswa.nipd} | Kelas: ${d.siswa.kelas}${bln ? ' | Periode: ' + bln : ''}`,
         kontenHTML: `<p style="margin-bottom:10px;"><strong>Rekap Kehadiran:</strong> Hadir ${document.getElementById("statH").textContent} | Sakit/Izin ${document.getElementById("statSI").textContent} | Alpa ${document.getElementById("statA").textContent}</p>
           <p style="font-weight:bold;margin:8px 0 4px;">A. Nilai Mata Pelajaran</p>
           <table><thead><tr><th>Mata Pelajaran</th><th>UTS 1</th><th>UAS 1</th><th>Raport 1</th><th>Raport 2</th></tr></thead><tbody>${rows || '<tr><td colspan="5">Belum ada nilai</td></tr>'}</tbody></table>
@@ -410,12 +420,20 @@
       }
       btn.disabled = true; btn.textContent = "Menyimpan...";
       try {
-        const key = ortuState.nipd || ortuState.nisn;
-        const { data, error } = await window.sb.rpc("ganti_pin_ortu", {
-          p_nipd: key,
+        const key = ortuState.nisn || ortuState.nipd;
+        let resPin = await window.sb.rpc("ganti_pin_ortu", {
+          p_nisn: key,
           p_pin_lama: pinLama,
           p_pin_baru: pinBaru
         });
+        if (resPin.error && /p_nisn|Could not find the function/i.test(resPin.error.message || "")) {
+          resPin = await window.sb.rpc("ganti_pin_ortu", {
+            p_nipd: key,
+            p_pin_lama: pinLama,
+            p_pin_baru: pinBaru
+          });
+        }
+        const { data, error } = resPin;
         if (error) throw error;
         if (!data || !data.sukses) throw new Error(data?.pesan || "Gagal mengganti PIN.");
         ortuState.pin = data.pin_baru || pinBaru;
